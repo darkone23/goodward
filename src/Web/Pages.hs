@@ -117,6 +117,23 @@ examples =
             ]
         )
     ,
+        ( "The books"
+        ,
+            [ ("The slope of x squared at 3, measured by nudging", "grad[{x*x};3]")
+            , ("Walk downhill to the bottom of x squared", "{x-0.01*grad[{+/x*x};x]}/[200;1.0 1.0]")
+            , ("A matrix product: two rows of three against three rows of two", "((2 3) reshape 1.0+til 6) mm ((3 2) reshape 1.0+til 6)")
+            , ("Standard normals from a seed: the average and spread of ten thousand", "(avg gauss 10000),dev gauss 10000")
+            , ("A softmax: three scores become chances", "sm: {[z] e: exp z-max z; e%sum e}\nsm 0.3 1.2 -0.7")
+            , ("The same softmax at a score of 1200, where it must not overflow", "sm: {[z] e: exp z-max z; e%sum e}\nsm 0.3 1200.0 -0.7")
+            , ("Transpose: rows become columns", "trans ((1 2 3);(4 5 6))")
+            , ("A table is its columns; trans makes rows of them", "t2: flip (\"k\";\"v\")!(\"a\" \"b\";3.0 4.0)\nfirst trans value t2")
+            , ("A column meets rows of its width: a bias, with no lambda", "((2 3) reshape 1.0+til 6)+(10.0 20.0 30.0)")
+            , ("A bias reaches every row of a batch", "rows: (17 4) reshape 0.0+til 68\n{x+1.0 2.0 3.0 4.0}'rows")
+            , ("Dropout: zero half the items, the average kept", "dropout[1+til 8;0.5;7]")
+            , ("Dropout on a batch: whole rows go", "rows: (3 4) reshape 1.0+til 12\ndropout[rows;0.5;7]")
+            ]
+        )
+    ,
         ( "Turtle"
         ,
             [ ("A square: four right turns", "turtle 4#90")
@@ -694,6 +711,7 @@ booksView = div_ [class_ "prose-column"] $ do
     aside "Three readings make the book's numbers bite" "The l2 loss is written unscaled - the sum of the squared errors - so the book's small alpha 0.0002 is a real step; a revision is a pass over the data, not one batch; and the hidden biases begin above zero, because a relu unit born below zero passes nothing on and never learns to. Each was found by watching the loss and is noted in the file."
     para "A bias reaches a batch's rows through a lambda - `{x+b}'(x mm w)`: a column meets rows of exactly its width when the counts differ, but when the counts are equal the pairs go item by item, a row against a scalar, and an eight-row batch of eight-wide rows plus an eight-wide bias is exactly that trap. The lambda is the fast form, too: `each` runs its body once over the whole batch. And the derived gradient is three matrix products, which is the point of deriving: the same 67 parameters nudged would cost two forward passes each, every step."
     para "Everything the capstone needs is already in the language, and the first of the speed is in: `each` over a column now runs its body once over the whole column when the body works on columns, and the Fashion-MNIST importer is in. What is next is the rest of the speed - exact reverse-mode differentiation, the hump that ends the nudge caveats - and the real-width chapters."
+    para "The Console page keeps a group of examples called The books: the words above, one line each, ready to run - a slope measured, a walk downhill, a matrix product, a softmax that will not overflow, a transpose, a bias meeting a batch, a dropout."
   where
     para :: Text -> Html ()
     para = p_ [class_ "text-sm text-gray-700 mt-2"] . rich

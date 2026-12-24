@@ -17,6 +17,12 @@ remaining work is listed at the bottom in the order I would do it.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The console's examples gained a group, "The books"**: twelve one-liners
+  of what is proven, each run before it shipped — the nudge (exactly 6.0
+  on a quadratic), the descent to 0.0176, `mm`, `gauss`'s average and
+  spread, a softmax that will not overflow (0 1 0 at a score of 1200),
+  `trans`, a table is its columns, the overhang bias, the lambda bias,
+  and `dropout` on items and on rows. The books page points at it.
 - **`examples/softmax-wide.txt`** — d2l chapter 3 at the width of
   Fashion-MNIST, checked 7/7 in ~3 s: 360 points, 784 features, three
   seeded classes (forty informative features, the rest noise), 2352
