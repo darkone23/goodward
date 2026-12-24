@@ -77,9 +77,9 @@ On a Tailscale network, `just serve-ts` serves the console to the other
 machines of the tailnet: `HOST=ts` binds the machine's Tailscale address,
 found by asking the `tailscale` CLI, and the console answers as
 `http://<tailscale-ip>:8080` and as the machine's `…ts.net` name. It still
-answers only requests addressed to this machine — loopback names,
+answers only requests addressed to this tailnet — loopback names, any of
 Tailscale's `100.64.0.0/10` and `fd7a:115c:a1e0::/48` addresses, and
-`*.ts.net` names — so a stranger's address gets nothing. `HOST=0.0.0.0`
+`*.ts.net` names — so an address outside them gets nothing. `HOST=0.0.0.0`
 binds every interface, the LAN included; `tailscale serve` in front of a
 loopback console works too, its host name ending in `ts.net`.
 
@@ -87,7 +87,11 @@ On a tailnet that is not yours alone, set `GOODWARD_TOKEN`: the console
 then answers only requests that carry it — the cookie the page keeps after
 one visit as `http://…/?token=…`, or `Authorization: Bearer …` for curl.
 The comparison is not constant-time; this is a secret for a personal
-tailnet, not for strangers.
+tailnet, not for strangers. A token that is empty, or carries characters a
+cookie value cannot, is refused at startup: an operator who set one meant
+a gate, and silence would leave it open. The cookie carries no `Secure`
+flag — the console is plain http, and the transport is already
+WireGuard-encrypted.
 
 ## At the terminal
 
@@ -372,7 +376,7 @@ prints them; the rest are medians from `goodward time`.
 ## Known limits
 
 - One user, one session, one evaluation at a time.
-- In the web console an evaluation is stopped after 10 seconds. The prompt and scripts have no limit; Ctrl-C stops a statement.
+- In the web console an evaluation is stopped after 10 seconds. The prompt and scripts have no limit; Ctrl-C stops a statement. An evaluation that recurses without bound is stopped and reported in a moment either way: the interpreter's stack is bounded at 64 MB.
 - A scan may bring a limited amount into the evaluator (64,000,000 cells,
   a text cell counting as eight); narrow it with a `where` DuckDB can apply.
 - The web console answers only requests addressed to this machine — its

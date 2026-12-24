@@ -151,6 +151,9 @@ spec = do
             request methodGet "/console" [("Host", "box.tail1234.ts.net")] "" `shouldRespondWith` 200
             request methodGet "/console" [("Host", "box.tail1234.ts.net.")] "" `shouldRespondWith` 200
             request methodGet "/console" [("Host", "[fd7a:115c:a1e0:1::9]:8080")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "[FD7A:115C:A1E0:1::9]:8080")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "[fd7a:115c:a1e0ffee::1]:8080")] "" `shouldRespondWith` 403
+            request methodGet "/console" [("Host", "100.064.0.1")] "" `shouldRespondWith` 200
             request methodGet "/console" [("Host", "evil.example")] "" `shouldRespondWith` 403
             request methodGet "/console" [("Host", "100.63.0.1")] "" `shouldRespondWith` 403
             request methodGet "/console" [("Host", "100.128.0.1")] "" `shouldRespondWith` 403
@@ -245,10 +248,16 @@ spec = do
     describe "a token, when set" $
         withTokenApp $ do
             it "refuses a request with no token" $ get "/console" `shouldRespondWith` 401
+            it "answers a post that lacks the token before the console sees it, leaving the session alone" $ do
+                request methodPost "/eval" [("Content-Type", "application/x-www-form-urlencoded"), ("HX-Request", "true")] "expr=x: 5" `shouldRespondWith` 401
+                h <- request methodGet "/console" [("Cookie", "goodward_token=sesame")] ""
+                liftIO (bodyOf h `shouldSatisfy` (not . T.isInfixOf "data-expr=\"x: 5\""))
             it "serves a request that carries the cookie" $
                 request methodGet "/console" [("Cookie", "goodward_token=sesame")] "" `shouldRespondWith` 200
             it "serves a request that carries the bearer header" $
                 request methodGet "/console" [("Authorization", "Bearer sesame")] "" `shouldRespondWith` 200
+            it "reads the bearer scheme without regard to case" $
+                request methodGet "/console" [("Authorization", "bearer sesame")] "" `shouldRespondWith` 200
             it "turns a matching ?token= into a cookie and a redirect" $ do
                 r <- request methodGet "/console?token=sesame" [] ""
                 liftIO (simpleStatus r `shouldBe` toEnum 303)

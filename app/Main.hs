@@ -210,20 +210,24 @@ serve = withStore $ \h -> do
     port <- readPort
     host <- pickHost
     app <- mkApp h
-    -- a blank GOODWARD_TOKEN is no token; anything with characters a
-    -- cookie value cannot carry is said so, and the server does not start
+    -- a GOODWARD_TOKEN that is empty or carries characters a cookie value
+    -- cannot is said so, and the server does not start: an operator who
+    -- set one meant a gate, and silence would leave the gate open
     mtoken <- fmap T.pack <$> lookupEnv "GOODWARD_TOKEN"
-    let realToken = case mtoken of
-            Just t | T.null t -> Nothing
-            other -> other
-    case realToken of
-        Just t | not (usableToken t) -> do
+    realToken <- case mtoken of
+        Nothing -> pure Nothing
+        Just t | usableToken t -> pure (Just t)
+        Just t -> do
             hPutStrLn stderr ("GOODWARD_TOKEN should carry characters a cookie value can, and not be empty; got " <> show t)
             exitFailure
-        _ -> pure ()
     putStrLn ("goodward on http://" <> host <> ":" <> show port)
     hFlush stdout
-    runSettings (setHost (fromString host) (setPort port defaultSettings)) (application mtoken app)
+    bound <- try (runSettings (setHost (fromString host) (setPort port defaultSettings)) (application realToken app))
+    case bound of
+        Right () -> pure ()
+        Left (e :: IOException) -> do
+            hPutStrLn stderr ("could not bind " <> host <> ":" <> show port <> ": " <> ioeGetErrorString e)
+            exitFailure
 
 {- | The port to serve on: PORT, or 8080. A PORT that is not a port number
 is said so, not a bare read error.

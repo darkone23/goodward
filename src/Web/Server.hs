@@ -336,7 +336,7 @@ tokenAuth :: Maybe Text -> Middleware
 tokenAuth Nothing inner req reply = inner req reply
 tokenAuth (Just want) inner req reply
     | queryToken == Just encoded = reply (responseLBS status303 [("Location", rawPathInfo req), ("Set-Cookie", cookie)] "")
-    | cookieToken == Just encoded || bearerToken == Just encoded = inner req reply
+    | cookieToken == Just encoded || bearerToken == Just want = inner req reply
     | otherwise =
         reply
             ( responseLBS
@@ -348,10 +348,13 @@ tokenAuth (Just want) inner req reply
     headers = requestHeaders req
     encoded = TE.encodeUtf8 want
     queryToken = join (lookup "token" (queryString req))
-    bearerToken = do
-        h <- lookup "Authorization" headers
-        rest <- BC.stripPrefix "Bearer " h
-        pure (BC.strip rest)
+    bearerToken = case lookup "Authorization" headers of
+        Nothing -> Nothing
+        Just raw -> case TE.decodeUtf8' raw of
+            Left _ -> Nothing
+            Right h ->
+                let (scheme, rest) = T.break (== ' ') h
+                 in if T.toLower scheme == "bearer" then Just (T.strip rest) else Nothing
     cookieToken = case lookup "Cookie" headers of
         Nothing -> Nothing
         Just c -> listToMaybe [v | pair <- BC.split ';' c, let (k, rest) = BC.break (== '=') pair, BC.strip k == "goodward_token", let v = BC.drop 1 rest]
