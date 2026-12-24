@@ -99,13 +99,18 @@ data ShareOp
       SSumDown !Value
     | -- | z scattered into a zeros shape of a value, at one row
       SRow !Int !Value
-    | -- | the outer product of z with a value: @True@ makes z the left
-      -- (column) factor, @False@ the right (row) factor
+    | {- | the outer product of z with a value: @True@ makes z the left
+      (column) factor, @False@ the right (row) factor
+      -}
       SOuter !Value !Bool
     | {- | a matrix product of z with a value; @True@ puts the value on
       the left, @False@ on the right
       -}
       SMm !Value !Bool
+    | {- | item @i@ of z, z being shaped like the value: one row of a
+      gradient on its way to the row it belongs to
+      -}
+      STake !Int !Value
     deriving (Eq, Show)
 
 data Fun

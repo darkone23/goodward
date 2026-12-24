@@ -88,6 +88,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldSatisfy` (> 5)
+        it "the exact slope agrees with the nudge and passes it where it can" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/exact.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldSatisfy` (> 10)
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"

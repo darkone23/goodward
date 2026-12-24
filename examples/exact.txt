@@ -1,0 +1,60 @@
+# The exact slope
+#
+# grad is now exact where the chain holds: each part of the point is a
+# dual, the function runs forward once, and the graph it made is walked
+# backward - one pass, whatever the number of parameters. The nudge
+# stays for wherever the chain is severed: a body that counts its
+# point, or takes it apart in a way the chain cannot follow, falls
+# back to measuring, and the answer is still right.
+#
+# The four comparisons hold the exact gradient of a small network's
+# loss (the iris file's shape, 4-8-3, 16 rows) against the nudged one,
+# an independent measure, to within a thousandth. And a chain through
+# log at a millionth is exact where the nudge is garbage: the exact
+# slope of log at 1e-7 is a hundred million, nine figures past the
+# nudge's reach.
+oh: {(til 3)=x}
+f: 4
+h: 8
+kk: 3
+n: 16
+x: (n,f) reshape gauss f*n
+t: (8#0),8#1
+w1: (f,h) reshape gauss f*h
+b1: h#0.5
+w2: (h,kk) reshape gauss h*kk
+b2: kk#0.0
+
+/ The loss, the iris file's shape: relu blocks, one-hot labels, the
+/ sum of the squared errors
+loss: {[p] u: {x+p@1}'(x mm p@0); s: {x+p@3}'(0|u mm p@2); sum {+/x*x}'(s-(oh't))}
+
+/ The exact gradient against the nudged one, four parts. distinct
+/ severs the chain, so ln forces the nudge while loss takes the exact
+/ path - the same objective, two measures, agreeing to a thousandth
+nab: grad[loss;(w1;b1;w2;b2)]
+ln: {[p] (loss p)+0*count(|p)}
+nn: grad[ln;(w1;b1;w2;b2)]
+d1: ,/,/(nab@0)-nn@0
+d2: ,/(nab@1)-nn@1
+d3: ,/,/(nab@2)-nn@2
+d4: ,/(nab@3)-nn@3
+0.001>max abs d1 => 1b
+0.001>max abs d2 => 1b
+0.001>max abs d3 => 1b
+0.001>max abs d4 => 1b
+
+/ The words the books differentiate, exact. d/dx (1-x)*(1-x) is 2x-2,
+/ so 6 at 4 - derived wrong by hand once, and the walk was right
+grad[{x*x};3] => 6.0
+grad[{log x};0.001] => 1000.0
+grad[{+/x*x};1 2 3.0] => (2.0 4.0 6.0)
+grad[{x%y};(3.0;2.0)] => (0.5 -0.75)
+grad[{[p] min p};(3.0 1.0 2.0)] => (0.0 1.0 0.0)
+grad[{2-x};5] => -1.0
+grad[{(1-x)*(1-x)};4] => 6.0
+grad[{sum (1-x)*(1-x)};1 2 3.0] => (0.0 2.0 4.0)
+
+/ A chain through log at a millionth: exact, past the nudge
+gg: grad[{log x};1.0e-7]
+gg => 10000000.0

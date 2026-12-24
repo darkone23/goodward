@@ -43,7 +43,7 @@ import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.Int (Int32, Int64)
 import Data.List (transpose)
 import Data.Map.Strict qualified as M
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector qualified as V
@@ -234,8 +234,16 @@ dates or two times has a meaning of its own.
 subValue :: Value -> Value -> R Value
 subValue x y = case (shape x, shape y) of
     (Just a, Just b) | temporal (col a) && temporal (col b) -> lift2 "-" diff x y
+    -- a dual present: the shares of minus are direct. The composed form
+    -- below (x + neg y) would attach SNeg twice - the neg dual carries
+    -- one, and the right side of minus carries another - and they
+    -- cancel, flipping the gradient's sign
+    _ | isDualV x || isDualV y -> dual2 "-" subCols x y
     _ -> lift1 "-" negCol y >>= lift2 "-" addCols x
   where
+    subCols a b = case (numeric a, numeric b) of
+        (Just p, Just q) -> Right (CFloat (bz (-) (toFloats p) (toFloats q)))
+        _ -> bad TypeErr "-" (typesOf a b)
     col = \case Atom c -> c; Vec c -> c
     temporal = \case CDate _ -> True; CTime _ -> True; _ -> False
     diff a b = case (a, b) of
@@ -410,14 +418,22 @@ tableGather (Table cs) ix = Table [(n, colGather c ix) | (n, c) <- cs]
 -- | Pick items by position from anything with items.
 gatherValue :: Value -> U.Vector Int -> Value
 gatherValue v ix = case v of
+    VDual d -> mkList [runItem d n | n <- U.toList ix]
     VVec c -> VVec (colGather c ix)
     VList xs -> mkList [fromMaybe (VList V.empty) (xs V.!? i) | i <- U.toList ix]
     VTable t -> VTable (tableGather t ix)
     VDict k x -> VDict (gatherValue k ix) (gatherValue x ix)
     atom -> mkList (replicate (U.length ix) atom)
+  where
+    -- a gathered item keeps the chain: its gradient scatters back into
+    -- the whole at that position; an index of -1 selects nothing, and
+    -- its gradient goes nowhere, which is the same thing
+    runItem d n = let w = dPrimal d in mkDualV (itemAt w n) [Back (Just d) [SRow n w]]
 
 -- | @x\@i@: an item, items, a dictionary value, a table row or column.
 indexValue :: Value -> Value -> R Value
+indexValue x i
+    | VDual d <- x = dualAt d i
 indexValue x i = case (x, i) of
     (VTable (Table cs), VText name) -> maybe (bad NameErr "@" ("no column " <> name)) (Right . VVec) (lookup name cs)
     (VTable t@(Table cs), VInt n) -> Right (VDict (VVec (CText (V.fromList (map fst cs)))) (mkList (items1 (tableGather t (U.singleton (fromIntegral n))))))
@@ -570,14 +586,9 @@ sumValue :: Value -> R Value
 sumValue v = case v of
     VDual d -> dualAgg "sum" True d
     VList xs
-        | any isDualV xs, all atomish (V.toList xs) -> do
-            p <- foldM (lift2 "+" addCols) (VInt 0) (map stripDuals (V.toList xs))
-            Right (mkDualV p [Back (Just d) [] | VDual d <- V.toList xs, True])
+        | any isDualV (V.toList xs) ->
+            foldM (lift2 "+" addCols) (VInt 0) (V.toList xs)
     _ -> vectorOnly "sum" sumCol v
-  where
-    atomish x = case shape x of
-        Just (Atom _) -> True
-        _ -> False
 
 sumCol :: Column -> R Value
 sumCol = \case
@@ -586,9 +597,10 @@ sumCol = \case
     CBool v -> Right (VInt (fromIntegral (U.length (U.filter id v))))
     c -> bad TypeErr "sum" ("no meaning for " <> typeName (VVec c))
 
--- | An aggregate of a whole dual: the primal by the plain kernel, the
--- share carrying the gradient back whole (sum), divided by the count
--- (avg), or by the mask of the winner (min, max).
+{- | An aggregate of a whole dual: the primal by the plain kernel, the
+share carrying the gradient back whole (sum), divided by the count
+(avg), or by the mask of the winner (min, max).
+-}
 dualAgg :: Text -> Bool -> Dual -> R Value
 dualAgg verb least d = case verb of
     "sum" -> do
@@ -612,19 +624,19 @@ avgValue :: Value -> R Value
 avgValue v = case v of
     VDual d -> dualAgg "avg" True d
     VList xs
-        | any isDualV xs, all atomish (V.toList xs) -> do
+        | any isDualV (V.toList xs) -> do
             let items' = V.toList xs
                 n = fromIntegral (length items')
-            s <- foldM (lift2 "+" addCols) (VInt 0) (map stripDuals items')
-            p <- divV s (VFloat n)
-            Right (mkDualV p [Back (Just d) [SDiv (VFloat n)] | VDual d <- items'])
-    _ -> vectorOnly "avg" (\c -> case present c of
-        Just w -> Right (VFloat (if U.null w then nullFloat else U.sum w / fromIntegral (U.length w)))
-        Nothing -> bad TypeErr "avg" ("no meaning for " <> typeName (VVec c))) v
-  where
-    atomish x = case shape x of
-        Just (Atom _) -> True
-        _ -> False
+            s <- foldM (lift2 "+" addCols) (VInt 0) items'
+            divV s (VFloat n)
+    _ ->
+        vectorOnly
+            "avg"
+            ( \c -> case present c of
+                Just w -> Right (VFloat (if U.null w then nullFloat else U.sum w / fromIntegral (U.length w)))
+                Nothing -> bad TypeErr "avg" ("no meaning for " <> typeName (VVec c))
+            )
+            v
 
 devValue :: Value -> R Value
 devValue = vectorOnly "dev" $ \c -> case present c of
@@ -649,7 +661,7 @@ extremeValue :: Text -> Bool -> Value -> R Value
 extremeValue verb least v = case v of
     VDual d -> dualAgg verb least d
     VList xs
-        | any isDualV xs, all atomish (V.toList xs) -> do
+        | any isDualV (V.toList xs) -> do
             let items' = V.toList xs
                 ex = lift2 verb (extreme verb least)
             p <- foldM ex (headOr items') (drop 1 items')
@@ -657,13 +669,13 @@ extremeValue verb least v = case v of
                 forM
                     items'
                     (\i -> lift2 (cmpSymbol OpEq) (cmpCols OpEq) (stripDuals i) p)
-            let backs = [Back (Just d) [SMul m] | (VDual d, m) <- zip items' masks]
+            let backs =
+                    [ Back (Just d) ([STake j p | countValue p > 1] ++ [SMul m])
+                    | (j, (VDual d, m)) <- zip [0 :: Int ..] (zip items' masks)
+                    ]
             Right (mkDualV p backs)
     _ -> vectorOnly verb extCol v
   where
-    atomish x = case shape x of
-        Just (Atom _) -> True
-        _ -> False
     headOr (x : _) = x
     headOr [] = VInt nullInt
     extCol = \case
@@ -729,6 +741,8 @@ its columns — what flip is to a dictionary of columns, trans is to a
 matrix of rows. @trans ((1 2 3);(4 5 6))@ is ((1 4);(2 5);(3 6)).
 -}
 transValue :: Value -> R Value
+transValue x
+    | hasDual x = severStrip x >>= transValue
 transValue x = case x of
     VList rows
         | null rows -> Right (VList V.empty)
@@ -1055,7 +1069,7 @@ asMx verb = \case
                 | not (all ((== U.length r) . U.length) rest) -> bad LengthErr verb "the rows differ in length"
                 | otherwise -> Right (MatRows rs)
     v | Just n <- numericColumn v -> Right (MatVec (toFloats n))
-    v -> bad TypeErr verb ("needs a matrix or a vector of numbers, not a " <> typeName v)
+    v -> bad TypeErr verb ("needs a matrix or a vector of numbers, not a " <> typeName v <> " (" <> T.take 50 (renderValue v) <> ")")
   where
     rowOf = \case
         VVec c -> maybe (bad TypeErr verb "a row must be numbers") (Right . toFloats) (numeric c)
@@ -1070,7 +1084,7 @@ matrices - the shapes d2l writes as @w@dot@x@, @X@ @w@ and @X@@W@.
 -}
 matrixProduct :: Value -> Value -> R Value
 matrixProduct x y
-    | isDualV x || isDualV y = do
+    | hasDual x || hasDual y = do
         let xp = stripDuals x
             yp = stripDuals y
         primal <- plainMm xp yp
@@ -1088,10 +1102,27 @@ matrixProduct x y
                 tx <- transValue xp
                 ty <- transValue yp
                 Right ([SMm ty False], [SMm tx True])
-        let bx = [Back (Just d) sx | VDual d <- [x]]
-            by = [Back (Just d) sy | VDual d <- [y]]
+        bx <- sideBack x xp sx
+        by <- sideBack y yp sy
         Right (mkDualV primal (bx <> by))
     | otherwise = plainMm x y
+  where
+    -- one side's edges. A whole dual takes the share as it is; a list
+    -- that holds duals is routed: one node takes the whole side's
+    -- gradient (one matrix product on the walk back), then hands each
+    -- row-dual its own item of it.
+    sideBack v side ops = case v of
+        VDual d -> Right [Back (Just d) ops]
+        VList xs
+            | V.any isDualV xs -> do
+                -- the serial is assigned on first demand, and this dual is
+                -- not consumed during the forward pass (it only sits inside
+                -- a back edge), so it must be forced here: left lazy, it
+                -- took its serial at walk time, after the result that
+                -- consumes it, and was walked first, with no gradient
+                let rd = mkDualD side [Back (Just d) [STake j side] | (j, VDual d) <- zip [0 ..] (V.toList xs)]
+                rd `seq` Right [Back (Just rd) ops]
+        _ -> Right []
 
 plainMm :: Value -> Value -> R Value
 plainMm x y = do
@@ -1282,8 +1313,9 @@ prims =
 
 -- Duals: exact slopes --------------------------------------------------------
 
--- | Serials for duals, in the order they are made; the order is also a
--- topological order for the backward walk.
+{- | Serials for duals, in the order they are made; the order is also a
+topological order for the backward walk.
+-}
 {-# NOINLINE dualSerial #-}
 dualSerial :: IORef Int
 dualSerial = unsafePerformIO (newIORef 0)
@@ -1293,19 +1325,35 @@ dualSerial = unsafePerformIO (newIORef 0)
 dualSeverCount :: IORef Int
 dualSeverCount = unsafePerformIO (newIORef 0)
 
--- | Note a severing: the chain through that kernel is not represented.
-severR :: R ()
-severR = unsafePerformIO (modifyIORef' dualSeverCount (+ 1) >> pure (Right ()))
+{- | Note a severing: the chain through that kernel is not represented.
+A function of one argument, so every call builds and runs its own
+action — a CAF here would be evaluated once and shared, counting only
+the first severing in the whole process.
+-}
+{-# NOINLINE severR #-}
+severR :: () -> R ()
+severR () = unsafePerformIO (modifyIORef' dualSeverCount (+ 1)) `seq` Right ()
 
 -- | Read the sever count.
 severCount :: IO Int
 severCount = readIORef dualSeverCount
 
--- | A new dual: its serial is its place in the order duals were made.
+{- | Serials for duals, in the order they are made; the order is also a
+topological order for the backward walk. The action depends on the
+arguments (it returns them), so every application runs it fresh —
+GHC cannot float or share it away.
+-}
+{-# NOINLINE mkDualV #-}
 mkDualV :: Value -> [Back] -> Value
-mkDualV p bs = unsafePerformIO $ do
+mkDualV p bs = VDual (mkDualD p bs)
+
+-- | The same, as the dual itself, for edges that need it directly.
+{-# NOINLINE mkDualD #-}
+mkDualD :: Value -> [Back] -> Dual
+mkDualD p bs = unsafePerformIO $ do
     s <- atomicModifyIORef' dualSerial (\n -> (n + 1, n))
-    pure (VDual (Dual s p bs))
+    let _ = p `seq` bs `seq` ()
+    pure (Dual s p bs)
 
 -- | The ordinary value of a dual, all the way down.
 stripDuals :: Value -> Value
@@ -1323,6 +1371,44 @@ hasDual = \case
     VDict k v -> hasDual k || hasDual v
     _ -> False
 
+{- | A dual with its chain severed and stripped: what a structural kernel
+that cannot carry a gradient hands back, loudly counted.
+-}
+severStrip :: Value -> R Value
+severStrip v = severR () `seq` Right (stripDuals v)
+
+-- | Item n of a plain value, the way @ indexes: null where there is none.
+itemAt :: Value -> Int -> Value
+itemAt v n = case v of
+    VVec c -> colIndex c n
+    VList xs -> fromMaybe (VList V.empty) (xs V.!? n)
+    atom -> atom
+
+{- | @dual@ indexed: the item keeps the chain, with an edge that scatters
+its gradient back into the whole at that position. A list of indexes
+gives a list of such items; anything else severs.
+-}
+dualAt :: Dual -> Value -> R Value
+dualAt d i = case i of
+    VInt n
+        | n >= 0 && n < fromIntegral (countValue (dPrimal d)) -> itemD (fromIntegral n)
+        | otherwise -> do
+            p <- indexValue (dPrimal d) i
+            severR () `seq` Right p
+    VVec (CInt ns) ->
+        if U.all (\k -> k >= 0 && fromIntegral k < countValue (dPrimal d) :: Bool) ns
+            then Right (mkList (map (runItem . fromIntegral) (U.toList ns)))
+            else do
+                p <- indexValue (dPrimal d) i
+                severR () `seq` Right p
+    VList is -> mkList <$> mapM (dualAt d) (V.toList is)
+    _ -> do
+        p <- indexValue (dPrimal d) i
+        severR () `seq` Right p
+  where
+    itemD n = Right (runItem n)
+    runItem n = let w = dPrimal d in mkDualV (itemAt w n) [Back (Just d) [SRow n w]]
+
 -- | Whether a value is a dual, itself.
 isDualV :: Value -> Bool
 isDualV = \case
@@ -1339,16 +1425,16 @@ primalCol verb v = case shape (stripDuals v) of
 -- Share arithmetic on primal values, by the language's own kernels.
 
 mulV :: Value -> Value -> R Value
-mulV a b = lift2 "*" (arith "*" (*) (*)) a b
+mulV = lift2 "*" (arith "*" (*) (*))
 
 divV :: Value -> Value -> R Value
-divV a b = lift2 "%" divCols a b
+divV = lift2 "%" divCols
 
 negV :: Value -> R Value
 negV = lift1 "-" negCol
 
 powV :: Value -> Value -> R Value
-powV a b = lift2 "xexp" powCols a b
+powV = lift2 "xexp" powCols
 
 logV :: Value -> R Value
 logV = lift1 "log" (mathCol log)
@@ -1366,9 +1452,10 @@ signV v = do
     neg <- lift2 "<" (cmpCols OpLt) v (VInt 0)
     lift2 "-" (arith "-" (-) (-)) pos neg
 
--- | A dual applied to a monadic kernel: the primal by the kernel, then
--- either wrapped with its share, detached where the answer carries no
--- slope, or severed.
+{- | A dual applied to a monadic kernel: the primal by the kernel, then
+either wrapped with its share, detached where the answer carries no
+slope, or severed.
+-}
 dual1 :: Text -> (Column -> R Column) -> Dual -> R Value
 dual1 verb k d = do
     pc <- primalCol verb (dPrimal d)
@@ -1378,10 +1465,11 @@ dual1 verb k d = do
         Just ops -> Right (mkDualV primal [Back (Just d) ops])
         Nothing
             | detach1 verb -> Right primal
-            | otherwise -> severR >> Right primal
+            | otherwise -> severR () `seq` Right primal
 
--- | A dual on one side of a dyadic kernel. Both sides may be duals; a
--- plain side contributes no edge.
+{- | A dual on one side of a dyadic kernel. Both sides may be duals; a
+plain side contributes no edge.
+-}
 dual2 :: Text -> (Column -> Column -> R Column) -> Value -> Value -> R Value
 dual2 verb k x y = do
     let xp = stripDuals x
@@ -1391,25 +1479,36 @@ dual2 verb k x y = do
     case shares of
         Nothing
             | detach2 verb -> Right primal
-            | otherwise -> severR >> Right primal
+            | otherwise -> severR () `seq` Right primal
         Just (sxp, syp) -> do
-            b1 <- backOf x sxp
-            b2 <- backOf y syp
-            Right (mkDualV primal (catMaybes [b1, b2]))
+            bx <- backOf x sxp primal
+            by <- backOf y syp primal
+            Right (mkDualV primal (bx <> by))
   where
-    backOf v ops = case v of
-        VDual d -> Right (Just (Back (Just d) ops))
-        _ -> Right Nothing
+    -- one side's edges. A whole dual takes the share as it is; a list
+    -- that holds duals takes, first, its own item of the result's
+    -- gradient, then the share.
+    backOf v ops res = case v of
+        VDual d -> Right [Back (Just d) ops]
+        VList xs
+            | V.any isDualV xs ->
+                Right
+                    [ Back (Just d) ([STake j res | countValue res > 1] ++ ops)
+                    | (j, VDual d) <- zip [0 ..] (V.toList xs)
+                    ]
+        _ -> Right []
 
--- | Kernels whose answer carries no slope: the result detaches silently,
--- the way a comparison is data to what follows.
+{- | Kernels whose answer carries no slope: the result detaches silently,
+the way a comparison is data to what follows.
+-}
 detach1, detach2 :: Text -> Bool
 detach1 v = v `elem` (["~", "_", "null", "ord", "chr", "upper", "lower"] :: [Text])
 detach2 v = v `elem` (["<", ">", "=", "<>", "<=", ">=", "~", "in", "like", "div", "mod"] :: [Text])
 
--- | The share of a monadic slope: how a gradient reaching the result
--- reaches the dual it came from. The shares are eager values the forward
--- pass already had.
+{- | The share of a monadic slope: how a gradient reaching the result
+reaches the dual it came from. The shares are eager values the forward
+pass already had.
+-}
 diff1 :: Text -> Value -> R (Maybe [ShareOp])
 diff1 verb x = case verb of
     "-" -> just [SNeg]

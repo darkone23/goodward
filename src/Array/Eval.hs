@@ -38,9 +38,8 @@ import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
 import Data.List (foldl', sortBy)
 import Data.Map.Strict qualified as M
-import Data.Maybe (isJust, isNothing)
-import Data.Ord (comparing)
-import Data.Ord (Down (..))
+import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Ord (Down (..), comparing)
 import Data.Set qualified as S
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -265,11 +264,13 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim "grad", _) -> liftR (bad TypeErr "grad" "needs a function and the point to take its slope at")
     (FPrim "?", [c, a, b]) -> liftR (chooseValue c a b)
     (FPrim name, [x])
-        | hasDual x, not (S.member name slopeWords1) ->
-            liftR severR >> run1 name (stripDuals x)
+        | hasDual x
+        , not (S.member name slopeWords1) ->
+            liftR (severR ()) >> run1 name (stripDuals x)
     (FPrim name, [x, y])
-        | hasDual x || hasDual y, not (S.member name slopeWords2) ->
-            liftR severR >> run2 name (stripDuals x) (stripDuals y)
+        | hasDual x || hasDual y
+        , not (S.member name slopeWords2) ->
+            liftR (severR ()) >> run2 name (stripDuals x) (stripDuals y)
     (FPrim name, [x]) -> run1 name x
     (FPrim name, [x, y]) -> run2 name x y
     (FPrim name, _) -> liftR (bad RankErr name "takes one or two arguments")
@@ -338,17 +339,19 @@ attempt act = do
         Right (v, env') -> put env' >> pure (Just v)
         Left _ -> put env >> pure Nothing
 
--- | Item i of a value, without building every item of a vector to reach
--- it. Item i of a dual is a dual of its own, with an edge that scatters
--- its gradient back into the whole at that position.
+{- | Item i of a value, without building every item of a vector to reach
+it. Item i of a dual is a dual of its own, with an edge that scatters
+its gradient back into the whole at that position.
+-}
 nthValue :: Value -> Int -> Value
 nthValue v i = case v of
     VDual d -> let w = dPrimal d in mkDualV (nthValue w i) [Back (Just d) [SRow i w]]
     VVec c -> colIndex c i
     _ -> items v !! i
 
--- | The items of a value as the folds and each see them: the items of a
--- dual are duals of their own, one edge each back to the whole.
+{- | The items of a value as the folds and each see them: the items of a
+dual are duals of their own, one edge each back to the whole.
+-}
 probeItems :: Value -> [Value]
 probeItems v = case v of
     VDual d
@@ -370,8 +373,8 @@ pointwise2 =
 -- the quiet words (whose answer carries no slope, so the dual detaches).
 -- Anything else severs the chain, and grad falls back to the nudge.
 slopeWords1, slopeWords2 :: S.Set Text
-slopeWords1 = S.union pointwise1 (S.fromList ["null", "ord", "chr", "upper", "lower", "sum", "avg", "min", "max"])
-slopeWords2 = S.union pointwise2 (S.fromList ["<>", "<=", ">=", "mm"])
+slopeWords1 = S.union pointwise1 (S.fromList ["@", "null", "ord", "chr", "upper", "lower", "sum", "avg", "min", "max"])
+slopeWords2 = S.union pointwise2 (S.fromList ["@", "#", "<>", "<=", ">=", "mm"])
 
 {- | Whether a lambda body works on the whole column exactly as on each of
 its items. Every use of a parameter must sit inside a pointwise verb;
@@ -465,43 +468,64 @@ exactSlopes ctx f point = do
                 Just <$> walkSlopes ctx dOut point parts
         _ -> pure Nothing
 
--- | The point with each part wrapped in a dual, and each part's serial
--- and primal, in the order of the parts.
+{- | The point with each part wrapped in a dual, and each part's serial
+and primal, in the order of the parts. A list of vectors is a matrix,
+one part; a list of other things is parts a piece each.
+-}
 dualize :: Value -> (Value, [(Int, Value)])
 dualize v = case v of
-    VList xs ->
-        let built = map dualize (V.toList xs)
-            ws = map fst built
-            ps = concatMap snd built
-         in (mkList ws, ps)
-    _ -> let d = mkDualV v []
-             s = case d of
-                 VDual (Dual n _ _) -> n
-                 _ -> -1
-          in (d, [(s, v)])
+    VList xs
+        | not (all vec xs) ->
+            let built = map dualize (V.toList xs)
+                ws = map fst built
+                ps = concatMap snd built
+             in (VList (V.fromList ws), ps)
+    _ ->
+        let d = mkDualV v []
+            s = case d of
+                VDual (Dual n _ _) -> n
+                _ -> -1
+         in (d, [(s, v)])
+  where
+    vec = \case
+        VVec _ -> True
+        _ -> False
 
--- | The backward walk: every dual the forward pass reached, processed
--- greatest serial first, so all of a dual's users have contributed before
--- it passes its shares on. A gradient arriving at a wider place than its
--- dual is summed down to the dual's own shape.
+{- | The backward walk: every dual the output can reach, processed so
+that a node's gradient is complete before it passes its shares on —
+depth-first from the output over the actual edges, a node emitted
+after everything it fed. Serials only say who was made first; the
+edges say who must wait for whom (a routing node is made before the
+result that consumes it, but after the rows it routes to). A gradient
+arriving at a wider place than its dual is spread across it, a wider
+one summed down: how a bias's gradient becomes the sum over a batch.
+-}
 walkSlopes :: Ctx -> Dual -> Value -> [(Int, Value)] -> Eval Value
 walkSlopes ctx out point parts = do
     let quiet = ctx{ctxTrace = Nothing}
         collect d m = case M.lookup (dSerial d) m of
             Just _ -> m
             Nothing -> foldl' (\mm b -> maybe mm (`collect` mm) (backTo b)) (M.insert (dSerial d) d m) (dBacks d)
-        every = M.elems (collect out M.empty)
-        ordered = sortBy (comparing (Down . dSerial)) every
+        nodes = collect out M.empty
+        -- a node's gradient is complete once everything it feeds has
+        -- contributed; serials give that order (creation order, and a
+        -- node is created only after everything it was made from has
+        -- been demanded - the routing node's serial is forced at birth
+        -- for exactly this reason)
+        ordered = sortBy (comparing (Down . dSerial)) (M.elems nodes)
     final <-
         foldM
             ( \acc d -> do
                 tick ctx
                 let z = M.findWithDefault (zerosOf (dPrimal d)) (dSerial d) acc
                 foldM
-                    ( \a (Back mp ops) -> case mp of
-                        Just p -> do
-                            z' <- applyOps quiet z ops
-                            pure (M.insertWith addGrad (dSerial p) z' a)
+                    ( \a b -> case backTo b of
+                        Just pD -> do
+                            z1 <- applyOps quiet z (backOps b)
+                            z2 <- shapeGrad quiet (dPrimal pD) z1
+                            let old = M.findWithDefault (zerosOf (dPrimal pD)) (dSerial pD) a
+                            new <- liftR (either (\e -> Left (err (errKind e) (errMessage e <> " [dual " <> T.pack (show (dSerial pD)) <> ", primal " <> typeName (dPrimal pD) <> "]"))) Right (addVPure old z2))
+                            pure (M.insert (dSerial pD) new a)
                         Nothing -> pure a
                     )
                     acc
@@ -512,38 +536,50 @@ walkSlopes ctx out point parts = do
     let grads = concatMap (\(s, p) -> toDoublesOf (M.findWithDefault (zerosOf p) s final)) parts
     pure (fst (rebuild point grads))
 
--- | A gradient added to what a slot holds; where the shapes differ, the
--- narrower is summed down.
-addGrad :: Value -> Value -> Value
-addGrad n o = either (const o) id (addVPure o n)
+{- | A gradient shaped to the slot it joins: a scalar spreads across a
+wider slot, every element taking it — which is how a bias's gradient
+becomes the sum over a batch — and a wide one sums into a scalar slot.
+-}
+shapeGrad :: Ctx -> Value -> Value -> Eval Value
+shapeGrad ctx slot z = case (countValue slot, countValue z) of
+    (w, 1) | w > 1 -> pure (spread z slot)
+    (1, w) | w > 1 -> applyFun ctx (FPrim "sum") [z]
+    _ -> pure z
 
+-- | z spread across a slot's shape, every element taking it.
+spread :: Value -> Value -> Value
+spread z slot = case slot of
+    VList xs -> VList (V.fromList (map (spread z) (V.toList xs)))
+    VVec c -> VVec (CFloat (U.replicate (colLen c) (scalarD z)))
+    _ -> VFloat (scalarD z)
+
+-- | The number of a scalar value, whatever kind it is.
+scalarD :: Value -> Double
+scalarD = \case
+    VFloat d -> d
+    VInt n -> fromIntegral n
+    VBool b -> if b then 1 else 0
+    _ -> 0
+
+{- | A gradient added to what a slot holds. The shapes agree by the time
+they get here ('shapeGrad' has seen to that); if they do not, the
+length error is loud, never a silent drop.
+-}
 addVPure :: Value -> Value -> R Value
-addVPure a b = case (countValue a, countValue b) of
-    (1, 1) -> lift2 "+" addCols a b
-    (_, 1) -> do
-        s <- foldSum b
-        lift2 "+" addCols a s
-    (1, _) -> do
-        s <- foldSum a
-        lift2 "+" addCols s b
-    _ -> lift2 "+" addCols a b
-  where
-    foldSum w = foldM (lift2 "+" addCols) (VFloat 0.0) (items w)
+addVPure = lift2 "+" addCols
 
--- | Zero of a part's shape.
+-- | Zero of a part's shape, all the way down.
 zerosOf :: Value -> Value
-zerosOf v = case countValue v of
-    1 -> VFloat 0.0
-    n -> VVec (CFloat (U.replicate n 0.0))
+zerosOf v = case v of
+    VList xs -> VList (V.fromList (map zerosOf (V.toList xs)))
+    _ -> case countValue v of
+        1 -> VFloat 0.0
+        n -> VVec (CFloat (U.replicate n 0.0))
 
 -- | The steps of a share, applied with the language's own kernels.
 applyOps :: Ctx -> Value -> [ShareOp] -> Eval Value
-applyOps ctx z0 = foldM step z0
+applyOps ctx = foldM step
   where
-    zd = \case
-        VFloat d -> d
-        VInt n -> fromIntegral n
-        _ -> 0.0
     step z = \case
         SMul v -> applyFun ctx (FPrim "*") [z, v]
         SDiv v -> applyFun ctx (FPrim "%") [z, v]
@@ -560,26 +596,36 @@ applyOps ctx z0 = foldM step z0
             if left
                 then applyFun ctx (FPrim "mm") [v, z]
                 else applyFun ctx (FPrim "mm") [z, v]
+        -- one position of the gradient, on its way to the row it belongs to
+        STake i v -> pure (grab z i v)
+        -- a gradient scattered back into the whole at one position: the
+        -- slot keeps its own shape, a scalar spreads across it, the other
+        -- positions are zeros
+        SRow i v -> case v of
+            VList rows
+                | i < V.length rows ->
+                    let fill = case countValue z of
+                            1 -> spread z (rows V.! i)
+                            _ -> z
+                     in pure (VList (V.fromList [if j == i then fill else zerosOf r | (j, r) <- zip [0 ..] (V.toList rows)]))
+            VVec c
+                | colLen c > 1 ->
+                    pure (VVec (CFloat (U.generate (colLen c) (\j -> if j == i then scalarD z else 0.0))))
+            _ -> pure z
         -- a gradient that reached a dual through broadcasting is summed
         -- down to the dual's own shape
         SSumDown v -> case (countValue z, countValue v) of
             (w, 1) | w /= 1 -> applyFun ctx (FPrim "sum") [z]
             _ -> pure z
-        -- a gradient scattered back into the whole at one position: the
-        -- slot's own shape is kept, a scalar is spread across the slot
-        SRow i v -> case v of
-            VList rows
-                | i < V.length rows, countValue v > 1 -> do
-                    let slot = rows V.! i
-                        w = countValue slot
-                    fill <- case countValue z of
-                        1 -> applyFun ctx (FPrim "reshape") [VVec (CInt (U.fromList [fromIntegral w :: Int64])), z]
-                        _ -> pure z
-                    pure (VList (V.fromList [if j == i then fill else VVec (CFloat (U.replicate (countValue r) 0.0)) | (j, r) <- zip [0 ..] (V.toList rows)]))
-            VVec c
-                | colLen c > 1, countValue z == 1 ->
-                    pure (VVec (CFloat (U.generate (colLen c) (\j -> if j == i then zd z else 0.0))))
-            _ -> pure z
+    -- item i of a plain gradient, shaped like v; zeros where there is none
+    grab w i v = case w of
+        VList ws -> fromMaybe (zerosOf (itemAt v i)) (ws V.!? i)
+        VVec c -> colIndex c i
+        _ -> w
+    itemAt v n = case v of
+        VList xs -> fromMaybe (VList V.empty) (xs V.!? n)
+        VVec c -> colIndex c n
+        atom -> atom
 
 {- | The slope, measured: each number of the point is nudged up and down
 and the answer's move is read. This is the path the exact walk falls
@@ -616,8 +662,9 @@ leavesOf = \case
     VList xs -> concat <$> mapM leavesOf (V.toList xs)
     _ -> Nothing
 
--- | The same shape as the point, filled from a list of numbers; gives
--- back what is left over.
+{- | The same shape as the point, filled from a list of numbers; gives
+back what is left over.
+-}
 rebuild :: Value -> [Double] -> (Value, [Double])
 rebuild v xs = case v of
     VVec c -> let (mine, rest) = splitAt (colLen c) xs in (VVec (CFloat (U.fromList mine)), rest)
@@ -629,12 +676,14 @@ rebuild v xs = case v of
         (x : rest) -> (VFloat x, rest)
         [] -> (v, [])
 
--- | The numbers of a gradient value, whatever kind came back from the
--- walk: the arithmetic mixes ints, floats and masks.
+{- | The numbers of a gradient value, whatever kind came back from the
+walk: the arithmetic mixes ints, floats and masks.
+-}
 toDoublesOf :: Value -> [Double]
 toDoublesOf = \case
     VFloat d -> [d]
     VInt n -> [fromIntegral n]
+    VList xs -> concatMap toDoublesOf (V.toList xs)
     VVec c -> case c of
         CFloat w -> U.toList w
         CInt w -> map fromIntegral (U.toList w)
