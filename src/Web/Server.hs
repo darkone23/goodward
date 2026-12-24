@@ -8,6 +8,7 @@ module Web.Server (
     mkApp,
     application,
     guarded,
+    usableToken,
     evalLocked,
     evalScript,
     evalPreview,
@@ -29,6 +30,7 @@ import Control.Monad.IO.Class (liftIO)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (isControl)
 import Data.Map.Strict qualified as M
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
@@ -315,6 +317,14 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                 pure (checkCard p progress src result)
     tooSlow = Left (err LimitErr "took longer than 10 seconds")
     hint i = maybe (throwError err404) (pure . hintCard) (findPuzzle i)
+
+{- | A token worth having: not empty (an empty gate is a gate anyone
+walks through), and made only of characters a cookie value can carry.
+-}
+usableToken :: Text -> Bool
+usableToken t = not (T.null t) && T.all ok t
+  where
+    ok c = c `notElem` (";,\"' \t\\" :: String) && not (isControl c)
 
 {- | When a token is set, every request carries it: the cookie the console
 page keeps after one visit, or the Authorization header, for curl. A

@@ -232,6 +232,16 @@ spec = do
             guarded (throwIO UserInterrupt) `shouldThrow` (== UserInterrupt)
             guarded (throwIO ThreadKilled) `shouldThrow` (== ThreadKilled)
 
+    describe "a token worth having" $
+        it "is not empty and carries only characters a cookie value can" $ do
+            usableToken "sesame" `shouldBe` True
+            usableToken "" `shouldBe` False
+            usableToken "a b" `shouldBe` False
+            usableToken "a;b" `shouldBe` False
+            usableToken "a,b" `shouldBe` False
+            usableToken "a\"b" `shouldBe` False
+            usableToken "a\\b" `shouldBe` False
+
     describe "a token, when set" $
         withTokenApp $ do
             it "refuses a request with no token" $ get "/console" `shouldRespondWith` 401

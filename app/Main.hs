@@ -25,7 +25,7 @@ import System.FilePath (takeDirectory, (</>))
 import System.IO (hFlush, hIsTerminalDevice, hPutStrLn, stderr, stdin, stdout)
 import System.IO.Error (ioeGetErrorString)
 import System.Process (readProcess)
-import Web.Server (application, guarded, mkApp)
+import Web.Server (application, guarded, mkApp, usableToken)
 
 pad :: Int -> String -> String
 pad n t = replicate (n - length t) ' ' <> t
@@ -210,7 +210,17 @@ serve = withStore $ \h -> do
     port <- readPort
     host <- pickHost
     app <- mkApp h
+    -- a blank GOODWARD_TOKEN is no token; anything with characters a
+    -- cookie value cannot carry is said so, and the server does not start
     mtoken <- fmap T.pack <$> lookupEnv "GOODWARD_TOKEN"
+    let realToken = case mtoken of
+            Just t | T.null t -> Nothing
+            other -> other
+    case realToken of
+        Just t | not (usableToken t) -> do
+            hPutStrLn stderr ("GOODWARD_TOKEN should carry characters a cookie value can, and not be empty; got " <> show t)
+            exitFailure
+        _ -> pure ()
     putStrLn ("goodward on http://" <> host <> ":" <> show port)
     hFlush stdout
     runSettings (setHost (fromString host) (setPort port defaultSettings)) (application mtoken app)
