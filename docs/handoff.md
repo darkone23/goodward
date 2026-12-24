@@ -22,6 +22,25 @@ order I would do it.
 6. `examples/exact.txt` — what exact slopes are proved, one `=>` line at
    a time.
 
+- **The review's findings worked through (24 December).** The one
+  Important finding — a blank `GOODWARD_TOKEN` making a gate anyone
+  passes — is fixed three ways: the token is filtered once and the
+  filtered one is the one the console uses; a token that is empty or
+  carries characters a cookie value cannot is refused at startup with a
+  message naming it (silence would leave the gate open); the predicate
+  `usableToken` is tested. The reviewer's minors landed too: the bearer
+  scheme reads without regard to case; a `HOST` that cannot bind is said
+  so ("could not bind TS:8080") instead of a raw backtrace; the
+  interpreter's stack is bounded at 64 MB, so runaway recursion at the
+  prompt is stopped and reported in a moment (probed: seconds, Euler's
+  17 checks still hold); the test matrices gained the session-unchanged
+  pin, the IPv6 prefix false positive, uppercase IPv6 and leading-zero
+  IPv4; the README now says "this tailnet" where the guard means the
+  tailnet, and states the no-`Secure`-flag reason. A lesson the review
+  earned the hard way: the exe is not rebuilt by `cabal test`, so a
+  probe of `serve` behaviour can answer from a stale binary — build
+  before probing (learnable 8, met again).
+
 ## What landed most recently (all verified by `just verify`)
 
 - **The foundation shored up (24 December).** The build is warning-clean
