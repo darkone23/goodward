@@ -218,6 +218,7 @@ items = \case
     VVec c -> colItems c
     VList v -> V.toList v
     VDict _ v -> items v
+    VDual d -> items (dPrimal d)
     v -> [v]
 
 countValue :: Value -> Int

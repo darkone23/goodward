@@ -14,6 +14,12 @@ module Array.Prim (
     build,
     lift1,
     lift2,
+    addCols,
+    hasDual,
+    severR,
+    severCount,
+    stripDuals,
+    mkDualV,
     cmpCols,
     groupIds,
     groupIndices,
@@ -29,14 +35,15 @@ module Array.Prim (
 import Array.Error
 import Array.Store.Api
 import Array.Value
-import Control.Monad (foldM, unless, when, zipWithM)
+import Control.Monad (foldM, forM, unless, when, zipWithM)
 import Control.Monad.ST (runST)
 import Data.HashMap.Strict qualified as HM
 import Data.Hashable (Hashable)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.Int (Int32, Int64)
 import Data.List (transpose)
 import Data.Map.Strict qualified as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector qualified as V
@@ -45,6 +52,7 @@ import Data.Vector.Unboxed qualified as U
 import Data.Vector.Unboxed.Mutable qualified as UM
 import Data.Word (Word64)
 import GHC.Float (castDoubleToWord64)
+import System.IO.Unsafe (unsafePerformIO)
 import System.Random.SplitMix (mkSMGen, nextDouble)
 
 type R = Either EvalError
@@ -74,6 +82,7 @@ data Shaped = Atom Column | Vec Column
 shape :: Value -> Maybe Shaped
 shape v = case v of
     VVec c -> Just (Vec c)
+    VDual d -> shape (dPrimal d)
     VInt _ -> one
     VFloat _ -> one
     VBool _ -> one
@@ -94,6 +103,7 @@ lift1 :: Text -> (Column -> R Column) -> Value -> R Value
 lift1 verb k v = case v of
     VList xs -> mkList <$> mapM (lift1 verb k) (V.toList xs)
     VDict ks vs -> VDict ks <$> lift1 verb k vs
+    VDual d -> dual1 verb k d
     _ -> case shape v of
         Just (Atom c) -> (`colIndex` 0) <$> k c
         Just (Vec c) -> VVec <$> k c
@@ -107,6 +117,8 @@ lift2 verb k x y = case (x, y) of
     (VDict kx vx, VDict _ vy) -> VDict kx <$> lift2 verb k vx vy
     (VDict kx vx, _) -> VDict kx <$> lift2 verb k vx y
     (_, VDict ky vy) -> VDict ky <$> lift2 verb k x vy
+    _
+        | isDualV x || isDualV y -> dual2 verb k x y
     _ -> case (shape x, shape y) of
         (Just (Atom a), Just (Atom b)) -> (`colIndex` 0) <$> k a b
         -- one value against many: the single value is handed over as it is,
@@ -555,19 +567,64 @@ inValue x y = do
 -- Aggregates and running verbs ----------------------------------------------
 
 sumValue :: Value -> R Value
-sumValue = vectorOnly "sum" $ \case
+sumValue v = case v of
+    VDual d -> dualAgg "sum" True d
+    VList xs
+        | any isDualV xs, all atomish (V.toList xs) -> do
+            p <- foldM (lift2 "+" addCols) (VInt 0) (map stripDuals (V.toList xs))
+            Right (mkDualV p [Back (Just d) [] | VDual d <- V.toList xs, True])
+    _ -> vectorOnly "sum" sumCol v
+  where
+    atomish x = case shape x of
+        Just (Atom _) -> True
+        _ -> False
+
+sumCol :: Column -> R Value
+sumCol = \case
     CInt v -> Right (VInt (U.foldl' (\a n -> if n == nullInt then a else a + n) 0 v))
     CFloat v -> Right (VFloat (U.foldl' (\a d -> if isNaN d then a else a + d) 0 v))
     CBool v -> Right (VInt (fromIntegral (U.length (U.filter id v))))
     c -> bad TypeErr "sum" ("no meaning for " <> typeName (VVec c))
 
+-- | An aggregate of a whole dual: the primal by the plain kernel, the
+-- share carrying the gradient back whole (sum), divided by the count
+-- (avg), or by the mask of the winner (min, max).
+dualAgg :: Text -> Bool -> Dual -> R Value
+dualAgg verb least d = case verb of
+    "sum" -> do
+        pc <- primalCol verb (dPrimal d)
+        p <- sumCol pc
+        Right (mkDualV p [Back (Just d) []])
+    "avg" -> do
+        pc <- primalCol verb (dPrimal d)
+        s <- sumCol pc
+        p <- divV s (VFloat (fromIntegral (colLen pc)))
+        Right (mkDualV p [Back (Just d) [SDiv (VFloat (fromIntegral (colLen pc)))]])
+    _ -> do
+        p <- extremeValue verb least (dPrimal d)
+        mask <- lift2 (cmpSymbol OpEq) (cmpCols OpEq) (dPrimal d) p
+        Right (mkDualV p [Back (Just d) [SMul mask]])
+
 present :: Column -> Maybe (U.Vector Double)
 present c = U.filter (not . isNaN) . toFloats <$> numeric c
 
 avgValue :: Value -> R Value
-avgValue = vectorOnly "avg" $ \c -> case present c of
-    Just v -> Right (VFloat (if U.null v then nullFloat else U.sum v / fromIntegral (U.length v)))
-    Nothing -> bad TypeErr "avg" ("no meaning for " <> typeName (VVec c))
+avgValue v = case v of
+    VDual d -> dualAgg "avg" True d
+    VList xs
+        | any isDualV xs, all atomish (V.toList xs) -> do
+            let items' = V.toList xs
+                n = fromIntegral (length items')
+            s <- foldM (lift2 "+" addCols) (VInt 0) (map stripDuals items')
+            p <- divV s (VFloat n)
+            Right (mkDualV p [Back (Just d) [SDiv (VFloat n)] | VDual d <- items'])
+    _ -> vectorOnly "avg" (\c -> case present c of
+        Just w -> Right (VFloat (if U.null w then nullFloat else U.sum w / fromIntegral (U.length w)))
+        Nothing -> bad TypeErr "avg" ("no meaning for " <> typeName (VVec c))) v
+  where
+    atomish x = case shape x of
+        Just (Atom _) -> True
+        _ -> False
 
 devValue :: Value -> R Value
 devValue = vectorOnly "dev" $ \c -> case present c of
@@ -589,16 +646,35 @@ medValue = vectorOnly "med" $ \c -> case present c of
 
 -- | Least or greatest item, skipping nulls; null when nothing is left.
 extremeValue :: Text -> Bool -> Value -> R Value
-extremeValue verb least = vectorOnly verb $ \c -> Right $ case c of
-    CInt v -> VInt (pickU nullInt (U.filter (/= nullInt) v))
-    CFloat v -> VFloat (pickU nullFloat (U.filter (not . isNaN) v))
-    CBool v -> VBool (if least then U.and v else U.or v)
-    CText v -> VText (let w = V.filter (not . T.null) v in if V.null w then nullText else (if least then V.minimum else V.maximum) w)
-    CDate v -> VDate (pickU nullDate (U.filter (/= nullDate) v))
-    CTime v -> VTime (pickU nullTime (U.filter (/= nullTime) v))
+extremeValue verb least v = case v of
+    VDual d -> dualAgg verb least d
+    VList xs
+        | any isDualV xs, all atomish (V.toList xs) -> do
+            let items' = V.toList xs
+                ex = lift2 verb (extreme verb least)
+            p <- foldM ex (headOr items') (drop 1 items')
+            masks <-
+                forM
+                    items'
+                    (\i -> lift2 (cmpSymbol OpEq) (cmpCols OpEq) (stripDuals i) p)
+            let backs = [Back (Just d) [SMul m] | (VDual d, m) <- zip items' masks]
+            Right (mkDualV p backs)
+    _ -> vectorOnly verb extCol v
   where
+    atomish x = case shape x of
+        Just (Atom _) -> True
+        _ -> False
+    headOr (x : _) = x
+    headOr [] = VInt nullInt
+    extCol = \case
+        CInt w -> Right (VInt (pickU nullInt (U.filter (/= nullInt) w)))
+        CFloat w -> Right (VFloat (pickU nullFloat (U.filter (not . isNaN) w)))
+        CBool w -> Right (VBool (if least then U.and w else U.or w))
+        CText w -> Right (VText (let z = V.filter (not . T.null) w in if V.null z then nullText else (if least then V.minimum else V.maximum) z))
+        CDate w -> Right (VDate (pickU nullDate (U.filter (/= nullDate) w)))
+        CTime w -> Right (VTime (pickU nullTime (U.filter (/= nullTime) w)))
     pickU :: (U.Unbox a, Ord a) => a -> U.Vector a -> a
-    pickU nul v = if U.null v then nul else (if least then U.minimum else U.maximum) v
+    pickU nul w = if U.null w then nul else (if least then U.minimum else U.maximum) w
 
 -- | A running total, least or greatest; a null leaves the running value as it was.
 running :: Text -> (forall a. (Ord a, Num a) => a -> a -> a) -> Value -> R Value
@@ -764,11 +840,12 @@ seeded seed n = case seed of
 
 -- | A function of one number, on every item; no answer is a null.
 maths :: Text -> (Double -> Double) -> Prim
-maths verb f = Prim (m1 (lift1 verb apply)) Nothing
-  where
-    apply c = case numeric c of
-        Just n -> Right (CFloat (U.map (\d -> let r = f d in if isNaN r || isInfinite r then nullFloat else r) (toFloats n)))
-        Nothing -> bad TypeErr verb ("no meaning for " <> typeName (VVec c))
+maths verb f = Prim (m1 (lift1 verb (mathCol f))) Nothing
+
+mathCol :: (Double -> Double) -> Column -> R Column
+mathCol f c = case numeric c of
+    Just n -> Right (CFloat (U.map (\d -> let r = f d in if isNaN r || isInfinite r then nullFloat else r) (toFloats n)))
+    Nothing -> bad TypeErr "maths" ("no meaning for " <> typeName (VVec c))
 
 -- | @x xexp y@: x to the power y, always a float; null where there is no answer.
 powCols :: Column -> Column -> R Column
@@ -992,7 +1069,32 @@ word covers the dot product, the matrix-vector product and the product of
 matrices - the shapes d2l writes as @w@dot@x@, @X@ @w@ and @X@@W@.
 -}
 matrixProduct :: Value -> Value -> R Value
-matrixProduct x y = do
+matrixProduct x y
+    | isDualV x || isDualV y = do
+        let xp = stripDuals x
+            yp = stripDuals y
+        primal <- plainMm xp yp
+        mx <- asMx "mm" xp
+        my <- asMx "mm" yp
+        (sx, sy) <- case (mx, my) of
+            (MatVec _, MatVec _) -> Right ([SMul yp], [SMul xp])
+            (MatRows _, MatVec _) -> do
+                t <- transValue xp
+                Right ([SOuter yp True], [SMm t True])
+            (MatVec _, MatRows _) -> do
+                t <- transValue yp
+                Right ([SMm t False], [SOuter xp False])
+            (MatRows _, MatRows _) -> do
+                tx <- transValue xp
+                ty <- transValue yp
+                Right ([SMm ty False], [SMm tx True])
+        let bx = [Back (Just d) sx | VDual d <- [x]]
+            by = [Back (Just d) sy | VDual d <- [y]]
+        Right (mkDualV primal (bx <> by))
+    | otherwise = plainMm x y
+
+plainMm :: Value -> Value -> R Value
+plainMm x y = do
     mx <- asMx "mm" x
     my <- asMx "mm" y
     case (mx, my) of
@@ -1177,3 +1279,188 @@ prims =
         , ("lower", Prim (m1 (lift1 "lower" (textCol "lower" T.toLower))) Nothing)
         , ("value", Prim (m1 valueOf) Nothing)
         ]
+
+-- Duals: exact slopes --------------------------------------------------------
+
+-- | Serials for duals, in the order they are made; the order is also a
+-- topological order for the backward walk.
+{-# NOINLINE dualSerial #-}
+dualSerial :: IORef Int
+dualSerial = unsafePerformIO (newIORef 0)
+
+-- | How many duals have reached a kernel with no slope through it.
+{-# NOINLINE dualSeverCount #-}
+dualSeverCount :: IORef Int
+dualSeverCount = unsafePerformIO (newIORef 0)
+
+-- | Note a severing: the chain through that kernel is not represented.
+severR :: R ()
+severR = unsafePerformIO (modifyIORef' dualSeverCount (+ 1) >> pure (Right ()))
+
+-- | Read the sever count.
+severCount :: IO Int
+severCount = readIORef dualSeverCount
+
+-- | A new dual: its serial is its place in the order duals were made.
+mkDualV :: Value -> [Back] -> Value
+mkDualV p bs = unsafePerformIO $ do
+    s <- atomicModifyIORef' dualSerial (\n -> (n + 1, n))
+    pure (VDual (Dual s p bs))
+
+-- | The ordinary value of a dual, all the way down.
+stripDuals :: Value -> Value
+stripDuals = \case
+    VDual d -> stripDuals (dPrimal d)
+    VList xs -> VList (V.map stripDuals xs)
+    VDict k v -> VDict (stripDuals k) (stripDuals v)
+    v -> v
+
+-- | Whether a value holds a dual anywhere.
+hasDual :: Value -> Bool
+hasDual = \case
+    VDual _ -> True
+    VList xs -> V.any hasDual xs
+    VDict k v -> hasDual k || hasDual v
+    _ -> False
+
+-- | Whether a value is a dual, itself.
+isDualV :: Value -> Bool
+isDualV = \case
+    VDual _ -> True
+    _ -> False
+
+-- | The column of a value the kernels work on, a dual seen as its primal.
+primalCol :: Text -> Value -> R Column
+primalCol verb v = case shape (stripDuals v) of
+    Just (Atom c) -> Right c
+    Just (Vec c) -> Right c
+    Nothing -> bad TypeErr verb ("no meaning for a " <> typeName v)
+
+-- Share arithmetic on primal values, by the language's own kernels.
+
+mulV :: Value -> Value -> R Value
+mulV a b = lift2 "*" (arith "*" (*) (*)) a b
+
+divV :: Value -> Value -> R Value
+divV a b = lift2 "%" divCols a b
+
+negV :: Value -> R Value
+negV = lift1 "-" negCol
+
+powV :: Value -> Value -> R Value
+powV a b = lift2 "xexp" powCols a b
+
+logV :: Value -> R Value
+logV = lift1 "log" (mathCol log)
+
+sinV :: Value -> R Value
+sinV = lift1 "sin" (mathCol sin)
+
+cosV :: Value -> R Value
+cosV = lift1 "cos" (mathCol cos)
+
+-- | The sign of a value, as -1, 0 and 1; 0 at zero.
+signV :: Value -> R Value
+signV v = do
+    pos <- lift2 "<" (cmpCols OpLt) (VInt 0) v
+    neg <- lift2 "<" (cmpCols OpLt) v (VInt 0)
+    lift2 "-" (arith "-" (-) (-)) pos neg
+
+-- | A dual applied to a monadic kernel: the primal by the kernel, then
+-- either wrapped with its share, detached where the answer carries no
+-- slope, or severed.
+dual1 :: Text -> (Column -> R Column) -> Dual -> R Value
+dual1 verb k d = do
+    pc <- primalCol verb (dPrimal d)
+    primal <- VVec <$> k pc
+    share <- diff1 verb (dPrimal d)
+    case share of
+        Just ops -> Right (mkDualV primal [Back (Just d) ops])
+        Nothing
+            | detach1 verb -> Right primal
+            | otherwise -> severR >> Right primal
+
+-- | A dual on one side of a dyadic kernel. Both sides may be duals; a
+-- plain side contributes no edge.
+dual2 :: Text -> (Column -> Column -> R Column) -> Value -> Value -> R Value
+dual2 verb k x y = do
+    let xp = stripDuals x
+        yp = stripDuals y
+    primal <- lift2 verb k xp yp
+    shares <- diff2 verb xp yp
+    case shares of
+        Nothing
+            | detach2 verb -> Right primal
+            | otherwise -> severR >> Right primal
+        Just (sxp, syp) -> do
+            b1 <- backOf x sxp
+            b2 <- backOf y syp
+            Right (mkDualV primal (catMaybes [b1, b2]))
+  where
+    backOf v ops = case v of
+        VDual d -> Right (Just (Back (Just d) ops))
+        _ -> Right Nothing
+
+-- | Kernels whose answer carries no slope: the result detaches silently,
+-- the way a comparison is data to what follows.
+detach1, detach2 :: Text -> Bool
+detach1 v = v `elem` (["~", "_", "null", "ord", "chr", "upper", "lower"] :: [Text])
+detach2 v = v `elem` (["<", ">", "=", "<>", "<=", ">=", "~", "in", "like", "div", "mod"] :: [Text])
+
+-- | The share of a monadic slope: how a gradient reaching the result
+-- reaches the dual it came from. The shares are eager values the forward
+-- pass already had.
+diff1 :: Text -> Value -> R (Maybe [ShareOp])
+diff1 verb x = case verb of
+    "-" -> just [SNeg]
+    "%" -> do
+        xx <- mulV x x
+        just [SDiv xx, SNeg]
+    "sqrt" -> do
+        r <- lift1 "sqrt" (mathCol sqrt) x
+        Just . (\s -> [SDiv s]) <$> mulV (VFloat 2.0) r
+    "exp" -> Just . (\s -> [SMul s]) <$> lift1 "exp" (mathCol exp) x
+    "log" -> just [SDiv x]
+    "sin" -> Just . (\s -> [SMul s]) <$> cosV x
+    "cos" -> Just . (\s -> [SMul s]) <$> (negV =<< sinV x)
+    "abs" -> Just . (\s -> [SMul s]) <$> signV x
+    _ -> Right Nothing
+  where
+    just ops = Right (Just ops)
+
+-- | The shares of a dyadic slope, left and right.
+diff2 :: Text -> Value -> Value -> R (Maybe ([ShareOp], [ShareOp]))
+diff2 verb x y = case verb of
+    "+" -> both [] []
+    "-" -> both [] [SNeg]
+    "*" -> both [SMul y] [SMul x]
+    "%" -> do
+        yy <- mulV y y
+        both [SDiv y] [SDiv yy, SMul x, SNeg]
+    "min" -> maskShares True
+    "&" -> maskShares True
+    "max" -> maskShares False
+    "|" -> maskShares False
+    "xexp" -> do
+        p <- powV x y
+        lx <- logV x
+        yp <- mulV y p
+        pl <- mulV p lx
+        both [SDiv x, SMul yp] [SMul pl]
+    "xlog" -> do
+        ly <- logV y
+        ly2 <- mulV ly ly
+        yl2 <- mulV y ly2
+        lx <- logV x
+        xly <- mulV x ly
+        both [SDiv xly] [SDiv yl2, SDiv lx, SNeg]
+    _ -> Right Nothing
+  where
+    both a b = Right (Just (a, b))
+    -- min picks x where x is the lesser: the mask of each side
+    maskShares least = do
+        let (winx, winy) = if least then (OpLe, OpLt) else (OpGe, OpGt)
+        -- x wins where x<=y (min) or x>=y (max)
+        mx <- lift2 (cmpSymbol winx) (cmpCols winx) x y
+        my <- lift2 (cmpSymbol winy) (cmpCols winy) y x
+        both [SMul mx] [SMul my]

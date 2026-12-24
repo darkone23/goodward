@@ -62,11 +62,18 @@ fetch-movies:
     [ -f data/downloads/title.ratings.tsv.gz ] || curl -fL --retry 3 -o data/downloads/title.ratings.tsv.gz https://datasets.imdbws.com/title.ratings.tsv.gz
     cabal run -v0 goodward -- import-movies data/downloads
 
-# Download Fashion-MNIST (MIT licence) and import it as `fashion`
+# Download Fashion-MNIST (MIT licence) and import it as `fashion` and
+# `fashion_test`. Two homes for the files, tried in order: the project's
+# own bucket, then the GitHub mirror, because the bucket has been seen
+# to answer 404 for a while and come back.
 fetch-fashion:
     mkdir -p data/downloads/fashion
     for f in train-images-idx3-ubyte train-labels-idx1-ubyte t10k-images-idx3-ubyte t10k-labels-idx1-ubyte; do \
-      [ -f data/downloads/fashion/$$f ] || { curl -fL --retry 3 -o data/downloads/fashion/$$f.gz http://fashion-mnist.s3-website.eu-central-1.amazonaws.com/$$f.gz && gunzip data/downloads/fashion/$$f.gz; }; \
+      if [ ! -f data/downloads/fashion/$f ]; then \
+        curl -fsL --retry 3 -o data/downloads/fashion/$f.gz http://fashion-mnist.s3-website.eu-central-1.amazonaws.com/$f.gz \
+        || curl -fsL --retry 3 -o data/downloads/fashion/$f.gz https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/$f.gz; \
+        gunzip data/downloads/fashion/$f.gz; \
+      fi; \
     done
     cabal run -v0 goodward -- import-images data/downloads/fashion
 

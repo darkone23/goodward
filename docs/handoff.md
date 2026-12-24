@@ -50,11 +50,12 @@ remaining work is listed at the bottom in the order I would do it.
   the length error. Conformance: 214 checks (two new sections); two
   hedgehog laws pin fast==direct and the soundness fallback.
 - **Real Fashion-MNIST, validated end to end.** `just fetch-fashion`
-  fetches the IDX files (byte counts match the spec exactly); the
-  import of 60000 + 10000 takes seconds (64 MB store); labels arrive
-  6000 to a class; 100 pictures extract and pass through a 784×10
-  scores layer in under a second; the full 60000×784 extraction,
-  transpose and 60000×784 by 784×10 product run end to end in ~15 s.
+  fetches the IDX files (byte counts match the spec exactly; a GitHub
+  mirror backs the project's bucket up) and imports them; the import of
+  60000 + 10000 takes seconds (64 MB store); labels arrive 6000 to a
+  class; 100 pictures extract and pass through a 784×10 scores layer in
+  under a second; the full 60000×784 extraction, transpose and
+  60000×784 by 784×10 product run end to end in ~15 s.
 - **The instructionals audited against the interpreter.** Every number
   quoted on `/start` and `/books` was run: the quick start's 200000,
   0.75 and the pick proportions (689/233/78 against 77/231/692) hold.
@@ -200,6 +201,12 @@ same few rules wearing different hats.
     parameter), and the property stays in the suite.
 12. **In RUN mode (`goodward run`) a `#` line is code** — it bit twice
     from the same sentence (see 6). Notes in scripts start with `/ `.
+13. **A dollar is a dollar in `just`, not a Makefile.** `$$f` in a
+    recipe reaches the shell as `$$f`, and bash expands `$$` as its own
+    PID: `just fetch-fashion` asked S3 for `…/222125f.gz` and reported
+    four 404s that looked like a dead bucket. One dollar: `$f`. (The
+    recipe shipped before it was ever run — the 404s the first user
+    run produced were the PID, not the network. Run the recipe.)
 
 ## The remaining work, in order
 

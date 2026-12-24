@@ -99,8 +99,9 @@ data ShareOp
       SSumDown !Value
     | -- | z scattered into a zeros shape of a value, at one row
       SRow !Int !Value
-    | -- | the outer product of z with a value, a matrix
-      SOuter !Value
+    | -- | the outer product of z with a value: @True@ makes z the left
+      -- (column) factor, @False@ the right (row) factor
+      SOuter !Value !Bool
     | {- | a matrix product of z with a value; @True@ puts the value on
       the left, @False@ on the right
       -}

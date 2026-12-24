@@ -294,7 +294,7 @@ whole numbers wraps: `9223372036854775807+1` is `0N`.
 |---|---|---|
 | `trades`, `syms` | 1,000,000 and 20 | Generated. A week of trades in invented symbols. |
 | `auctions` | 1,000,000 | Generated. A week of ad auctions as a bidder sees them. |
-| `titles` | about 10 million | IMDb's public title files, fetched by `just fetch-movies`. |
+| `titles` | about 13 million | IMDb's public title files, fetched by `just fetch-movies`. |
 | `fashion`, `fashion_test` | 60,000 and 10,000 | Fashion-MNIST, fetched by `just fetch-fashion`. One row a picture: `idx`, `label`, and `p0` … `p783`, each a gray level 0 to 255. |
 
 `just fetch-movies` downloads two files from `datasets.imdbws.com` (a few
@@ -302,7 +302,9 @@ hundred megabytes) into `data/downloads/`. IMDb offers them for personal,
 non-commercial use; they stay on your machine and `data/` is not committed.
 
 `just fetch-fashion` downloads Fashion-MNIST's four IDX files (about 30
-megabytes, MIT licence) and imports them. The pictures reach the language
+megabytes, MIT licence; the project's bucket first, the GitHub mirror
+of the same files second, because the bucket has been seen to fail)
+and imports them. The pictures reach the language
 as a matrix of rows: `trans` turns a list of rows into its columns, so
 `value` on a table gives its columns and the pixel columns are what
 remains after the first two:
