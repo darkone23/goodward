@@ -210,9 +210,10 @@ serve = withStore $ \h -> do
     port <- readPort
     host <- pickHost
     app <- mkApp h
+    mtoken <- fmap T.pack <$> lookupEnv "GOODWARD_TOKEN"
     putStrLn ("goodward on http://" <> host <> ":" <> show port)
     hFlush stdout
-    runSettings (setHost (fromString host) (setPort port defaultSettings)) (application app)
+    runSettings (setHost (fromString host) (setPort port defaultSettings)) (application mtoken app)
 
 {- | The port to serve on: PORT, or 8080. A PORT that is not a port number
 is said so, not a bare read error.

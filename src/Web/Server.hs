@@ -24,12 +24,13 @@ import Array.Value
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar
 import Control.Exception (AsyncException (..), Exception (fromException), SomeException, bracket, displayException, evaluate, throwIO, try)
+import Control.Monad (join)
 import Control.Monad.IO.Class (liftIO)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as M
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -37,8 +38,8 @@ import Data.Time.Clock (NominalDiffTime, addUTCTime, diffUTCTime, getCurrentTime
 import Data.Version (showVersion)
 import Lucid (Html, renderBS)
 import Network.HTTP.Media ((//), (/:))
-import Network.HTTP.Types (methodPost, status403)
-import Network.Wai (Middleware, mapResponseHeaders, modifyResponse, requestHeaders, requestMethod, responseLBS)
+import Network.HTTP.Types (methodPost, status303, status401, status403, status413)
+import Network.Wai (Middleware, mapResponseHeaders, modifyResponse, queryString, rawPathInfo, requestHeaders, requestMethod, responseLBS)
 import Paths_goodward (version)
 import Servant
 import System.Timeout (timeout)
@@ -315,6 +316,49 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
     tooSlow = Left (err LimitErr "took longer than 10 seconds")
     hint i = maybe (throwError err404) (pure . hintCard) (findPuzzle i)
 
+{- | When a token is set, every request carries it: the cookie the console
+page keeps after one visit, or the Authorization header, for curl. A
+matching @?token=@ sets the cookie and moves along; anything else is
+refused. The comparison is not constant-time — a personal tailnet's
+secret, not a bank's.
+-}
+tokenAuth :: Maybe Text -> Middleware
+tokenAuth Nothing inner req reply = inner req reply
+tokenAuth (Just want) inner req reply
+    | queryToken == Just encoded = reply (responseLBS status303 [("Location", rawPathInfo req), ("Set-Cookie", cookie)] "")
+    | cookieToken == Just encoded || bearerToken == Just encoded = inner req reply
+    | otherwise =
+        reply
+            ( responseLBS
+                status401
+                [("Content-Type", "text/plain; charset=utf-8")]
+                "this console needs a token: visit it once as /?token=YOURTOKEN, or send Authorization: Bearer YOURTOKEN"
+            )
+  where
+    headers = requestHeaders req
+    encoded = TE.encodeUtf8 want
+    queryToken = join (lookup "token" (queryString req))
+    bearerToken = do
+        h <- lookup "Authorization" headers
+        rest <- BC.stripPrefix "Bearer " h
+        pure (BC.strip rest)
+    cookieToken = case lookup "Cookie" headers of
+        Nothing -> Nothing
+        Just c -> listToMaybe [v | pair <- BC.split ';' c, let (k, rest) = BC.break (== '=') pair, BC.strip k == "goodward_token", let v = BC.drop 1 rest]
+    cookie = "goodward_token=" <> encoded <> "; Path=/; HttpOnly; SameSite=Strict"
+
+{- | Refuse a body that declares itself bigger than a mebibyte before the
+console reads it: the console's forms are a few hundred bytes. A body that
+arrives without a Content-Length (a chunked one) is not capped here; the
+evaluator's own limits still apply.
+-}
+bodyCap :: Middleware
+bodyCap inner req reply = case lookup "Content-Length" (requestHeaders req) >>= BC.readInteger of
+    Just (n, rest) | BC.null rest && n > maxBody -> reply (responseLBS status413 [("Content-Type", "text/plain; charset=utf-8")] "this request is too large")
+    _ -> inner req reply
+  where
+    maxBody = 1048576
+
 -- | The lite design system's security headers, on every response.
 securityHeaders :: Middleware
 securityHeaders = modifyResponse (mapResponseHeaders (<> extra))
@@ -331,8 +375,8 @@ securityHeaders = modifyResponse (mapResponseHeaders (<> extra))
         \style-src 'self' cdn.html-first.com 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; \
         \frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
-application :: App -> Application
-application app = securityHeaders (ownPageOnly (serve (Proxy :: Proxy API) (server app)))
+application :: Maybe Text -> App -> Application
+application mtoken app = securityHeaders (tokenAuth mtoken (bodyCap (ownPageOnly (serve (Proxy :: Proxy API) (server app)))))
 
 {- | Answer only this machine's own page.
 

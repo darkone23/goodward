@@ -27,7 +27,7 @@ webApp = do
     h <- openStore ":memory:"
     _ <- storeSave (duckStore h) "t" sampleTable
     app <- mkApp h
-    pure (app, application app)
+    pure (app, application Nothing app)
 
 -- | The application over the generated sample tables and the fixture titles.
 sampleApp :: IO (App, Application)
@@ -36,7 +36,14 @@ sampleApp = do
     ensureSampleData h
     _ <- importMovies h "test/fixtures"
     app <- mkApp h
-    pure (app, application app)
+    pure (app, application Nothing app)
+
+-- | The same application, gated behind a token.
+tokenApp :: IO (App, Application)
+tokenApp = (\(a, _) -> (a, application (Just "sesame") a)) <$> webApp
+
+withTokenApp :: SpecWith (App, Application) -> Spec
+withTokenApp = withState tokenApp
 
 withWebApp :: SpecWith (App, Application) -> Spec
 withWebApp = withState webApp
@@ -133,6 +140,9 @@ spec = do
         it "refuses a post that did not come from the page itself" $
             request methodPost "/eval" [("Content-Type", "application/x-www-form-urlencoded")] "expr=drop+t" `shouldRespondWith` 403
 
+        it "refuses an oversized body" $
+            request methodPost "/eval" [("Content-Type", "application/x-www-form-urlencoded"), ("Content-Length", "2000000")] "expr=1" `shouldRespondWith` 413
+
         it "answers requests addressed to this machine: loopback, the tailnet, ts.net" $ do
             request methodGet "/console" [("Host", "127.0.0.1:8080")] "" `shouldRespondWith` 200
             request methodGet "/console" [("Host", "localhost:8080")] "" `shouldRespondWith` 200
@@ -221,6 +231,21 @@ spec = do
                 Right _ -> expectationFailure "the exception was swallowed"
             guarded (throwIO UserInterrupt) `shouldThrow` (== UserInterrupt)
             guarded (throwIO ThreadKilled) `shouldThrow` (== ThreadKilled)
+
+    describe "a token, when set" $
+        withTokenApp $ do
+            it "refuses a request with no token" $ get "/console" `shouldRespondWith` 401
+            it "serves a request that carries the cookie" $
+                request methodGet "/console" [("Cookie", "goodward_token=sesame")] "" `shouldRespondWith` 200
+            it "serves a request that carries the bearer header" $
+                request methodGet "/console" [("Authorization", "Bearer sesame")] "" `shouldRespondWith` 200
+            it "turns a matching ?token= into a cookie and a redirect" $ do
+                r <- request methodGet "/console?token=sesame" [] ""
+                liftIO (simpleStatus r `shouldBe` toEnum 303)
+                liftIO (lookup "Set-Cookie" (simpleHeaders r) `shouldSatisfy` maybe False (("goodward_token=sesame" `T.isInfixOf`) . TE.decodeUtf8))
+            it "does not evaluate a post that only has ?token=" $
+                request methodPost "/eval?token=sesame" [("Content-Type", "application/x-www-form-urlencoded")] "expr=drop t" `shouldRespondWith` 303
+            it "refuses a wrong token" $ get "/console?token=nope" `shouldRespondWith` 401
 
     describe "tables and the game" $ withState sampleApp $ do
         it "lists stored tables with their size and columns, and not the program's own" $ do

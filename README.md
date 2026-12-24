@@ -83,6 +83,12 @@ Tailscale's `100.64.0.0/10` and `fd7a:115c:a1e0::/48` addresses, and
 binds every interface, the LAN included; `tailscale serve` in front of a
 loopback console works too, its host name ending in `ts.net`.
 
+On a tailnet that is not yours alone, set `GOODWARD_TOKEN`: the console
+then answers only requests that carry it — the cookie the page keeps after
+one visit as `http://…/?token=…`, or `Authorization: Bearer …` for curl.
+The comparison is not constant-time; this is a secret for a personal
+tailnet, not for strangers.
+
 ## At the terminal
 
 The same binary is a prompt, a script runner and a one-shot evaluator.
@@ -373,6 +379,9 @@ prints them; the rest are medians from `goodward time`.
   loopback names, Tailscale's `100.64.0.0/10` and `fd7a:115c:a1e0::/48`
   addresses, and `*.ts.net` names — and only posts sent by its own page
   (they carry the `HX-Request` header). With curl, add `-H 'HX-Request: true'`.
+- A request body that declares itself bigger than a mebibyte is refused.
+  A chunked body with no `Content-Length` is not capped; the evaluator's
+  own limits still apply.
 - Grouping evaluates each group separately, so keys with very many distinct
   values are slow. `docs/design.md` lists the next steps for the planner.
 - The packaged binary is a Nix build and needs the Nix store it was built in.
