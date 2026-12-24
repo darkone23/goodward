@@ -76,6 +76,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldSatisfy` (> 5)
+        it "the wide softmax works d2l's third chapter at the width of Fashion-MNIST" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/softmax-wide.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldSatisfy` (> 5)
         it "the iris capstone trains to the book's accuracy" $ do
             store <- sampleStore
             src <- TIO.readFile "examples/iris.txt"

@@ -1,0 +1,73 @@
+# Softmax regression at the width of Fashion-MNIST, d2l's third chapter
+#
+# The toy file works the chapter on two features; this one works it on
+# 784, the width the chapter's real data has, with the same pieces - a
+# seeded set of points in three classes, scores by matrix product, a
+# stable softmax, the cross-entropy, and the gradient the book derives
+# in 3.1. At 2352 parameters the gradient is too wide to nudge (4704
+# forward passes a step), so it is checked against the nudged one at a
+# width where nudging can go, and then used as written at the full
+# width: derive once, apply at any width. The chapter's real pictures
+# are one `just fetch-fashion` away, in the store as table `fashion`.
+
+/ The data: 120 points a class, 784 features. Forty features a class
+/ carry it - a bump of 3.0 - and the rest is noise of spread 0.7, the
+/ shape of the real data: most features say nothing, forty say
+/ everything. The mean reaches the rows by the overhang: 120 rows of
+/ 784 against a 784-wide mean, counts differing, so the mean reaches
+/ every row whole.
+f: 784
+n: 120
+cls: {[c] m: 3.0*((til f) in (c*100)+til 40); m+0.7*((n,f) reshape gauss f*n)}
+rows: (cls 0),(cls 1),(cls 2)
+t: (n#0),(n#1),(n#2)
+count rows => 360
+count first rows => 784
+count t => 360
+
+/ The pieces, as the toy file has them
+sm: {[z] e: exp z-max z; e%sum e}
+oh: {(til 3)=x}
+
+/ The loss and the gradient of 3.1, on given rows - the same words at
+/ any width. The gradient of the cross-entropy is (1/n) * X' * (p -
+/ onehot), for the weights, and the mean of (p - onehot) for the bias.
+lossat: {[wb;xx;oo] pp: sm'{x+wb@1}'(xx mm wb@0); -1*avg log 1.0e-12+{x@y}'[pp;oo]}
+dhandat: {[wb;xx;oo] pp: sm'{x+wb@1}'(xx mm wb@0); d: pp-(oh'oo); (((1%count xx)*(trans xx) mm d);{avg x}'(trans d))}
+
+/ The check at a width where nudging can go: 8 features, 60 points,
+/ 27 parameters, and tame data - bumps of 0.5, so the loss stands near
+/ its floor where the nudge is good to about eight figures. The wide
+/ data below keeps the book's shape; the formula, not its scale, is
+/ what the check verifies. The same two words, the same formula.
+f8: 8
+n8: 20
+cls8: {[c] m: 0.5*((til f8) in (c*3)+til 2); m+0.5*((n8,f8) reshape gauss f8*n8)}
+rows8: (cls8 0),(cls8 1),(cls8 2)
+t8: (n8#0),(n8#1),(n8#2)
+W8: (f8,3) reshape gauss (f8*3)
+b8: 3#0.0
+nab: grad[{[wb] lossat[wb;rows8;t8]};(W8;b8)]
+d8: dhandat[(W8;b8);rows8;t8]
+flat8: ,/(nab@0)-d8@0
+0.001>max abs flat8 => 1b
+0.001>max abs (nab@1)-d8@1 => 1b
+
+/ At the full width: 784 times 3 weights and 3 biases. The loss before,
+/ then the book's hypers - alpha 0.5, batches of 32, each step's seed
+/ carried on to the next
+W: (f,3) reshape gauss (f*3)
+b: 3#0.0
+before: lossat[(W;b);rows;t]
+alpha: 0.5
+bs: 32
+nn: count t
+step: {[st] w: st@0; bb: st@1; i: floor nn*rand[st@2;bs]; xb: rows@i; ob: t@i; pp: sm'{x+bb}'(xb mm w); d: pp-(oh'ob); ((w-alpha*((1%bs)*(trans xb) mm d));(bb-alpha*{avg x}'(trans d));1+st@2)}
+trained: step/[250;(W;b;1)]
+
+/ The classes separate: 0.9 of the 360 points named right - the
+/ chapter's bar - and the loss fell on the way
+after: (trained@0;trained@1)
+p: sm'{x+after@1}'(rows mm after@0)
+0.9<=avg (first'idesc'p)=t => 1b
+before>lossat[after;rows;t] => 1b

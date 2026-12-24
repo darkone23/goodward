@@ -81,7 +81,7 @@ spec = do
         let same a b = givenThat y1 ("(" <> a <> ")~" <> b) "1b"
         it "each prelude word equals its definition" $
             forM_ prelude $ \(name, def) ->
-                let arg = case name of "til" -> " 4"; "key" -> " 1 2!3 4"; "gauss" -> " 100"; "where" -> " x>2"; "not" -> " x>2"; _ -> " x"
+                let arg = case name of "til" -> " 4"; "key" -> " 1 2!3 4"; "gauss" -> " 100"; "where" -> " x>2"; "not" -> " x>2"; "dropout" -> "[1 2 3 4;0.5;7]"; _ -> " x"
                  in same (name <> arg) (def <> arg)
         it "derived verbs" $ do
             same "x-y" "x+-y"
@@ -109,6 +109,9 @@ spec = do
         it "a session name" $ givenThat ["sq: {x*x}"] "sq 4" "16"
 
     describe "words" $ do
+        it "dropout zeroes the share it names and keeps the average" $ do
+            "dropout[1+til 8;0.5;7]" `shouldEvalTo` "(2.0 0.0 6.0 0.0 10.0 12.0 14.0 0.0)"
+            "avg dropout[20#2.0;0.5;9]" `shouldEvalTo` "2.4"
         it "filter" $ givenThat x1 "x@where x>3" "5 4"
         it "sort" $ "desc 5 1 4 2" `shouldEvalTo` "5 4 2 1"
         it "grade" $ "idesc 5 1 4 2" `shouldEvalTo` "0 2 3 1"

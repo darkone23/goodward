@@ -137,6 +137,24 @@ made-up data, learning is far ahead when being good means clearing a bar
 the right powers is ahead when the truth is itself a product (0.95 against
 0.92). The file states both results and checks them.
 
+`examples/linear.txt` works the second chapter's linear regression as a
+checked file: synthetic data from a seeded line, the hand gradient
+checked against the nudged one (the book's own move in 2.3), minibatch
+SGD over a seeded shuffle, agreement with `lsq`, and weight decay
+shrinking the weights.
+
+`examples/softmax.txt` works the third chapter at toy scale: three
+seeded clusters of two features, the cross-entropy, the derived gradient
+of 3.1 checked against the nudged one (to 1e-9), accuracy 1.0 checked.
+`examples/softmax-wide.txt` works the same chapter at 784 features, the
+width the chapter's real data has: 360 points in three seeded classes
+where forty features a class carry it and the rest is noise, the same
+gradient checked against the nudge at a tame width (27 parameters) and
+used as written at the full width (2352 parameters, too many to nudge),
+250 steps of minibatch descent, all 360 points named right and the loss
+down from 15.2 to 0.00002. The chapter's real pictures are one `just
+fetch-fashion` away, in the store as table `fashion`.
+
 `examples/iris.txt` is the capstone of *The Little Learner*'s thirteenth
 chapter: the 150 flowers, a 4-8-3 stack of relu blocks, the l2 loss
 written unscaled so the book's small learning rate bites, the gradient
@@ -205,7 +223,9 @@ the console.
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
 `div mod in like null`, `flip cols meta xasc xdesc lj value trans`, `tables`, `load`,
 `sin cos sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
-`mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed), and for text `vs sv ord chr upper lower`.
+`mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed),
+`dropout` (zero each item with probability p, the rest scaled to keep the average, from a
+seed), and for text `vs sv ord chr upper lower`.
 
 Functions remember: a function made inside another keeps that function's
 names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.

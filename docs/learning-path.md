@@ -197,11 +197,11 @@ joins the prelude only with a conformance line and a test.
 | 1.5 autograd | replicate numerically | — | implement it |
 | 2.1–2.7 | fully, via `examples/linear.txt` | — | — |
 | 3.1 derivation | fully | — | — |
-| 3.2–3.4 softmax | toy scale (100s of points) | reduced scale (a sample of Fashion-MNIST) | — |
+| 3.2–3.4 softmax | toy scale (`examples/softmax.txt`) and **at width** (`examples/softmax-wide.txt`: 784 features, 2352 parameters, the gradient checked at a tame width and used wide) | the real pictures (`fashion` in the store) | — |
 | 3.5–3.6 | fully (simulations) | — | — |
-| 4.1–4.3 | toy scale, backward pass by hand | reduced scale | — |
+| 4.1–4.3 | toy scale, backward pass by hand (`examples/iris.txt` is the shape) | reduced scale | — |
 | 4.4 stability | fully — the environment exhibits the failure modes honestly | — | — |
-| 4.5–4.6 | 1000-image full-batch runs, minutes | fuller runs | — |
+| 4.5–4.6 | `dropout` is a word (conformance lines, a test); 1000-image full-batch runs, minutes | fuller runs | — |
 | 4.7 Kaggle | reduced (fewer folds and decays); data via `load` and DuckDB | fuller | — |
 | 9.1–9.2, the 2-D halves of 9.4–9.7 | fully — the optimiser zoo is already written in the learner file | — | diagnostics open |
 | 9.3, 9.8–9.11 neural benchmarks | substitute the dense models | qualitative reproduction | — |
@@ -227,8 +227,11 @@ is how you see it.
    against 0.9 accuracy; the data is small enough to embed or `load`.
 3. `mm` and `reshape` as primitives, with differential tests against the
    in-language product.
-4. The cheap words (`zeroes`, He init, one-hot, dropout) with conformance
-   lines.
+4. ~~The cheap words with conformance lines~~ — **`dropout` landed** (a
+   prelude word, seven conformance lines, a test; d2l's 4.6). One-hot
+   stays the files' `(til k)=x`, the book's own shape; zeroes and He
+   init are `n#0.0` and `reshape gauss` as the files already write
+   them.
 5. ~~`import-images` for Fashion-MNIST~~ **landed**: `just fetch-fashion`
    and `goodward import-images` put `fashion` (60000) and `fashion_test`
    (10000) in the store, one column a pixel; `trans` and `value`-on-tables

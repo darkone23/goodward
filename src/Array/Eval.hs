@@ -119,6 +119,10 @@ prelude =
     , -- standard normals, from the same seed: pairs of rand run through Box-Muller
       ("gauss", "{m: (x+1) div 2; r: rand 2*m; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; w: ((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v); x#w}")
     , ("rank", "{#shape x}")
+    , -- dropout: zero each item with probability p, dividing what survives
+      -- by 1-p, so the average stays. d2l's 4.6, a line of the language;
+      -- the seed is a value, as rand's is
+      ("dropout", "{[x;p;s] (p<=rand[s;count x])*x%(1.0-p)}")
     , -- ways of looking: the value, with a note for the page on how to draw it
       ("grid", "{(\"view\";\"data\")!(\"grid\";x)}")
     , ("circle", "{(\"view\";\"data\")!(\"circle\";x)}")

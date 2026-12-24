@@ -17,6 +17,19 @@ remaining work is listed at the bottom in the order I would do it.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **`examples/softmax-wide.txt`** — d2l chapter 3 at the width of
+  Fashion-MNIST, checked 7/7 in ~3 s: 360 points, 784 features, three
+  seeded classes (forty informative features, the rest noise), 2352
+  parameters trained by the derived gradient of 3.1. The gradient is
+  checked against the nudge at a tame width (27 parameters — at the
+  wide random-init the loss is 15.2 and the nudge's error grows with
+  the square of the score scale), then used as written at the full
+  width: derive once, apply at any width. Accuracy 1.0 on all 360
+  points; loss 15.2 → 0.00002.
+- **`dropout`** — d2l 4.6 as one prelude word:
+  `dropout[x;p;seed]` zeroes each item with probability p and scales
+  what survives by 1/(1-p), so the average stays; a batch's rows drop
+  whole. Seven conformance lines and an EvalSpec test.
 - **The columnar fast path for `each`, and the q-style overhang.** A body
   whose parameters sit only inside pointwise verbs (the arithmetic and
   the comparisons) now runs ONCE over the whole column; the check is
@@ -188,14 +201,17 @@ same few rules wearing different hats.
    body once, check the shape, fall back per item. Every training loop
    above gets ~100× (iris's 2000 revisions are the before/after
    benchmark); differential-test against the per-item path.
-2. **Exact reverse-mode autodiff** — the design note is written (in
+1. **Exact reverse-mode autodiff** — the design note is written (in
    `docs/design.md`, grounded in malt's duals-with-links). The build
    order is there: `VDual` + scalar prims → `mm` → the `grad` swap →
-   the book files' cross-checks inverted to 1e-12.
-3. **d2l chapters 3–4 at reduced scale** — the softmax and iris files are
-   the templates; Fashion-MNIST is in the store now (`import-images`
-   landed), so the data side is ready too.
-4. **The perf list** (measured, lower priority): group-aggregate pushdown
+   the book files' cross-checks inverted to 1e-12. This ends the nudge
+   caveats and opens the real-pixel chapter (`fashion` in the store,
+   784 wide, waiting only on this).
+2. **A chapter-4 file** — iris is the shape; the additions the chapter
+   adds are `dropout` (landed, a word) and the optimisers (momentum is
+   in `learner.txt`). Template: iris with dropout between the layers,
+   checked the same way.
+3. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
 
 The web learning path lives at `/books` (see above); if you extend it,
@@ -214,6 +230,10 @@ quotes values, and a quoted value is a claim.
   flowers; hand gradient against the nudge to 0.001. The unscaled l2
   and the revision-as-pass reading are what make the book's alpha bite;
   with the mean-form loss the same hypers stall at 13/15.
+- Softmax-wide: 360×784 by 784×3 forward passes inside a 250-step
+  training run, whole check file in ~3 s; accuracy 1.0, loss
+  15.2 → 0.00002. The test suite runs in ~45 s with every book file in
+  it.
 - Nudged gradients: fine under ~300 parameters; past that, derive by hand
   (the books derive everything needed through d2l ch 4) or land the hump.
 - The Euler chain problem: 4.2 s (was 21.8 before the RTS fix).
