@@ -38,3 +38,6 @@ data/
 # macOS
 .DS_Store
 
+
+# Research scrapes (firecrawl), kept out of the tree like data/
+.firecrawl/

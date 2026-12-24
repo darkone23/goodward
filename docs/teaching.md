@@ -1,0 +1,422 @@
+# Teaching with Goodward
+
+Written 23 December 2026. The README says how to run it; the design says why
+it is built the way it is. This file is for teaching with it.
+
+It is written twice over, for two readers. The **lector** guides a session:
+runs the console, boards the ideas, listens for the wrong turn. The
+**doctor** does the work: owns the keyboard, keeps the notes, works the
+puzzles. Everything here is addressed to the lector; the passages marked
+*To the doctor* can be handed over as they stand.
+
+## Before a session
+
+    devenv shell          # everything needed, nothing installed by hand
+    just run              # the console at http://127.0.0.1:8080
+    just reset-data       # restores the sample tables from a fixed seed
+
+Three surfaces, one program. The **console** is where a session happens:
+type in the box, the answer comes back with a chart when one fits, and
+every example on the page runs with a click. The **prompt** (`just repl`)
+is the doctor's own seat: same data file, no ten-second clock, and `\s expr`
+to see the steps of anything. A **script** is what a worked question becomes
+when it is worth keeping: one statement a line, checked top to bottom.
+
+Two promises to make early. `just reset-data` puts the data back, so nothing
+the doctor types can break anything. And the ten-second limit in the console
+is a feature: it is the moment to reach for `explain` and ask what the
+database was asked to read. (The prompt and scripts have no clock.)
+
+One practical note: the data file is opened by one program at a time. Stop
+the console before starting a prompt on the same file, or set `GOODWARD_DATA`
+to keep them apart.
+
+## The first hour
+
+The quick start page (`/start`) is written for a reader who has not
+programmed and does not know what an ad auction is; every piece of it opens
+in the console with the lines it needs. This is the same hour, with the
+moves the lector makes.
+
+| Minute | The lector says or does | The doctor types | What should appear |
+|---|---|---|---|
+| 0 | Open the console. Read the rule of the room: right to left, no precedence. | `2*3+4` | `14` |
+| 3 | Ask for the same with parentheses. | `(2*3)+4` | `10` |
+| 6 | Whole arrays at a time: one number meets a million. | `1 2 3+10` | `11 12 13` |
+| 10 | Counting: `til 5` is `0 1 2 3 4`. | `1+til 10` | `1 2 3 4 5 6 7 8 9 10` |
+| 14 | An adverb changes a verb. `+/` puts + between. | `+/1+til 100` | `5050` |
+| 18 | The other stroke keeps every step. | `+\1+til 10` | the running totals, drawn |
+| 25 | Open the Quick start page; work it as written, doctor typing. | the report program | the day's report, with a chart |
+| 40 | Click **Steps** under a result. | any line of the report | every application, right to left, with its value |
+| 45 | Errors are short and named, on purpose. Type one deliberately. | `1+"a"` | `type +: int against text` |
+| 50 | The tables page: what is stored, how big, of what type. | click around | `trades`, `auctions`, a million rows each |
+| 55 | Open the Learn page. The first chapter is tonight's work. | puzzle 1 | solved or not, their keyboard |
+| 60 | Close with the promise: every answer is checked by value, not by how it is written. | — | — |
+
+Two moves carry the whole hour. **Read errors aloud** — the message names
+the kind and the verb (`type +: int against text`) and that is usually the
+whole diagnosis. **Watch the steps** — Steps, or `\s` at the prompt, is how
+an expression stops being a magic string.
+
+## The live console
+
+The console answers before it is asked. Three habits make it feel like the
+turtle pit Logo was, and they are worth showing in the first hour rather
+than describing.
+
+**It answers as you type.** Half a second after the typing stops, the line
+runs and the result appears — marked *preview*, kept by nothing, on a
+shorter clock. Type `select avg price by sym from tra` and watch the name
+error sit quietly; finish the word and watch the table arrive. A line that
+does not parse yet says nothing at all: the console stays quiet until the
+line is whole.
+
+**Numbers can be dragged.** Under each result, the numbers the line was
+written with sit as chips. Drag the `0.1` in `shade[day;0.1]` and the
+report, its chart and its steps move with it; let go and the change is
+kept like any run. The what-if becomes physical: the question stays on the
+screen while its answer changes under the doctor's hand.
+
+**The turtle.** `turtle` takes the turns a turtle makes, in degrees, and
+walks them: `turtle 4#90` draws a square, `turtle 5#144` a five-pointed
+star, and `turtle 200#89` draws the spiral that made a generation of
+children look at geometry differently. The path appears in the order it
+was walked.
+
+**The steps play.** Under a result with more than one step, *Play the
+steps* walks the evaluation the way it happened — each application lit in
+turn, the chart redrawn from each value along the way. The random walk
+`sums rand[7;500]-0.5` draws itself; a line being fitted can be watched
+coming down the hill. Where Bret Victor asks that a program be seen as it
+runs, and manim narrates a transformation one frame at a time, this is the
+same thought at the size of one line of arithmetic.
+
+## The order of the ideas
+
+Nothing here needs the ideas in a different order, but each unlocks the
+next:
+
+whole-vector arithmetic → reading right to left → reduce and scan →
+booleans, where and sort → tables and `select … by … from … where` →
+aggregates and nulls → joins with `lj` → functions and closures →
+repetition and simulation (`/` over a count, a test, or until it settles) →
+text as vectors → slopes and learning (`grad`, `lsq`, the descent forms).
+
+The six puzzle chapters follow that order, except that ciphers and harmony
+come late on purpose: they are the same few words doing quite different
+work, which is the argument for the small vocabulary.
+
+## The puzzles, chapter by chapter
+
+Forty-five puzzles in six chapters. Every answer is checked by value and
+shape; any expression that gives the target passes. Each entry gives the
+purpose, a reference answer, the wrong turns to expect, and an extension.
+
+### Arrays (1–10)
+
+The whole vocabulary of the first sitting: vectors, right-to-left reading,
+the three adverbs, the first table words.
+
+1. **Add to every item.** `1 2 3+10`. They may write `10+1 2 3` — the same
+   answer; say why (addition does not care which side is which).
+   *Extension:* `2*1 2 3+10`, and what it means.
+2. **Right to left.** `(2*3)+4`. They will write `2*(3+4)`, which also
+   gives 10, for the wrong reason. *Ask for* `2*3+4*5` to break the
+   coincidence.
+3. **Count up.** `1+til 10`. They will write `til 10` and get 0 to 9 — the
+   fencepost, met early on purpose.
+4. **Fold.** `+/1+til 100`. They will write `+/til 100` (4950). Say what
+   `/` is: the verb put between every item.
+5. **Scan.** `+\1+til 10`. They will type `/` — one stroke apart; the chart
+   under the result makes the difference visible.
+6. **Average.** `avg x`. They will write `sum x%count x`, which is
+   `sum (x%count x)`: no precedence, so the `sum` takes everything to its
+   right. The fix is parentheses or the word. *This is the first sighting
+   of the reading rule doing real damage; slow down here.*
+7. **Keep some.** `x@where x>3`. They will write `x>3` (booleans, not
+   items) and `x@x>3` (`type @`: index with whole numbers). `where` turns
+   trues into positions.
+8. **Sort.** `desc x`. They will write `reverse x`, which only turns it
+   round. `desc` is `reverse` of `asc`, and the prelude says so.
+9. **Your own function.** `{x*x}'1+til 5`. They will write `{x*x}1+til 5`
+   and get the same answer — by scalar extension, not by accident. *Ask:
+   when do the two disagree?* (`{max x}`: one number against one each.)
+10. **Group and count.** `count'group x`. They will write
+    `count group x` and get one number — the number of keys. The `'` is the
+    whole lesson: count each.
+
+### A trading day (11–18)
+
+The `trades` table, a million rows; the questions these tools were built
+for. Watch the milliseconds in the corner of every result.
+
+11. **Volume by symbol.** `select sum size by sym from trades`. They will
+    write `select size by sym` and meet
+    `rank select: price gives a vector for a group; use an aggregate` —
+    for each group a column is many values, so say what to do with them.
+12. **One day only.** The same, `where date=2026.01.05`. *Extension:* run
+    `explain` on it and see the clause go to DuckDB.
+13. **Volume-weighted price.**
+    `select vwap: (sum price*size)%sum size by sym from trades`. They will
+    write `avg price*size` — the average of products, which is not the
+    volume-weighted average — and `...%count size`, which weights by trade,
+    not by size.
+14. **Open, high, low, close.** `first price`, `max price`, `min price`,
+    `last price` by sym. Rows are in time order; say that out loud, since
+    `first` and `last` lean on it.
+15. **The biggest trades.** `5#"size" xdesc select from trades where
+    date=2026.01.09`. They will write `5#trades` — the first five rows,
+    not the biggest five. The column name is quoted because it names a
+    column, not a value.
+16. **The biggest jump.** `max 1_deltas price`. The `1_` drops the first
+    delta, which is the first price itself; the puzzle says so, and the
+    ones who read it twice get it.
+17. **The worst drawdown.** `min (price-maxs price)%maxs price`. They will
+    use `max price` — the global high — where the running high belongs.
+    `maxs` is the word the chapter exists to teach.
+18. **Volume by sector.** `select sum size by sector from trades lj syms`.
+    `lj` keeps every row on the left; run it the other way round and count
+    what survived.
+
+### An ad exchange day (19–26)
+
+The `auctions` table: booleans as numbers, nulls that skip, computed keys,
+a select reading from a select. This is the language's home ground.
+
+19. **Win rate.** `select rate: avg won by exchange from auctions`. The
+    average of a boolean is the share of trues — say it twice; it carries
+    the next three puzzles.
+20. **Spend.** `(sum paid)%1000`. `paid` is null when lost and `sum` skips
+    nulls, which is why the arithmetic is honest.
+21. **Click-through rate.** `(sum clicked)%sum won`. The denominator is
+    wins, not rows; the ones who write `count won` have half of it.
+22. **Cost per click.** `((sum paid)%1000)%sum clicked`. Two divisions;
+    `a%b%c` is `a%(b%c)`, which is not this.
+23. **Pacing.** `select hour, spent: sums spend from select spend: (sum
+    paid)%1000 by hour from auctions where date=2026.01.05`. A select can
+    read from a select; and `sums` runs *after* the grouping, not before —
+    the ordering mistake is the puzzle.
+24. **Left on the table.** `avg bid-minwin … where won`. Without
+    `where won` the losses drag the average; the nulls in `paid` would not
+    have saved them, because `bid` and `minwin` are never null.
+25. **The win curve.** `by bid: 0.5*_bid%0.5`. Read the key aloud: `_`
+    reaches over everything on its right, so `_bid%0.5` is floor of
+    (bid÷0.5), and `0.5*` that is the bid rounded down to a half. *This is
+    the puzzle that teaches the reading rule best, because the wrong
+    reading (`floor` of the bid, then over 0.5) gives whole steps — and the
+    answer's first column shows halves.*
+26. **Bid ten per cent less.** `avg minwin<=0.9*bid … where won`. The whole
+    what-if is one clause; call it with a different number and it is a
+    different question.
+
+### The movie database (27–32)
+
+Needs `just fetch-movies` first; the page shows a card saying so. About
+ten million titles: too big to read whole, so the plan is part of the
+answer.
+
+27. **A year of films.** `count select id from titles where kind="movie",
+    year=1999`.
+28. **Films per decade.** `by decade: 10*year div 10`, with `where year>0`
+    to leave the nulls out — any comparison with a null is false, so a
+    null year would otherwise vanish silently and they will not notice.
+29. **Best rated.** `10#"rating" xdesc select title, year, rating from
+    titles where kind="movie", votes>100000`. The vote floor is the
+    lesson: best-rated *of what?*
+30. **Running times.** The decade query with `avg minutes` and one more
+    where.
+31. **A genre.** `genres like "*Horror*"`. `like` is a word between two
+    nouns, with `*` for any run and `?` for any one character.
+32. **Read the plan.** `explain select title from titles where …` — only
+    the *leading* clauses that compare a column with a constant go to the
+    database. Reorder so both do. The `like` clause, wherever it sits,
+    stays with the evaluator.
+
+### Ciphers (33–38)
+
+Text as a vector of numbers; the same arithmetic doing new work. No tables
+at all, which is part of the point.
+
+33. **Letters.** `"" vs "HELLO"`. An empty separator splits into letters.
+34. **Letters as numbers.** `ord "" vs "HELLO"`. A is 65, Z is 90.
+35. **A Caesar cipher.** The one-liner. *Do not show it whole.* Build it at
+    the prompt a verb at a time — codes, minus 65, plus the shift, `mod
+    26`, plus 65, `chr`, join — and run `\s` on it at the end.
+36. **Try every shift.** Define `caesar` as a function of two arguments,
+    then `'til 26`. `"KHOOR" in …` finds the plain text; `in` is the word
+    they met in the arrays chapter, doing what it does.
+37. **Count the letters.** `select n: count c by c from flip (,"c")!,"" vs
+    msg`. The `flip` of a one-column dictionary makes a table so the query
+    form can group it. E is probably the commonest — check.
+38. **A Vigenere cipher.** The shifts come from a key word repeated:
+    `(count "" vs msg)#(ord "" vs kw)-65`. Taking more than a vector has
+    starts it again from the front — say so once, and it is theirs.
+
+### Pythagoras and harmony (39–45)
+
+No data, no queries: only division. The chapter that convinces people the
+arithmetic is the point, and the one that uses the four ways of looking
+(`waves`, `circle`, `grid`, `ruler`) as part of the answer.
+
+39. **Harmonics.** `110*1+til 8`, drawn as waves.
+40. **Intervals are ratios.** `(1_h)%-1_h` — drop one from each end and
+    divide. The first three are the octave, the fifth and the fourth.
+41. **Stacking fifths.** `1.5 xexp til 5`. `xexp` is a word between two
+    nouns; power without precedence.
+42. **A scale from fifths.** Fold each ratio into an octave: work in logs
+    to base 2 and drop the whole part, or divide by the right power of 2.
+    The result is the major scale, from nothing but 3 over 2.
+43. **The comma.** `(1.5 xexp 12)%2 xexp 7` — twelve fifths miss seven
+    octaves by 531441 over 524288, about 23.46 cents. *To the doctor: you
+    have now computed, from one ratio, why a piano is out of tune.*
+44. **Two notes, one wave.** `(sin t)+sin 1.5*t`. The regularity in the
+    chart is what the ear hears as harmony; compare `sin 1.06*t` and watch
+    it swell and fade.
+45. **The Lambdoma.** `{n%x}'n`. Every cell on the diagonal is 1: the same
+    note, reached in different ways.
+
+## A catalogue of wrong turns
+
+Every one of these was made, and caught, the day this guide was written;
+each says what the doctor sees and what to say.
+
+1. **Everything to the right belongs to the verb.** `2*3+4` is 14. A
+   monadic verb reaches over everything on its right: `_bid%0.5` is floor
+   of (bid÷0.5). A dyadic verb's right operand is everything on its right:
+   `a%b%c` is `a%(b%c)`; `a*b,c` is `a*(b,c)`; `w@0<105` is `w@(0<105)`;
+   `4%3,1.25` is `4%(3,1.25)`. *Say:* read from the right; parenthesize
+   anything on the right of a verb that is more than one noun; in a list
+   written with commas, parenthesize anything that is not a plain number.
+2. **The minus.** A minus straight before a digit, with a space in front,
+   is a negative number (`abs -3 2`). Anywhere else after a noun it
+   subtracts: `exp -x` is `exp` less `x`, and the error reads
+   `type -: function against ints`. Negate with the word: `exp neg x`.
+3. **x, y and z belong to the function.** A lambda whose body mentions
+   `z` takes three arguments, even when `z` was meant as a local name —
+   the error is `rank {}: takes 3 arguments, given 1`. Name locals
+   anything else.
+4. **Nulls are values.** A comparison with one is false; aggregates skip
+   them; arithmetic carries them; and whole-number arithmetic that runs
+   past the ends wraps, which can land on the null:
+   `9223372036854775807+1` is `0N`.
+5. **An atom is not a one-item vector.** `1~(,1)` is `0b`. `,` enlists.
+   Most verbs accept an atom where a list is wanted — that is scalar
+   extension, not equality, and the difference matters when the puzzle
+   asks for a shape.
+6. **Indexing never fails.** `7 8 9@5` is the null, not an error. That is
+   what makes gathers safe and off-by-ones quiet; check with `null` when
+   an index was supposed to be there.
+7. **A grouped result needs aggregates.** `select price by sym` is a rank
+   error, because a group's column is many values. `first`, `last`,
+   `avg`, `sum` each say what to keep.
+8. **where runs left to right, and only leading constant comparisons go
+   to the database.** `explain` shows the split; a clause after a computed
+   one is the evaluator's work, which is sometimes fine and sometimes the
+   difference between a second and the clock.
+9. **The limits are measurements, not punishments.** The ten-second clock,
+   the 64,000,000-cell read and the 50,000,000-item vector each say which
+   they are and why; each has a way round (narrow the where, group in
+   steps, or take it to the prompt, which has no clock).
+10. **Booleans are numbers.** `avg won` is a win rate; `sum clicked` is a
+    count of clicks; `where won` is a clause by itself.
+
+*To the doctor:* every one of these is a sentence you will be glad to have
+read before you meet it. Keep the list beside you for the first fortnight.
+
+## Checking the work
+
+The project checks itself, and the same commands check the doctor.
+
+- `just check` runs `spec/conformance.txt` — the language's own definition,
+  a file of `expression => expected` lines. *To the doctor:* read it. Any
+  line you can rewrite three ways and have all three agree, you understand.
+- `just examples` holds the console's examples against values known from
+  outside: exact probabilities from a made-up market, the comma in cents, a
+  pangram's letter count, a fit against a line of known slope.
+- `just euler` works the first fifteen Project Euler problems against their
+  published answers, with the time each took.
+- Answers are matched by value and shape, floats within a relative
+  millionth. Book answers quoted to four decimals pass as written; where a
+  book states a tolerance, state it too:
+  `0.01>max abs fit-1.479 0.993 2.055`.
+- `grad` is measured by nudging, not exact: about eight figures for points
+  near one in size, less as numbers grow. The honest check is against a
+  hand-derived slope, as the learner file does.
+- `\s expr` at the prompt — and **Steps** under a console result — list
+  every application right to left with its value. `explain select …`
+  shows what the database was asked and what the evaluator kept.
+
+## Where the puzzles lead
+
+**The Little Learner.** `examples/learner.txt` follows the book chapter by
+chapter — a line, lists of lists, the loss, the slope, walking downhill,
+curves and planes, batches, momentum and two further ways of stepping, and
+a first small network — each step stating what should come out, all of it
+checked. Two honest differences to say up front: slopes here are measured
+by nudging where the book builds an exact method (they agree to about eight
+figures at the book's scale), and the names are this language's. A reader
+who has finished the ciphers and harmony chapters can start the file at
+line one.
+
+**Dive into Deep Learning.** The groundwork the puzzles build — whole-array
+arithmetic, queries, functions, repetition, seeded randomness, the descent
+forms — covers what the early chapters ask for: linear regression from
+scratch (synthetic data, squared loss, gradient descent, agreement with
+`lsq`), softmax regression (a stable softmax is three words), multilayer
+perceptrons (the learner file's network already learns the absolute value),
+and the optimization chapter, whose menagerie — SGD, momentum, RMSProp,
+Adam — is already written and checked in the learner file. What waits: the
+chapters that want fast matrix products and exact differentiation. Those
+are the design notes' next steps, not small additions, and saying so to a
+doctor is itself the lesson: every tool has a scale it is honest at. The
+stage-by-stage plan, with the books' own requirements checked against both
+codebases, is `docs/learning-path.md`.
+
+**A shape for eight weeks.** Week 1: the arrays and trading chapters, the
+first hour twice. Week 2: the ad exchange chapter, and one example of each
+kind on the console page. Week 3: ciphers; the doctor writes a shift
+cipher of their own. Week 4: harmony and the statistics examples; `lsq`
+and `cor` on data of their choosing. Weeks 5–6: the learner file, a
+section a sitting, at the prompt with `\s` close by. Week 7: a network of
+their own on data they load with `load "file.csv"`. Week 8: a question
+worth answering, answered in a script, checked like everything else here.
+
+## The lineage
+
+The pieces of this environment have ancestors worth knowing by name, and
+the names teach.
+
+**The primer at a console.** IBM's *APL\1130 Primer* (1968, on the
+bitsavers shelf beside that machine's other language manuals) taught an
+array language to non-programmers with the method this guide repeats: sit
+at the terminal with the book beside you, try the text's calculations, and
+"add variations or explorations of your own; that's one of the advantages
+of a conversational system: it's so easy to experiment." Its chapter on
+order of execution abolishes precedence and teaches the right-to-left rule
+with the same read-aloud move this guide uses — a 1968 answer to the same
+surprise.
+
+**The teaching machine.** Skinner's programmed instruction — small steps,
+an answer required at every frame, confirmation at once — reached the same
+shelves, as IBM's own *COBOL Programmed Instruction* volumes sitting beside
+the APL primer. The Learn page is that idea with a real evaluator behind
+it: every answer computed, every target honest, the next puzzle opened by
+the last one solved. Guy Steele's birthday talk for Dan Friedman — whose
+Little books carry the same question-and-answer form, and whose foreword
+opens *The Little Learner* — walks from Lisp's own papers to Skinner's
+machines; the through-line is unbroken.
+
+**The recent lineage.** Papert's turtle and Mindstorms gave the object to
+think with; Bret Victor asked that the program be seen as it runs; manim
+narrates a transformation one frame at a time. The console's preview, its
+scrubbable numbers, the turtle, and the steps that play are this project's
+answer to each.
+
+## Housekeeping
+
+`just verify` is the one command that says the project is healthy: format,
+lint, build, the test suite, the language against its definition, the
+examples against outside values, and the Euler answers. Run it before
+handing anything over. `just reset-data` restores the tables from the
+fixed seed; `GOODWARD_DATA` moves the data file; the prompt's history lives
+beside it.

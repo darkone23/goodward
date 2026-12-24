@@ -1,0 +1,46 @@
+# Linear regression, the way Dive into Deep Learning's second chapter works it
+#
+# Synthetic data from a seed; the squared loss; the gradient derived by
+# hand, as the book derives it in 2.1 and 2.3; minibatch stochastic
+# gradient descent over a seeded shuffle; the closed form as the checker;
+# and weight decay pulling the slope towards zero. The book runs a thousand
+# examples in two features; one feature keeps every line on one line, and
+# the lesson is the same.
+
+/ The data: y = 2 + 3*x + noise, the noise from the seed
+xs: 0.1*til 50
+ys: 3+(2*xs)+(gauss 50)
+
+/ The model, and the mean squared loss
+line: {[x] {[th] (x*th@0)+th@1}}
+loss: {[th] avg {x*x} ys-(line xs) th}
+
+/ The gradient by hand: r is y less the fit, and the slope of the loss is
+/ (-2/n) * (sum of r*x, sum of r)
+slope: {[th] g: ys-(line xs) th; (-2%count xs)*((sum g*xs), sum g)}
+
+/ The book's own cross-check (2.3): the hand gradient against the nudged one
+0.0001>max abs (slope 2 1.0)-grad[loss;2 1.0] => 1b
+
+/ The closed form as the checker: where the line starts, and its slope
+ls: ys lsq (1+0*xs;xs)
+
+/ Minibatch stochastic gradient descent: every revision shuffles with the
+/ next seed, cuts a batch of ten, and steps the hand gradient on it. The
+/ seed travels inside the state.
+alpha: 0.05
+bsize: 10
+step: {[st] th: st@0; i: idesc rand[st@1;count xs]; b: bsize#i; xb: xs@b; yb: ys@b; r: yb-(line xb) th; g: (2%bsize)*((sum r*xb), sum r); ((th+alpha*g);1+st@1)}
+fit: step/[400;((0 0.0);1)]
+
+/ The fit lands beside the closed form, and the loss came down
+0.3>max abs ((fit@0)-((ls@1),(ls@0))) => 1b
+(2>loss fit@0)&(10<loss (0 0.0)) => 1b
+
+/ Weight decay (2.7) pulls the weights towards zero: the fit is smoother,
+/ and the weights themselves are smaller
+decay: 1.0
+stepd: {[st] th: st@0; i: idesc rand[st@1;count xs]; b: bsize#i; xb: xs@b; yb: ys@b; r: yb-(line xb) th; g: (2%bsize)*((sum r*xb), sum r); (((th+alpha*g)-alpha*decay*th);1+st@1)}
+fitd: stepd/[400;((0 0.0);1)]
+(sum {x*x} (first fitd))<(sum {x*x} (first fit)) => 1b
+0<(first fitd@0) => 1b

@@ -115,12 +115,17 @@ prelude =
     , ("enlist", "{,x}")
     , ("floor", "{_x}")
     , ("neg", "{-x}")
+    , -- standard normals, from the same seed: pairs of rand run through Box-Muller
+      ("gauss", "{m: (x+1) div 2; r: rand 2*m; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; w: ((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v); x#w}")
     , ("rank", "{#shape x}")
     , -- ways of looking: the value, with a note for the page on how to draw it
       ("grid", "{(\"view\";\"data\")!(\"grid\";x)}")
     , ("circle", "{(\"view\";\"data\")!(\"circle\";x)}")
     , ("waves", "{(\"view\";\"data\")!(\"waves\";x)}")
     , ("ruler", "{(\"view\";\"data\")!(\"ruler\";x)}")
+    , -- Logo's turtle: the turns it makes, in degrees, and the path it
+      -- walks from the origin, drawn in the order it was walked
+      ("turtle", "{h: 0.017453292519943295*sums x; (\"view\";\"data\")!(\"turtle\";((0,sums cos h);(0,sums sin h)))}")
     ]
 
 -- | The session a user starts with: the prelude and nothing else.

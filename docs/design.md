@@ -160,7 +160,7 @@ Words in this table that the kernel covers are names for the kernel form:
 | Definitions | `name: expr`, lambdas `{x+y}` with implicit `x y z` |
 | Text | `like` (match with `*` and `?` wildcards) |
 | Text as vectors | `sep vs text` split, `sep sv texts` join (as in q; an empty separator gives the letters), `ord`, `chr`, `upper`, `lower` |
-| Numbers | `rand n`, `rand[seed;n]` (zero up to one, repeatable), `sin cos sqrt exp log abs`, `x xexp y` (power) and `b xlog x` (logarithm to base b), as in q |
+| Numbers | `rand n`, `rand[seed;n]` (zero up to one, repeatable), `gauss n` (standard normals, from the same seed), `sin cos sqrt exp log abs`, `x xexp y` (power) and `b xlog x` (logarithm to base b), as in q |
 | Tables | `flip`, `cols`, `meta`, `tables`, `lj` (left join on every column the two tables share) |
 
 **Functions.** As in q: `{x*x}` with implicit `x y z`, or `{[a;b] …}` with
@@ -300,6 +300,10 @@ One chassis with three views, switched by htmx with `hx-push-url`:
   table for tables and dictionaries, a line of values for vectors, and a
   small ECharts line or bar under numeric vectors and two-column results.
   Each result carries its elapsed time. History is clickable to re-run.
+  While the console is being typed it answers on its own, against a session
+  a preview cannot change; the numbers of the line sit under the result as
+  chips a hand can drag; and the steps of an evaluation can be played, one
+  application at a time.
 - **Quick start.** One program (a day's bidding report) taken apart a line
   at a time, written for a reader who has not programmed and does not know
   what an ad auction is. Every piece is a link that opens it in the console
@@ -316,12 +320,14 @@ a JSON blob); every interpolated value escaped. Local assets are embedded
 in the binary.
 
 **Ways of looking.** A learner builds intuition from a picture that matches
-the idea, so four words tag a value with how to draw it: `waves` (lists as
+the idea, so five words tag a value with how to draw it: `waves` (lists as
 waves stacked one above the next, the way a string's harmonics are usually
 drawn), `circle` (positions from 0 to 1 round a circle, as a scale is drawn
 round the octave), `grid` (a list of lists as shaded cells, as the Lambdoma
-is drawn) and `ruler` (positions along a line, as stops on a string). The
-value itself is unchanged and is still shown above the picture.
+is drawn), `ruler` (positions along a line, as stops on a string) and
+`turtle` (the turns a turtle makes, in degrees, drawn as the path it walks,
+in the order it walked it). The value itself is unchanged and is still
+shown above the picture.
 
 Charts are part of the first build. A chart's data travels in the fragment's
 JSON blob, thinned to at most 2,000 points with the full count shown.
@@ -475,6 +481,11 @@ image is a possible follow-up, not part of this build.
 - The read limit became 64,000,000 weighted cells with a text cell counting
   as eight, after review: twenty million text cells would not fit the time
   or memory the limit is there to protect.
+- The executable runs with `-N1 -A64m`: one evaluation runs at a time, so
+  parallel garbage collection only cost time (about fifteen times on queries
+  that read text columns, measured); a large nursery suits the vector work.
+- `lsq` fits around the means where exactly one regressor is constant, so a
+  line far from the origin still fits exactly.
 - The web console refuses requests not addressed to this machine and posts
   not sent by its own page, so another site open in the same browser cannot
   drive it.
@@ -485,7 +496,7 @@ image is a possible follow-up, not part of this build.
 - Aggregates that skip nulls (`sum avg min max med dev sums maxs mins`) are
   native rather than prelude definitions, because a fold of `+` carries a
   null through. The prelude words are `til key count first where reverse
-  group iasc idesc not distinct asc desc enlist floor neg`.
+  group iasc idesc not distinct asc desc enlist floor neg gauss turtle`.
 - `-1 2` is the two-item vector, as in k; write `-(1 2)` to negate.
 - The language is defined by `spec/conformance.txt`, a file of
   `expression => expected` lines run by `just check`. An implementation is

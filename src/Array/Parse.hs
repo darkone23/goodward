@@ -37,7 +37,7 @@ symbolVerbs = ["<>", "<=", ">=", "+", "-", "*", "%", "!", "#", "_", ",", "@", "&
 
 -- | Words that are dyadic when a noun stands on their left.
 dyadicWords :: [Text]
-dyadicWords = ["like", "lj", "xasc", "xdesc", "div", "mod", "in", "vs", "sv", "xexp", "xlog", "wavg", "cor", "bin", "mavg", "msum", "mmax", "mmin", "lsq"]
+dyadicWords = ["like", "lj", "mm", "reshape", "xasc", "xdesc", "div", "mod", "in", "vs", "sv", "xexp", "xlog", "wavg", "cor", "bin", "mavg", "msum", "mmax", "mmin", "lsq"]
 
 reserved :: [Text]
 reserved = ["select", "update", "explain", "from", "by"]

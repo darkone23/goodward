@@ -64,6 +64,18 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 10
+        it "the linear-regression companion works d2l's second chapter" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/linear.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldSatisfy` (> 4)
+        it "the softmax companion works d2l's third chapter" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/softmax.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldSatisfy` (> 5)
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"

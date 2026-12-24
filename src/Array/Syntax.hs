@@ -9,10 +9,12 @@ module Array.Syntax (
     exprNames,
     queryNames,
     renderExpr,
+    sourceNumbers,
 ) where
 
 import Array.Types
 import Array.Value (renderValue)
+import Data.Char (isAlphaNum, isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
 
@@ -81,3 +83,45 @@ renderQuery q =
         ]
   where
     list = T.intercalate ", " . map (\(n, e) -> maybe "" (<> ": ") n <> renderExpr e)
+
+{- | The number literals a source text was written with, in order: each with
+how many identical literals came before it. A date, a time, a boolean or a
+name is not a number to scrub, and a digit that continues a name belongs to
+the name. These are the numbers the console offers to a hand.
+-}
+sourceNumbers :: Text -> [(Int, Text)]
+sourceNumbers src = go 0 '\n' []
+  where
+    n = T.length src
+    char = T.index src
+    charAt j = if j < n then char j else '\n'
+    go i prev acc
+        | i >= n = reverse acc
+        | isDigit c && not (isName prev) =
+            let end = numberEnd (i + 1)
+                tok = T.take (end - i) (T.drop i src)
+                nth = length (filter ((== tok) . snd) acc)
+                acc' = if plain prev tok end then (nth, tok) : acc else acc
+             in go end (charAt end) acc'
+        | otherwise = go (i + 1) c acc
+      where
+        c = char i
+    -- where the run of digits and dots ends, an exponent taken with it
+    numberEnd j
+        | j < n, isDigit (char j) || char j == '.' = numberEnd (j + 1)
+        | j < n, char j == 'e' || char j == 'E' = expo (j + 1)
+        | otherwise = j
+    expo j
+        | j < n, char j == '+' || char j == '-' = digits (j + 1)
+        | otherwise = digits j
+    digits j
+        | j < n, isDigit (char j) = digits (j + 1)
+        | otherwise = j
+    -- one dot at most (a date has two), no name character or colon after
+    -- (a boolean, a time), and not straight after a colon (a time's part)
+    plain prev tok end =
+        T.count "." tok <= 1
+            && prev /= ':'
+            && (end >= n || (not (isName (charAt end)) && charAt end /= ':'))
+    -- the same name characters the parser reads (Array.Parse.identChar)
+    isName c = isAlphaNum c || c == '_'

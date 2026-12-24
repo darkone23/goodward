@@ -27,8 +27,10 @@ whole arrays in Fortran will recognise the first of them.
   who understands the mathematics can read the code, and a colleague can
   review it in a sitting.
 - **Ask, and see.** You type a line and the answer comes back, with a chart
-  when one fits and the steps it took if you want them. Change a number and
-  ask again. Working this way is a conversation with the data.
+  when one fits and the steps it took if you want them — and while you type,
+  a preview follows along; the numbers in the line sit under the result as
+  chips a hand can drag; the steps will play themselves one at a time.
+  Working this way is a conversation with the data.
 - **Data and calculation side by side.** Tables are part of the language. A
   query is an expression like any other, and a result is a value you can
   name and carry on from.
@@ -47,7 +49,9 @@ What it is not: a general-purpose programming language. It does not build
 web sites, move files about or talk to other systems. It is for the
 calculation in the middle.
 
-Design: `docs/design.md`.
+Design: `docs/design.md`. Teaching with it: `docs/teaching.md`. Working
+through the books after the puzzles: `docs/learning-path.md`. Picking up
+the work: `docs/handoff.md`.
 
 ## Quick start
 
@@ -59,6 +63,8 @@ just test             # the test suite; warnings fail the build
 just package          # result/bin/goodward
 just fetch-movies     # optional: download the movie database (see below)
 just bench            # time the queries the speed target is stated for
+just examples         # check the console's examples against values known from outside
+just verify           # fmt, lint, tests and every check, in one command
 ```
 
 The first `just run` generates the sample tables into `data/goodward.duckdb`
@@ -119,7 +125,8 @@ and two further ways of stepping, and a first small network that learns the
 shape of the absolute value. Each step states what should come out and
 `goodward check examples/learner.txt` confirms it. Slopes are measured
 by nudging, where the book builds an exact method; for the small problems
-of a first course the answers agree to about eight figures.
+of a first course the answers agree to about eight figures for points near
+one in size; the error grows with the square of a number's size.
 
 `examples/rankboost.txt` compares two ways of ranking items by several
 measures: a weighted product, where someone chooses the powers, and
@@ -183,9 +190,9 @@ right to left, with its value; at the prompt, `\s expr` does the same. The
 time, for a reader with no background.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
-`div mod in like null`, `flip cols meta xasc xdesc lj`, `tables`, `load`,
+`div mod in like null`, `flip cols meta xasc xdesc lj value`, `tables`, `load`,
 `sin cos sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
-`mavg msum mmax mmin`, `rand`, and for text `vs sv ord chr upper lower`.
+`mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed), and for text `vs sv ord chr upper lower`.
 
 Functions remember: a function made inside another keeps that function's
 names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.
@@ -193,12 +200,15 @@ names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.
 `shape` and `rank` describe lists of lists. With these, gradient descent is
 one line: `{x-0.01*grad[obj;x]}/[1000;0 0.0]`.
 
-Ways of looking: four words say how the web page should draw a value,
+Ways of looking: five words say how the web page should draw a value,
 without changing it. `waves` draws each list of a list as its own wave, one
 above the next. `circle` places numbers from 0 to 1 round a circle (one
 turn of the circle is one octave, or one day, or one of anything that comes
 round again). `grid` shades a list of lists as cells. `ruler` marks numbers
-from 0 to 1 along a line. A plain list of numbers still draws as a line, and
+from 0 to 1 along a line. `turtle` takes the turns a turtle makes, in
+degrees, and draws the path it walks from where it stands: `turtle 4#90`
+is a square, and `turtle 200#89` is the spiral that turns 89 degrees at
+every step. A plain list of numbers still draws as a line, and
 labels against numbers as bars.
 
 Statistics: `w wavg x` is an average weighted by w; `x cor y` is how
@@ -218,10 +228,15 @@ turns codes back, so a Caesar cipher is arithmetic on a vector:
 
 `rand 500` is five hundred numbers from zero up to one; `rand[7;500]` is the
 same from seed 7. A seed always gives the same numbers, so a simulation can
-be repeated exactly: `sums rand[7;500]-0.5` is a random walk.
+be repeated exactly: `sums rand[7;500]-0.5` is a random walk. `rand n` is
+`rand[1;n]`: the seed you do not name is 1. `gauss n` is n standard normal
+numbers, from the same seed.
 
 A minus straight before a digit, with a space in front of it, is a negative
-number: `abs -3 2`. `x-1` and `x - 1` subtract.
+number: `abs -3 2`. `x-1` and `x - 1` subtract. After a word, a minus before
+anything at all subtracts too: `exp -x` is `exp` less `x`; to negate first,
+use the word `neg`: `exp neg x`. And with no precedence, `a*b,c` works out
+`a*(b,c)`: parenthesize when in doubt.
 
 Queries are part of the language:
 
@@ -237,7 +252,8 @@ Haskell evaluator. `save name` stores a session table, `drop name` removes
 one, `load "file.csv"` reads a local CSV or Parquet file.
 
 Nulls: `0N` (integer), `0n` (float), empty text. Any comparison with a null
-is false; aggregates skip nulls; `null x` tests for them.
+is false; aggregates skip nulls; `null x` tests for them. Arithmetic on
+whole numbers wraps: `9223372036854775807+1` is `0N`.
 
 ## Data
 
@@ -251,15 +267,20 @@ is false; aggregates skip nulls; `null x` tests for them.
 hundred megabytes) into `data/downloads/`. IMDb offers them for personal,
 non-commercial use; they stay on your machine and `data/` is not committed.
 
-## Measured on an Apple-silicon laptop
+## Measured on an x86_64 Linux laptop
+
+The numbers depend on the machine, and on the executable's RTS options
+(`-N1 -A64m`: one evaluation at a time, so parallel garbage collection only
+cost time — see the design notes). Write and read are as the test suite
+prints them; the rest are medians from `goodward time`.
 
 | What | Time |
 |---|---|
-| Write a million rows, three columns | about 380 ms |
-| Read a million rows, two numeric columns | about 8 ms |
-| `select avg price by sym from trades` | about 320 ms (target: under 500) |
-| `select sum size by sym from trades where date=2026.01.05` | about 55 ms |
-| Click rate by site, device and exchange (3,200 groups) | about 1.1 s |
+| Write a million rows, three columns | about 780 ms (test suite) |
+| Read a million rows, two numeric columns | about 21 ms (test suite) |
+| `select avg price by sym from trades` | about 150 ms (target: under 500) |
+| `select sum size by sym from trades where date=2026.01.05` | about 33 ms |
+| Click rate by site, device and exchange (3,200 groups) | about 0.6 s |
 
 ## Known limits
 

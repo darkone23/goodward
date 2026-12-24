@@ -2,6 +2,9 @@
 module Web.Render (
     renderResult,
     renderErrorCard,
+    renderPreviewCard,
+    previewNote,
+    scrubRow,
     valueHtml,
     chartSpec,
     shapeLine,
@@ -11,10 +14,12 @@ module Web.Render (
 ) where
 
 import Array.Error
+import Array.Syntax (sourceNumbers)
 import Array.Value
 import Control.Monad (forM_, unless, when)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as A
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Lazy qualified as TL
@@ -22,6 +27,7 @@ import Data.Text.Lazy.Encoding qualified as TLE
 import Data.Vector qualified as V
 import Data.Vector.Unboxed qualified as U
 import Lucid
+import Lucid.Base (makeAttributes)
 
 -- | Rows or items shown before the rest are summarised.
 displayLimit :: Int
@@ -89,13 +95,17 @@ stepsHtml steps =
     when (length steps > 1) $
         details_ [class_ "mt-3 steps"] $ do
             summary_ [class_ "text-sm text-gray-500 hover:text-gray-900"] (toHtml ("Steps, right to left (" <> T.pack (show (length steps)) <> ")"))
+            div_ [class_ "flex justify-end"] $
+                button_ [type_ "button", id_ "play-steps", class_ "text-xs text-accent-600 hover:underline"] "Play the steps"
             table_ [class_ "text-sm mt-2"] $
                 tbody_ $
-                    forM_ (zip [1 :: Int ..] steps) $ \(i, (src, val)) -> tr_ [class_ "border-b border-gray-100"] $ do
+                    forM_ (zip [1 :: Int ..] steps) $ \(i, (src, val)) -> tr_ [class_ "border-b border-gray-100 step-row"] $ do
                         td_ [class_ "pr-3 py-1 text-gray-500 tabular-nums"] (toHtml (show i))
                         td_ [class_ "pr-3 py-1 mono text-gray-700"] (toHtml src)
                         td_ [class_ "py-1 mono text-gray-900"] (toHtml (stepValue val))
+            script_ [id_ "steps-data", type_ "application/json"] (jsonForScript (A.toJSON (map stepOf steps)))
   where
+    stepOf (src, val) = A.object ["expr" .= src, "chart" .= fromMaybe A.Null (chartSpec val)]
     stepValue val = case val of
         VTable _ -> shapeLine val
         _ | countValue val > 12 -> shapeLine val
@@ -104,6 +114,41 @@ stepsHtml steps =
 -- | JSON that is safe inside a script element.
 jsonForScript :: A.Value -> Text
 jsonForScript = T.replace "<" "\\u003c" . TL.toStrict . TLE.decodeUtf8 . A.encode
+
+-- | The quiet note above a live preview: what it is, and that it keeps nothing.
+previewNote :: Html ()
+previewNote = p_ [class_ "text-xs text-gray-400 mt-2 preview-note"] "preview — kept only when you press Run"
+
+{- | A problem found while typing, shown quietly; the Run button will say it
+louder if it still stands.
+-}
+renderPreviewCard :: Text -> EvalError -> Html ()
+renderPreviewCard _src e =
+    div_ [class_ "bg-white rounded-lg shadow p-4 border border-gray-200"] $ do
+        span_ [class_ "inline-flex rounded px-2 text-xs font-medium bg-gray-100 text-gray-500"] (toHtml ("preview · " <> kindName (errKind e)))
+        p_ [class_ "mono text-sm text-gray-600 mt-2 value-wrap"] (toHtml (errMessage e))
+
+{- | The numbers the line was written with, as chips a hand can drag. A drag
+rewrites the line in the console; the value and the chart follow while it
+moves, and letting go keeps the change like any run.
+-}
+scrubRow :: Text -> Html ()
+scrubRow src =
+    unless (null picks) $
+        div_ [class_ "mt-3 flex flex-wrap items-center gap-2"] $ do
+            span_ [class_ "text-xs text-gray-500"] "scrub:"
+            forM_ picks $ \(nth, tok) ->
+                button_
+                    [ type_ "button"
+                    , class_ "scrub mono text-sm"
+                    , attr "data-tok" tok
+                    , attr "data-nth" (T.pack (show nth))
+                    , title_ "drag sideways to change this number; the console follows"
+                    ]
+                    (toHtml tok)
+  where
+    picks = take 8 (sourceNumbers src)
+    attr = makeAttributes
 
 renderErrorCard :: Text -> EvalError -> Html ()
 renderErrorCard src e =
@@ -190,6 +235,7 @@ chartHeight c = case chartKind c of
     "heat" -> T.pack (show (min 520 (80 + 38 * length (chartRows c))))
     "waves" -> T.pack (show (min 560 (40 + 70 * length (chartRows c))))
     "circle" -> "340"
+    "turtle" -> "380"
     "ruler" -> "140"
     _ -> "260"
 
@@ -210,6 +256,13 @@ chartFor = \case
         ("circle", VVec c) | Just ys <- numbers c -> Just (Chart "circle" "value" (map (const "") ys) ys Nothing [])
         ("ruler", VDict k (VVec c)) | Just ys <- numbers c -> Just (Chart "ruler" "value" (map label (items k)) ys Nothing [])
         ("ruler", VVec c) | Just ys <- numbers c -> Just (Chart "ruler" "value" (map (const "") ys) ys Nothing [])
+        ("turtle", VList vs)
+            | V.length vs == 2
+            , VVec xs <- vs V.! 0
+            , VVec ys <- vs V.! 1
+            , Just px <- numbers xs
+            , Just py <- numbers ys ->
+                Just (Chart "turtle" "value" [] [] Nothing [px, py])
         _ -> chartFor payload
     VVec c | Just ys <- numbers c, length ys >= 2 -> Just (chart "line" "value" (map (T.pack . show) [0 .. length ys - 1]) ys)
     VTable (Table [(_, labels), (name, c)]) | Just ys <- numbers c, length ys >= 2 -> Just (labelled name (map label (colItems labels)) ys)

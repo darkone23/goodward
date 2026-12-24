@@ -23,6 +23,20 @@ check:
 euler:
     cabal run -v0 goodward -- check --times examples/euler.txt
 
+# Check the console's examples against values known from outside
+examples:
+    cabal run -v0 goodward -- check spec/examples.txt
+
+# Everything that says the project is healthy, in one command
+verify:
+    fourmolu --mode check src app test
+    hlint src app test
+    just build
+    just test
+    just check
+    just examples
+    just euler
+
 # A prompt at the terminal, on the same data file as the web console
 repl:
     cabal run -v0 goodward -- repl

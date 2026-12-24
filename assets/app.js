@@ -55,10 +55,21 @@ function drawChart(elId, dataId) {
   const el = document.getElementById(elId);
   const node = document.getElementById(dataId);
   if (!el || !node || !window.echarts) return;
-  const spec = JSON.parse(node.textContent);
+  drawSpec(elId, JSON.parse(node.textContent), false);
+}
+
+// Draw, or redraw, a chart from its spec. animate lets a scrub or a played
+// step glide between values; a first draw stays still.
+function drawSpec(elId, spec, animate) {
+  const el = document.getElementById(elId);
+  if (!el || !window.echarts) return;
   const existing = echarts.getInstanceByDom(el);
-  if (existing) existing.dispose();
-  const chart = echarts.init(el);
+  if (existing && !animate) existing.dispose();
+  const chart = existing || echarts.init(el);
+  if (!el.dataset.chartInit) {
+    window.addEventListener('resize', () => chart.resize());
+    el.dataset.chartInit = '1';
+  }
   const orange = '#c2410c';
   const quiet = { show: false };
   if (spec.kind === 'heat') {
@@ -107,6 +118,35 @@ function drawChart(elId, dataId) {
       yAxis: { type: 'value', min: 0, max: 1, show: false },
       series: [{ type: 'scatter', data: spec.values.map((v, i) => ({ value: [v, 0], name: spec.labels[i] || '' })), symbol: 'rect', symbolSize: [3, 34], symbolOffset: [0, -17], itemStyle: { color: orange }, label: { show: true, formatter: (p) => p.name, position: 'top', distance: 6, rotate: 30, align: 'left', color: '#374151' } }],
     });
+  } else if (spec.kind === 'turtle') {
+    // A turtle's path: its points in the order it walked them, square on the
+    // page, with nothing in the way of the line.
+    const xs = (spec.rows && spec.rows[0]) || [];
+    const ys = (spec.rows && spec.rows[1]) || [];
+    if (!xs.length) return;
+    const data = xs.map((x, i) => [x, ys[i]]);
+    const loHi = (arr) => arr.reduce((a, v) => [Math.min(a[0], v), Math.max(a[1], v)], [Infinity, -Infinity]);
+    const [xlo, xhi] = loHi(xs), [ylo, yhi] = loHi(ys);
+    const span = Math.max(xhi - xlo, yhi - ylo, 0.000001) / 2 * 1.1;
+    const cx = (xlo + xhi) / 2, cy = (ylo + yhi) / 2;
+    const axis = (mid) => ({ type: 'value', min: mid - span, max: mid + span, show: false });
+    chart.setOption({
+      animation: false,
+      grid: { left: 8, right: 8, top: 8, bottom: 8 },
+      xAxis: axis(cx), yAxis: axis(cy),
+      series: [{ type: 'line', data, showSymbol: false, lineStyle: { color: orange, width: 1.5 } }],
+    });
+    // the path appears in the order the turtle walked it
+    if (data.length > 2) {
+      const per = Math.ceil(data.length / Math.min(60, data.length));
+      let shown = 2;
+      const reveal = () => {
+        shown = Math.min(data.length, shown + per);
+        chart.setOption({ series: [{ data: data.slice(0, shown) }] });
+        if (shown < data.length) setTimeout(reveal, 40);
+      };
+      setTimeout(reveal, 80);
+    }
   } else {
   const few = spec.values.length <= 12;
   chart.setOption({
@@ -131,5 +171,112 @@ function drawChart(elId, dataId) {
     }],
   });
   }
-  window.addEventListener('resize', () => chart.resize());
+  if (animate) chart.setOption({ animation: true, animationDuration: 200 });
 }
+
+// ---- The live console -----------------------------------------------------
+
+// The console answers as it types: half a second after the typing stops,
+// the line runs against a session it cannot change. A half-typed line says
+// nothing; the last answer stays until a whole one arrives.
+let previewSeq = 0;
+let previewTimer = null;
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('#expr')) return;
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(sendPreview, 350);
+});
+async function sendPreview() {
+  const input = document.querySelector('#expr');
+  if (!input) return;
+  const seq = ++previewSeq;
+  try {
+    const resp = await fetch('/preview', {
+      method: 'POST',
+      headers: { 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ expr: input.value }).toString(),
+    });
+    const text = await resp.text();
+    if (seq !== previewSeq || text.trim() === '') return;
+    const panel = document.querySelector('#result');
+    if (!panel) return;
+    panel.innerHTML = text;
+    activateScripts(panel);
+  } catch (err) { /* the last answer stays until the server answers again */ }
+}
+
+// Scripts placed with innerHTML do not run on their own; copy each one so it
+// executes, the way htmx does on a swap.
+function activateScripts(container) {
+  container.querySelectorAll('script').forEach((old) => {
+    const s = document.createElement('script');
+    if (old.type) s.type = old.type;
+    if (old.id) s.id = old.id;
+    s.textContent = old.textContent;
+    old.parentNode.replaceChild(s, old);
+  });
+}
+
+// Scrubbing: the numbers of the line are chips under the result. Dragging
+// one rewrites the line and answers as it goes; letting go keeps the change
+// like any run.
+let scrub = null;
+document.addEventListener('pointerdown', (e) => {
+  const chip = e.target.closest('.scrub');
+  const input = document.querySelector('#expr');
+  if (!chip || !input) return;
+  const tok = chip.dataset.tok;
+  const frac = tok.includes('.') ? tok.split('.')[1].length : 0;
+  scrub = { chip, input, tok, nth: +chip.dataset.nth, frac, x0: e.clientX, val: parseFloat(tok), orig: input.value };
+  chip.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+document.addEventListener('pointermove', (e) => {
+  if (!scrub) return;
+  const step = Math.pow(10, -scrub.frac) * (e.shiftKey ? 0.1 : 1);
+  const next = Math.round((scrub.val + (e.clientX - scrub.x0) * step) / step) * step;
+  if (next === scrub.last) return;
+  scrub.last = next;
+  const text = fmtNumber(next, scrub.frac);
+  scrub.chip.textContent = text;
+  scrub.input.value = replaceNth(scrub.orig, scrub.tok, scrub.nth, text);
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(sendPreview, 80);
+});
+document.addEventListener('pointerup', () => {
+  if (!scrub) return;
+  if (scrub.last !== undefined) scrub.input.form.requestSubmit();
+  scrub = null;
+});
+function fmtNumber(v, frac) {
+  return frac > 0 ? v.toFixed(frac) : String(Math.round(v));
+}
+function replaceNth(text, tok, nth, sub) {
+  let i = -1;
+  for (let k = 0; k <= nth; k++) {
+    i = text.indexOf(tok, i + 1);
+    if (i < 0) return text;
+  }
+  return text.slice(0, i) + sub + text.slice(i + tok.length);
+}
+
+// Play the steps: walk the evaluation the way it happened, lighting each
+// application and redrawing the chart from each value along the way.
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#play-steps')) return;
+  const node = document.getElementById('steps-data');
+  const panel = document.getElementById('result');
+  if (!node || !panel) return;
+  const steps = JSON.parse(node.textContent);
+  const rows = panel.querySelectorAll('.step-row');
+  let i = 0;
+  const tick = () => {
+    rows.forEach((r) => r.classList.remove('step-current'));
+    if (i >= steps.length) return;
+    if (rows[i]) rows[i].classList.add('step-current');
+    if (steps[i].chart && document.getElementById('chart')) drawSpec('chart', steps[i].chart, true);
+    i++;
+    setTimeout(tick, 400);
+  };
+  tick();
+});

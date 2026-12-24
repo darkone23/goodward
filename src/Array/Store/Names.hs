@@ -2,6 +2,7 @@
 module Array.Store.Names (checkTableName) where
 
 import Array.Error
+import Array.Eval (prelude)
 import Array.Parse (dyadicWords, symbolVerbs)
 import Array.Prim (prims)
 import Data.Char (isAsciiLower, isDigit)
@@ -28,4 +29,4 @@ checkTableName name
             <> symbolVerbs
             <> dyadicWords
             <> ["select", "update", "explain", "from", "by", "where", "save", "drop", "tables", "load"]
-            <> ["til", "count", "first", "reverse", "group", "iasc", "idesc", "not", "distinct", "asc", "desc", "enlist", "floor", "neg", "key"]
+            <> map fst prelude

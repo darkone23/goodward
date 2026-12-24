@@ -62,6 +62,9 @@ lacks needle r = liftIO (bodyOf r `shouldSatisfy` (not . T.isInfixOf needle))
 eval' :: Text -> WaiSession st SResponse
 eval' src = postForm "/eval" [("expr", src)]
 
+evalPreview' :: Text -> WaiSession st SResponse
+evalPreview' src = postForm "/preview" [("expr", src)]
+
 spec :: Spec
 spec = do
     withWebApp $ do
@@ -179,6 +182,24 @@ spec = do
 
         it "pre-fills the console from the address" $
             get "/console?expr=select%20from%20t" >>= has "select from t</textarea>"
+
+        it "answers as it types, keeping nothing" $ do
+            r <- evalPreview' "x: 5"
+            has ">5<" r
+            has "preview" r
+            eval' "x" >>= has "not defined"
+            h <- getHx "/console"
+            lacks "x: 5" h
+
+        it "stays quiet while a line is half typed" $
+            evalPreview' "2 +* " >>= (\r -> liftIO (bodyOf r `shouldBe` ""))
+
+        it "offers the numbers of the line for scrubbing" $
+            eval' "0.5+0.5" >>= has "data-nth=\"1\""
+
+        it "offers to play the steps" $ eval' "2*3+4" >>= has "play-steps"
+
+        it "draws a turtle's path" $ eval' "turtle 4#90" >>= has "\"kind\":\"turtle\""
 
     describe "tables and the game" $ withState sampleApp $ do
         it "lists stored tables with their size and columns, and not the program's own" $ do

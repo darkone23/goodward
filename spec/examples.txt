@@ -1,0 +1,87 @@
+# The console's examples, checked against values known from outside
+#
+# Each line takes an example from the console page and holds it against a
+# value worked out independently of the page: an exact probability, a count
+# that must add up, a constant of harmony. The checks that rest on random
+# numbers carry a tolerance wide enough for the seed they use, which is
+# fixed, so the same tolerance holds on every machine and every run.
+#
+# The examples that read trades, auctions or titles are not here, because
+# `check` runs against a store of its own. Their query patterns are pinned
+# in conformance.txt, and the values they give were compared against
+# DuckDB's own SQL on the same file when this file was written.
+
+# A made-up market: the win curve against its exact shape
+# A bid of b wins when 1+3*u*u is at most b, for u uniform from zero to
+# one, so the chance is sqrt((b-1)%3) between bids 1 and 4, 0 below 1 and
+# 1 above 4.
+m: {avg x>={1+3*x*x} rand[3;10000]}
+m 0.75 => 0.0
+m 4.5 => 1.0
+0.02>abs (m 1.5)-sqrt 1%6 => 1b
+0.02>abs (m 2)-sqrt 1%3 => 1b
+
+# A day of bid requests stays inside its bands
+# The wave runs 100 plus or minus 40; the noise adds at most 5 either way.
+w: 100+(40*sin 6.2832*(til 96)%96)+10*rand[5;96]-0.5
+((first w)<105)&(95<first w) => 1b
+(55<min w)&(145>max w) => 1b
+
+# A bid spread: every bid lands in exactly one step
+s: select n: count bid by step: 0.1*_bid%0.1 from flip (,"bid")!,4*0.9+0.2*rand[6;5000]
+sum s@"n" => 5000
+
+# A thousand simulated days of spend: the average is where the maths says
+# Each day spends 2.5 a share 0.35 of the time over 300 draws, 262.5 on
+# average; over a thousand days the average of the averages sits within a
+# fraction of a unit of that.
+d: asc {sum 2.5*rand[x;300]<0.35}'til 1000
+count d => 1000
+(260<avg d)&(265>avg d) => 1b
+
+# Bands, and a fit with noise of a known size
+# The line under the noise is 3+2x; with 50 points the fit lands well
+# inside a tenth of it.
+0 1 2 4 8 bin 0.5 1.5 3 9 => 0 1 2 4
+0 1 2 4 8@0 1 2 4 8 bin 0.5 1.5 3 9 => 0 1 2 8
+f: {(3+(2*x)+rand[5;50]-0.5) lsq (1+0*x;x)} 0.1*1+til 50
+0.1>max abs (f-3 2.0) => 1b
+
+# Learning: the loss falls, and it falls at every step
+line: {[x] {[th] (x*th@0)+th@1}}
+l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}
+lx: 2 1 4 3.0
+ly: 1.8 1.2 4.2 3.3
+obj: (l2 line)[lx;ly]
+walk: obj'{x-0.01*grad[obj;x]}\[60;0 0.0]
+first walk => 33.21
+(0>=max 1_deltas walk)&(0.5>last walk) => 1b
+
+# Isotonic regression: the fitted line never falls
+pav: {[y;w] n: count y; means: {[g] e: (where g<>next g),n-1; (deltas (sums y*w)@e)%deltas (sums w)@e}; merge: {[g] m: means g; v: where (1_m)<-1_m; ?[0=count v;{g};{g-g>first v}] 0}; g: merge/ til n; (means g)@g}
+rates: 0.05 0.12 0.10 0.22 0.31 0.28 0.45 0.60 0.58 0.74
+p: pav[rates;10#1.0]
+first p => 0.05
+last p => 0.74
+min 0<=deltas p => 1b
+
+# Ciphers: the message is a pangram, shifted
+# THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG holds 35 letters, all 26 of
+# them; a Caesar shift is a bijection, so both survive the shift.
+msg: "WKHTXLFNEURZQIRAMXPSVRYHUWKHODCBGRJ"
+counts: select n: count c by c from flip (,"c")!,"" vs msg
+count counts => 26
+sum counts@"n" => 35
+
+# Harmony: the ratios, and how far they sit from a piano's equal steps
+# Seven fifths folded into an octave give the major scale; each degree
+# sits a fixed number of cents from the equal-tempered step below it,
+# the Pythagorean comma shared out.
+h: 110*1+til 8
+((1_h)%-1_h) ~ 2,1.5,(4%3),1.25,1.2,1.1666666666666667,1.1428571428571428 => 1b
+v: (1200*{asc x-_x} 2 xlog 1.5 xexp -1+til 7)-100*0 2 4 5 7 9 11
+0.01>max abs (v-0 3.91 7.82 -1.955 1.955 5.865 9.775) => 1b
+
+# The Lambdoma's diagonal is one note, however far out
+lam: {n: 1+til x; {n%x}'n} 6
+(lam@2)@2 => 1.0

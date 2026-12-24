@@ -2,6 +2,7 @@ module ParseSpec (spec) where
 
 import Array.Error
 import Array.Parse
+import Array.Syntax (sourceNumbers)
 import Array.Value
 import Control.Monad (void)
 import Data.Text (Text)
@@ -103,3 +104,15 @@ spec = do
     it "blank input is 'nothing to run'" $ do
         void (parseExpr "   ") `shouldBe` Left (EvalError ParseErr "nothing to run" (Just 0))
         void (parseExpr "/ a comment") `shouldBe` Left (EvalError ParseErr "nothing to run" (Just 0))
+    describe "source numbers" $ do
+        it "finds the numbers a line was written with, in order" $
+            sourceNumbers "2*3+0.5" `shouldBe` [(0, "2"), (0, "3"), (0, "0.5")]
+        it "counts repeats of the same literal" $
+            sourceNumbers "0.5+0.5" `shouldBe` [(0, "0.5"), (1, "0.5")]
+        it "leaves dates, times, booleans and names alone" $ do
+            sourceNumbers "select from t where date=2026.01.05, size>100" `shouldBe` [(0, "100")]
+            sourceNumbers "09:30:00.000" `shouldBe` []
+            sourceNumbers "101b" `shouldBe` []
+            sourceNumbers "x2 0N" `shouldBe` []
+        it "takes an exponent with its number" $
+            sourceNumbers "1.5e30 2.5e30" `shouldBe` [(0, "1.5e30"), (0, "2.5e30")]

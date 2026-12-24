@@ -9,6 +9,7 @@ module Web.Server (
     application,
     evalLocked,
     evalScript,
+    evalPreview,
     Outcome (..),
 ) where
 
@@ -73,13 +74,26 @@ between primitives; this stops one long primitive too, and a watchdog
 interrupts a statement still running inside DuckDB.
 -}
 limited :: App -> IO a -> IO (Maybe a)
-limited app act =
+limited app = limitedFor app (appTimeout app)
+
+{- | The same, under a clock of one's own: a live preview runs on a shorter
+one than a run, so typing is never held up for long.
+-}
+limitedFor :: App -> NominalDiffTime -> IO a -> IO (Maybe a)
+limitedFor app secs act =
     bracket
         (forkIO (threadDelay micros >> interruptStore (appHandle app)))
         killThread
         (\_ -> timeout micros act)
   where
-    micros = ceiling (realToFrac (appTimeout app) * 1000000 :: Double) :: Int
+    micros = ceiling (realToFrac secs * 1000000 :: Double) :: Int
+
+-- | How long the console may take to answer while it is being typed.
+previewSeconds :: NominalDiffTime
+previewSeconds = 2
+
+saySeconds :: NominalDiffTime -> Text
+saySeconds s = T.pack (show (round (realToFrac s :: Double) :: Int)) <> " seconds"
 
 -- | What running the console's input came to.
 data Outcome = Outcome
@@ -98,10 +112,25 @@ session. The session is held throughout, so requests run one at a time. It
 is all or nothing: if any statement fails, the session stays as it was.
 -}
 evalScript :: App -> Text -> IO Outcome
-evalScript app src = modifyMVar (appSession app) $ \session -> do
+evalScript = evalRun True
+
+{- | The console answering as it types: the same script, on a shorter clock,
+against a session it never changes and a history it never joins.
+-}
+evalPreview :: App -> Text -> IO Outcome
+evalPreview = evalRun False
+
+{- | Run the input as a script: one statement a line, in order. When
+committing, the session is held throughout, so requests run one at a time;
+it changes only on success, and the source joins the history. A preview
+leaves both exactly as they were.
+-}
+evalRun :: Bool -> App -> Text -> IO Outcome
+evalRun commit app src = modifyMVar (appSession app) $ \session -> do
     t0 <- getCurrentTime
-    let deadline = Deadline (addUTCTime (appTimeout app) t0)
-        tooSlow = Left ("", err LimitErr "took longer than 10 seconds")
+    let secs = if commit then appTimeout app else previewSeconds
+        deadline = Deadline (addUTCTime secs t0)
+        tooSlow = Left ("", err LimitErr ("took longer than " <> saySeconds secs))
         go env [] = pure (Left ("", err ParseErr "nothing to run"), env)
         go env [(_, stmt)] =
             runTextSteps (appStore app) deadline env stmt >>= \case
@@ -111,17 +140,19 @@ evalScript app src = modifyMVar (appSession app) $ \session -> do
             runText (appStore app) deadline env stmt >>= \case
                 Left e -> pure (Left (stmt, e), env)
                 Right (_, env') -> go env' rest
-    r <- limited app (go (sEnv session) (statements src))
+    r <- limitedFor app secs (go (sEnv session) (statements src))
     t1 <- getCurrentTime
     let ms = realToFrac (diffUTCTime t1 t0) * 1000
         history = take 50 (src : filter (/= src) (sHistory session))
-        late = diffUTCTime t1 t0 > appTimeout app
-        failed stmt e = (session{sHistory = history}, Outcome (Left (stmt, e)) [] ms)
+        late = diffUTCTime t1 t0 > secs
+        failed stmt e = (if commit then session{sHistory = history} else session, Outcome (Left (stmt, e)) [] ms)
     pure $ case fromMaybe (tooSlow, sEnv session) r of
         (Left (stmt, e), _)
-            | late && errKind e == StoreErr -> failed stmt (err LimitErr "took longer than 10 seconds")
+            | late && errKind e == StoreErr -> failed stmt (err LimitErr ("took longer than " <> saySeconds secs))
             | otherwise -> failed stmt e
-        (Right (v, steps), env) -> (Session env history, Outcome (Right v) steps ms)
+        (Right (v, steps), env)
+            | commit -> (Session env history, Outcome (Right v) steps ms)
+            | otherwise -> (session, Outcome (Right v) steps ms)
   where
     -- finish the work here, inside the time limit, not later while rendering
     forced v = evaluate (T.length (renderValue (summary v)))
@@ -164,6 +195,7 @@ type API =
     Get '[HTML] (Html ())
         :<|> "console" :> QueryParam "expr" Text :> View
         :<|> "eval" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "start" :> View
         :<|> "tables" :> View
         :<|> "learn" :> View
@@ -181,7 +213,7 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> start :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
@@ -198,7 +230,24 @@ server app = home :<|> console :<|> evalRoute :<|> start :<|> tables :<|> learn 
                 let shown = case oResult o of
                         Left (stmt, e) -> renderErrorCard stmt e
                         Right v -> renderResult v (oMillis o) (oSteps o)
-                pure (shown <> historyPanel True (sHistory session))
+                    scrubs = case oResult o of
+                        Left (_, e) | errKind e == ParseErr -> mempty
+                        _ -> scrubRow src
+                pure (shown <> scrubs <> historyPanel True (sHistory session))
+
+    -- the console answering as it types: half-typed lines say nothing, and
+    -- nothing here is kept
+    previewRoute form = do
+        let src = either (const "") (fromMaybe "") (lookupMaybe "expr" form)
+        if T.null (T.strip src)
+            then pure mempty
+            else do
+                o <- liftIO (evalPreview app src)
+                pure $ case oResult o of
+                    Left (_, e)
+                        | errKind e == ParseErr -> mempty
+                        | otherwise -> renderPreviewCard src e
+                    Right v -> previewNote <> renderResult v (oMillis o) (oSteps o) <> scrubRow src
 
     -- the store has one connection, so every use of it holds the session
     locked :: IO a -> Handler a

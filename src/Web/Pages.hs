@@ -115,6 +115,16 @@ examples =
             ]
         )
     ,
+        ( "Turtle"
+        ,
+            [ ("A square: four right turns", "turtle 4#90")
+            , ("A triangle: three turns of a third", "turtle 3#120")
+            , ("A five-pointed star", "turtle 5#144")
+            , ("A circle, from thirty-six small turns", "turtle 36#10")
+            , ("The golden spiral: 89 degrees, two hundred times", "turtle 200#89")
+            ]
+        )
+    ,
         ( "Trading"
         ,
             [ ("Average price by symbol", "select avg price by sym from trades")
@@ -565,6 +575,7 @@ quickStartView = div_ [class_ "prose-column"] $ do
     para "The one rule that surprises everybody: an expression is worked out from right to left, and there is no multiplication-before-addition rule to remember. In `(sum x)%count x` the count on the right happens first. Run the next link, then click Steps under the result. It lists each piece in the order it was worked out, with its value."
     snippet 4
     aside "If you know Python" "{(sum x)%count x} is lambda x: sum(x)/len(x). There are no loops to write, because sum, count and % already work on a whole list at once."
+    aside "Watch out" "A minus right after a word subtracts: exp -x works out exp minus x. To negate first, use the word neg: exp neg x. And there is no precedence: a*b,c works out a*(b,c), so put in parentheses when in doubt."
 
     part "Line 3: the report"
     para "A select can work out several things for each group. `by exchange` makes one group for each exchange. For each group this line works out three columns and names them: `wins` is how many auctions we won, `winrate` uses the word you just made, and `spend` adds up what we paid."

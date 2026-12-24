@@ -23,3 +23,8 @@ details > summary { cursor: pointer; }
 .prose-column pre { overflow-x: auto; white-space: pre; }
 .snippet pre { background: #fff; border: 1px solid #e5e7eb; border-radius: 0.375rem; padding: 0.5rem 0.75rem; }
 .steps > summary { cursor: pointer; }
+/* The live console: a note while typing, numbers a hand can drag, steps that play. */
+.preview-note { font-style: italic; }
+.scrub { cursor: ew-resize; user-select: none; touch-action: none; border: 1px dashed #f4a26b; border-radius: 0.25rem; padding: 0 0.4rem; background: #fff; color: #374151; }
+.scrub:active { background: #fdf0e7; }
+.step-row.step-current { background: #fdf0e7; }

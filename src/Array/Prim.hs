@@ -849,7 +849,11 @@ moving verb n x = case (n, shape x) of
 answer is the multiplier for each that brings their sum closest to y.
 For a straight line, give a list of ones and the x values: the answer is
 then where the line starts and its slope. Nulls where there is no single
-answer.
+answer. Where exactly one of the lists holds a single number throughout
+(the ones of a straight line), every list is first shifted by its own
+mean: the slopes do not move, the constant list takes the start of the
+line, and an offset in the numbers can no longer drown the answer in
+rounding.
 -}
 leastSquares :: Value -> Value -> R Value
 leastSquares y xs = do
@@ -862,11 +866,36 @@ leastSquares y xs = do
         _ -> bad TypeErr "lsq" "the right side is one list of numbers, or several in parentheses"
     let n = U.length ys
     unless (all ((== n) . U.length) cols) (bad LengthErr "lsq" "every list must be as long as the one being fitted")
-    let dot a b = U.sum (U.zipWith (*) a b)
-        -- the normal equations: (X'X) b = X'y
-        rows = [[dot a b | b <- cols] <> [dot a ys] | a <- cols]
-    Right (VVec (CFloat (U.fromList (fromMaybe (map (const nullFloat) cols) (solve rows)))))
+    Right $ case fit n ys cols of
+        Nothing -> VVec (CFloat (U.replicate (length cols) nullFloat))
+        Just cs -> VVec (CFloat (U.fromList cs))
   where
+    dot a b = U.sum (U.zipWith (*) a b)
+    -- a list that holds one non-zero number throughout: its multiplier is
+    -- where the line starts, and the fit is done around the means instead
+    constCol c = U.all (== U.head c) c && U.head c /= 0
+    fit n ys cols
+        | n == 0 = Nothing
+        | otherwise = case [i | (i, c) <- zip [0 :: Int ..] cols, constCol c] of
+            [k] -> centred n k ys cols
+            _ -> plain ys cols
+    -- the normal equations as they stand: (X'X) b = X'y
+    plain ys cols = solve [[dot a b | b <- cols] <> [dot a ys] | a <- cols]
+    -- the same equations on lists shifted by their means; shifting moves no
+    -- slope, and the start of the line falls out of the means
+    centred n k ys cols =
+        let (my, ysc) = centre n ys
+            marked = [(i, constCol c, centre n c) | (i, c) <- zip [0 :: Int ..] cols]
+            work = [(i, m, c) | (i, isC, (m, c)) <- marked, not isC]
+            rows = [[dot a b | (_, _, b) <- work] <> [dot a ysc] | (_, _, a) <- work]
+         in case solve rows of
+                Nothing -> Nothing
+                Just slopes ->
+                    let start = (my - sum (zipWith (\s (_, m, _) -> s * m) slopes work)) / U.head (cols !! k)
+                        numbered = zip (map (\(i, _, _) -> i) work) slopes
+                        at i = fromMaybe start (lookup i numbered)
+                     in Just [at i | i <- [0 .. length cols - 1]]
+    centre n v = let m = U.sum v / fromIntegral n in (m, U.map (subtract m) v)
     regressor = \case
         VVec c | Just num <- numeric c -> Right (toFloats num)
         v -> bad TypeErr "lsq" ("cannot fit against a " <> typeName v)
@@ -892,6 +921,82 @@ solve = go []
     removeFirst _ [] = []
     -- rows are in triangular form, first row longest; substitute from the last up
     back = foldr (\row acc -> let coeffs = take (length acc) (drop 1 row); rhs = last row in (rhs - sum (zipWith (*) coeffs acc)) : acc) []
+
+-- Matrices -------------------------------------------------------------------
+
+{- | A matrix as rows of numbers, or one bare vector: a row on the left of
+@mm@, a column on its right.
+-}
+data Mx = MatRows [U.Vector Double] | MatVec (U.Vector Double)
+
+asMx :: Text -> Value -> R Mx
+asMx verb = \case
+    VList rows -> do
+        rs <- mapM rowOf (V.toList rows)
+        case rs of
+            [] -> bad LengthErr verb "a matrix needs rows"
+            (r : rest)
+                | not (all ((== U.length r) . U.length) rest) -> bad LengthErr verb "the rows differ in length"
+                | otherwise -> Right (MatRows rs)
+    v | Just n <- numericColumn v -> Right (MatVec (toFloats n))
+    v -> bad TypeErr verb ("needs a matrix or a vector of numbers, not a " <> typeName v)
+  where
+    rowOf = \case
+        VVec c -> maybe (bad TypeErr verb "a row must be numbers") (Right . toFloats) (numeric c)
+        VList xs | Just c <- fromItems (V.toList xs) -> maybe (bad TypeErr verb "a row must be numbers") (Right . toFloats) (numeric c)
+        v -> bad TypeErr verb ("a row must be numbers, not a " <> typeName v)
+    numericColumn = \case VVec c -> numeric c; _ -> Nothing
+
+{- | @x mm y@: the matrix product. A matrix is a list of rows of numbers;
+a bare vector on the left acts as a row, on the right as a column, so one
+word covers the dot product, the matrix-vector product and the product of
+matrices - the shapes d2l writes as @w@dot@x@, @X@ @w@ and @X@@W@.
+-}
+matrixProduct :: Value -> Value -> R Value
+matrixProduct x y = do
+    mx <- asMx "mm" x
+    my <- asMx "mm" y
+    case (mx, my) of
+        (MatVec a, MatVec b)
+            | U.length a /= U.length b -> bad LengthErr "mm" (T.pack (show (U.length a)) <> " against " <> T.pack (show (U.length b)))
+            | otherwise -> Right (VFloat (dot a b))
+        (MatRows a, MatVec b) -> do
+            checkInner (rowLen a) (U.length b)
+            Right (VVec (CFloat (U.fromList (map (`dot` b) a))))
+        (MatVec a, MatRows b) -> do
+            checkInner (U.length a) (length b)
+            Right (VVec (CFloat (U.fromList [dot a c | c <- columns b])))
+        (MatRows a, MatRows b) -> do
+            checkInner (rowLen a) (length b)
+            let cols = columns b
+            Right (VList (V.fromList [VVec (CFloat (U.fromList [dot r c | c <- cols])) | r <- a]))
+  where
+    dot a b = U.sum (U.zipWith (*) a b)
+    rowLen = \case [] -> 0; (r : _) -> U.length r
+    checkInner v w = unless (v == w) (bad LengthErr "mm" (T.pack (show v) <> " against " <> T.pack (show w)))
+    columns rows = case rows of
+        [] -> []
+        (r : _) -> [U.fromList [r' U.! j | r' <- rows] | j <- [0 .. U.length r - 1]]
+
+{- | @s reshape x@: the items of x folded into the shape s, a list of
+lengths read outer first, the way `shape` writes them. @2 3 reshape til 6@
+is two rows of three.
+-}
+reshapeValue :: Value -> Value -> R Value
+reshapeValue s x = case s of
+    VVec (CInt dims)
+        | U.null dims -> bad LengthErr "reshape" "the shape needs lengths"
+        | product ds == countValue x -> Right (build ds (items x))
+        | otherwise -> bad LengthErr "reshape" (T.pack (show (product ds)) <> " against " <> T.pack (show (countValue x)))
+      where
+        ds = map fromIntegral (U.toList dims) :: [Int]
+    v -> bad TypeErr "reshape" ("the shape is a list of lengths, not a " <> typeName v)
+  where
+    build [] _ = VList V.empty
+    build [d] vs = mkList (take d vs)
+    build (d : rest) vs =
+        let sz = product rest
+         in mkList [build rest (take sz (drop (k * sz) vs)) | k <- [0 .. d - 1]]
 
 -- Text ------------------------------------------------------------------------
 
@@ -997,6 +1102,8 @@ prims =
         , ("xasc", Prim Nothing (d2 (sortTable "xasc" True)))
         , ("xdesc", Prim Nothing (d2 (sortTable "xdesc" False)))
         , ("lj", Prim Nothing (d2 leftJoin))
+        , ("mm", Prim Nothing (d2 matrixProduct))
+        , ("reshape", Prim Nothing (d2 reshapeValue))
         , -- numbers from a seed, and the usual maths
           ("rand", Prim (m1 (randValue 1)) (d2 seeded))
         , ("sin", maths "sin" sin)

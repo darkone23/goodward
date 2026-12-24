@@ -81,7 +81,7 @@ spec = do
         let same a b = givenThat y1 ("(" <> a <> ")~" <> b) "1b"
         it "each prelude word equals its definition" $
             forM_ prelude $ \(name, def) ->
-                let arg = case name of "til" -> " 4"; "key" -> " 1 2!3 4"; "where" -> " x>2"; "not" -> " x>2"; _ -> " x"
+                let arg = case name of "til" -> " 4"; "key" -> " 1 2!3 4"; "gauss" -> " 100"; "where" -> " x>2"; "not" -> " x>2"; _ -> " x"
                  in same (name <> arg) (def <> arg)
         it "derived verbs" $ do
             same "x-y" "x+-y"
@@ -127,6 +127,22 @@ spec = do
         it "med and dev" $ do
             "med 3 1 2" `shouldEvalTo` "2.0"
             "dev 2 2 2" `shouldEvalTo` "0.0"
+        it "lsq stays exact on a line far from the origin" $
+            givenThat ["x: 100000000+til 10", "y: 2+3*x"] "y lsq (1+0*x;x)" "2 3.0"
+        it "two constant lists leave no single answer" $
+            "null (1 1 1) lsq (1+0*til 3;1+0*til 3)" `shouldEvalTo` "11b"
+        it "mm multiplies matrices, vectors and rows" $ do
+            "((1 0);(0 1)) mm ((1 2);(3 4))" `shouldEvalTo` "((1 2);(3 4))"
+            "((1 2);(3 4)) mm 1 0" `shouldEvalTo` "1 3"
+            "1 2 mm ((1 0);(0 1))" `shouldEvalTo` "1 2"
+            "2 3 mm 1 2" `shouldEvalTo` "8.0"
+        it "mm checks inner dimensions" $
+            "((1 2);(3 4)) mm til 3" `shouldFailWith` LengthErr
+        it "reshape folds a list into a shape" $ do
+            "(2 3) reshape til 6" `shouldEvalTo` "((0 1 2);(3 4 5))"
+            "shape (2 3) reshape til 6" `shouldEvalTo` "2 3"
+        it "reshape refuses a shape that does not fit" $
+            "(2 3) reshape til 7" `shouldFailWith` LengthErr
         it "dates and times" $ do
             "2026.01.05+1" `shouldEvalTo` "2026.01.06"
             "2026.01.09-2026.01.05" `shouldEvalTo` "4"
@@ -175,6 +191,11 @@ spec = do
             "distinct {+/x>0 0.0 1}'rand[4;1000]" `shouldEvalTo` ",2"
         it "refuses more numbers than a vector may hold" $
             "rand 100000000" `shouldFailWith` LimitErr
+        it "gauss gives that many standard normals, the same every time" $ do
+            "count gauss 7" `shouldEvalTo` "7"
+            "(gauss 3)~gauss 3" `shouldEvalTo` "1b"
+        it "gauss sits on zero with spread one" $
+            "(0.1>abs avg gauss 100000)&(0.02>abs (dev gauss 100000)-1)" `shouldEvalTo` "1b"
         it "maths words work on whole vectors" $ do
             "sin 0" `shouldEvalTo` "0.0"
             "cos 0" `shouldEvalTo` "1.0"
