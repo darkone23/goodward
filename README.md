@@ -51,7 +51,8 @@ calculation in the middle.
 
 Design: `docs/design.md`. Teaching with it: `docs/teaching.md`. Working
 through the books after the puzzles: `docs/learning-path.md`. Picking up
-the work: `docs/handoff.md`.
+the work: `docs/handoff.md`. Ideas for the next teaching pieces:
+`docs/wishlist.md`.
 
 ## Quick start
 

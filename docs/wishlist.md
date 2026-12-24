@@ -1,0 +1,493 @@
+# A didactic wishlist
+
+Written 25 December 2026, for whoever picks up the teaching side next.
+The Guide (`/guide`, `src/Web/Guide.hs`) is the first finished example of
+the kind of thing on this list: a small, checked, type-in surface where
+the lesson and the real evaluator are one place. These are more pieces in
+that spirit.
+
+Nothing here is built yet. Each entry says what it is, why it helps, a
+shape it could take, the files and checks it would touch, and a rough size.
+Sizes are small (an evening), medium (a day or two), large (a week or a
+design conversation first).
+
+## Ground rules
+
+The project's habits apply to anything built from this list:
+
+- **Every quoted value is a claim.** A line of code or a number shown on a
+  page is run in WebSpec before it ships (the Guide frames and chapter map
+  already do this).
+- **The evaluator is the judge.** No mocked checks; answers compare by
+  value and shape with `matchValue`.
+- **No new build step.** Pages are server-rendered Lucid + htmx, with
+  `assets/app.js` served as it is; no new web dependencies were added for
+  the existing console or Guide.
+- **A scratch surface never pollutes the console session.** The Guide's
+  `/guide/check` and `/guide/preview` run in a fresh `baseEnv`; reuse that
+  pattern for anything that runs example code.
+- **One evaluation at a time.** Anything reading the store holds the
+  session lock (`locked` in `src/Web/Server.hs`).
+
+## What already exists (so we don't rebuild it)
+
+- **Console** (`/console`): right-to-left language, live preview, scrubbable
+  numbers, steps that play, charts, examples list, glyph table, history.
+- **Quick start** (`/start`): static walkthrough of one program, pieces
+  open in the console.
+- **Guide** (`/guide`): 5 lessons, 21 frames, editable code, live preview,
+  value checks, hints, what-to-notice, next links, fresh-session runs.
+- **Books** (`/books`): chapter map from TLL / d2l chapters to companion
+  file sections and runnable lines, plus the nudge/derive prose.
+- **Learn** (`/learn`): 45 checked puzzles in six chapters, gated per
+  chapter, progress persisted in the `_progress` table.
+- **Companion files** (`examples/*.txt`): learner, linear, softmax,
+  softmax-wide, mlp, iris, exact, gann, boas — all run under `goodward check`
+  and in ScriptSpec.
+
+## Suggested order
+
+If two people have a weekend, these four are independent and give the
+biggest jump in exploration:
+
+1. **The word panel** (small) — make the language explorable from inside the
+   console.
+2. **Error coaching** (medium) — turn short errors into teaching moments.
+3. **The console's empty state and share a line** (small) — make first
+   contact and keeping a result easy.
+4. **A worksheet / notebook console** (medium–large) — the clearest path to
+   "a console for educational exploration".
+
+Then, once those settle: Guide progress, book sections as live frames, and
+the rest below.
+
+---
+
+## Near the console
+
+### 1. The word panel — a searchable vocabulary beside the console
+
+**What.** A small reference panel (or drawer) on `/console` listing every
+word and glyph the language has: its kind, what it does in one line, its
+arity, one runnable example, and a link that inserts that example into the
+console. A search box filters as you type.
+
+**Why.** Today a learner sees the glyph table and the Examples list, but
+not the full vocabulary (`grad`, `lsq`, `trans`, `dropout`, `value`, the
+trig words...) in a form they can interrogate. When a Guide frame mentions
+`where`, the learner needs a place to ask "what else can I do with this?".
+This is the reference book beside the console.
+
+**Shape.**
+
+- A card under the Glyphs card, or a toggleable panel with a text filter.
+- Each entry: name, kind (verb / adverb / prelude word / query word),
+  one-line meaning, a minimal example, maybe "see also".
+- Clicking an example loads it into `#expr` and runs it (reuse `data-expr`
+  and the existing click handler).
+- A "Word of the moment" hint could optionally echo the last word typed,
+  but keep the first version simple.
+
+**Build.** A curated `words` list in a new `Web.Glossary` module (or in
+`Web.Pages`) is enough; do not try to derive prose from `Prim`. Deriving the
+names from `prims` / `prelude` can be a check: a WebSpec test asserts every
+word in the panel exists in the evaluator, and every example runs and gives
+the quoted value. Search filtering can be a few lines in `app.js` (input
+hides non-matching rows) or server-side.
+
+**Checks.** Every entry's example runs without error and matches its quoted
+value; every named word is actually defined (`prims`, `prelude`, or query
+syntax); the page lists a representative set and opens from the console.
+
+**Size.** Small. Low risk. Good first task for a friend who wants to touch
+UI and data without the evaluator.
+
+### 2. Error coaching — errors that point at the next move
+
+**What.** Keep the short error messages, and add a short, honest coaching
+line with a link or example when the error is a common one:
+
+- `name foo is not defined` → "Did you mean `floor`?" (closest known name)
+  or "A name is defined with `name: expression`."
+- `rank {}: takes 2 arguments, given 1` → "A lambda takes its parameters
+  from the names x, y, z it mentions; name locals anything else."
+- `length *: 3 against 2` → "These shapes do not agree; an atom extends
+  to a vector, but two vectors must have the same length."
+- `type @: ... indexed by ...` → "Indexes are whole numbers; `where` turns
+  booleans into positions."
+- `parse` errors → show the caret (already) and a one-line rule reminder
+  when the position is near a known trap (`a*b,c`, a minus after a word).
+
+**Why.** The first hour already says "read errors aloud"; a coaching line
+turns a dead end into a lesson without removing the error's honesty. It is
+the most reusable teaching surface because every page produces errors.
+
+**Shape.** Could live in `Web.Render` as a pure `coach :: Text -> Text -> EvalError -> Maybe (Text, Maybe Example)`
+(expression + error in, one or two sentences out). Keep it small and
+deliberately conservative: only add a line for error shapes we are sure
+about, and never change the existing kind/verb prefix. Render the line
+under the error card with a link to the guide frame / glossary entry.
+
+**Build.** Start with `Web.Render` and `src/Array/Error.hs` (or a
+`Web.Coach` module). For did-you-mean, a tiny edit-distance over the known
+names (`prims`, `prelude`, `baseEnv` keys, session names if available) is
+enough; do not add a dependency. Tests in WebSpec/EvalSpec: a handful of
+representative failures each produce the intended coaching text, and the
+original error text still appears unchanged.
+
+**Checks.** Tests for every coaching branch; ensure no false advice for
+valid-but-unusual errors; existing error tests still pass unchanged.
+
+**Size.** Medium. Good task for someone who likes prose and error paths.
+
+### 3. The console's empty state and a shareable line
+
+**What.** Two small console comforts:
+
+- **Empty state**: when the result panel is empty, instead of only "Results
+  appear here...", show a three-step invitation with one-click starter
+  lines: `2*3+4` (right to left), `1 2 3+10` (whole arrays), and a link to
+  the Guide. Keep it quiet once there is history.
+- **Share / keep a line**: a small "Copy link" button under the input or
+  result that copies `/console?expr=...` for the current text, and a
+  "Download as script" link that saves the current text as a `.txt` file
+  (the script format is already one statement a line). Maybe also "Copy
+  result as text".
+
+**Why.** First-time visitors need a first successful action in one click;
+and an explored line is worth keeping or sending to a friend. The Share
+link works because `/console?expr=` already prefills the input.
+
+**Shape.** `consoleView` changes in `Web.Pages`; a tiny `app.js` helper
+for copying the URL. No server state needed. The script download can be a
+Blob URL client-side or a small GET; client-side is simplest and keeps the
+CSP happy.
+
+**Checks.** WebSpec: the console shows the starter invitation on a fresh
+page; the prefill route still works; the share URL encodes newlines and
+special characters correctly (test the rendered link).
+
+**Size.** Small. Very low risk.
+
+### 4. A worksheet / notebook console — several cells, kept side by side
+
+**What.** A second console mode (or a new page, say `/workspace`) that is
+a worksheet instead of a single result panel. Each cell has an expression,
+a Run button, a result (table/chart/steps), and stays on the page so a
+learner can compare several attempts. Cells can be added, removed,
+re-run, and the whole sheet can be saved as a script or session.
+
+**Why.** This is the biggest step toward "a console a user could use for
+educational exploration". The current console replaces the previous answer
+on every Run; history helps recall the text but not the values or charts.
+An exploration is usually three questions side by side: "what if alpha is
+0.1? what if the window is 50? what if I only keep wins?"
+
+**Shape.** Keep the current `/console` untouched for one-line quick use.
+On `/workspace`:
+
+- A list of cells, each with an editable `textarea[name=expr]`, a Run
+  button posting to `/workspace/run` (or htmx targeting that cell's result
+  div), and a delete/new-cell control.
+- A session model: to make definitions travel between cells, either keep
+  one fresh `Env` per worksheet on the server (a new `App` field or a
+  `_workspace` key; note the single-evaluation lock) or, simpler for a first
+  cut, each cell runs its own setup lines like the Guide and the worksheet
+  is a stack of independent explorations. The first cut is much smaller and
+  already useful; persistent shared names are a second step.
+- "Save as script" downloads the cell sources as one `.txt` (one statement
+  a line; definitions and expressions are already the script format).
+- Charts and steps render as they do in the console; keep the single
+  `result`/`guide-result`-style panel IDs unique per cell or adjust the
+  scripts in `app.js`.
+
+**Build.** New `Web.Workspace` (view + cells), routes in `Web.Server`, a
+small amount of Alpine or `app.js` state for adding/removing cells (or
+server round-trips with htmx). Watch the CSP (self + inline allowed) and
+the one-evaluation lock. No new dependencies.
+
+**Checks.** WebSpec: adding/running/removing a cell; a cell with a chart;
+a cell whose error leaves other results intact; save-as-script output is
+the concatenated sources in order; every starter example runs.
+
+**Size.** Medium–large. Best split into a two-person task: server/session
+model and UI/htmx.
+
+### 5. Curated experiments with named knobs
+
+**What.** A small "Experiments" group (on the console or the Guide) where
+a small program has named knobs (not just every number as a scrub chip):
+alpha, steps, window length, dropout rate, threshold. Each knob is a
+labelled slider or stepper; moving it rewrites the line and updates the
+result/chart live.
+
+**Why.** Scrubbing numbers already does this anonymously. Named knobs make
+the what-if legible: "watch the loss fall as alpha moves from 0.001 to 0.5",
+"watch the moving average smooth as the window grows". This is the
+Bret Victor / manim move made self-serve.
+
+**Shape.** Each experiment is a small declarative record: name, template
+with placeholders, parameter definitions (label, min, max, step, default),
+and a runnable line. Render controls with native `<input type=range>` and
+an output value; an `app.js` input handler rewrites the textarea and posts
+the existing preview/check endpoint (or a guide-style preview). Start with
+3–4 experiments on toy data (descent, moving average, dropout, win curve),
+no table dependencies first.
+
+**Checks.** WebSpec runs each experiment's default and one alternate value;
+the rendered controls carry the documented defaults; the page quotes no
+value that is not computed in the test.
+
+**Size.** Medium. Good after the word panel and empty state.
+
+---
+
+## Near the Guide and Learn
+
+### 6. Guide progress and a reset
+
+**What.** Persist which frames a learner has checked correctly (and maybe
+"seen") in a new `_guide_progress` table, show a small check mark on
+lesson/frame links and a "next unfinished frame" link on `/guide`. Add a
+"reset progress" control, clearly labelled (the current reset-data resets
+the sample tables; progress should be separate).
+
+**Why.** A primer with twenty-one frames is a journey; today refreshing or
+leaving loses the thread. A light progress trace makes it feel like a
+course without turning it into a gated puzzle game.
+
+**Shape.** Follow `Array.Puzzles`' `_progress` table and `recordTry` /
+`loadProgress` pattern. When `/guide/check` returns a yes, record the frame
+id. `guideView` receives a set of solved frame ids and renders ticks; the
+lesson tabs show `2/6`. Keep `nextFrame` navigation; optionally add a
+"continue where you left off" link on `/guide` and the console invitation.
+
+**Checks.** WebSpec: solving a frame records it; a fresh `webApp` starts
+clean; reset clears only guide progress; progress survives reopening the
+app over the same store handle; a miss does not mark it solved.
+
+**Size.** Small. Good for a friend who wants a complete vertical slice
+(DB + server + page + tests).
+
+### 7. More Guide lessons, especially the data and what-if ones
+
+**What.** Additional lessons in `Web/Guide.hs` (same frame shape):
+
+- **Reading a chart**: a line that draws a wave/turtle and a frame asking
+  to change one parameter; checking a value and pointing at the chart.
+- **Your own data**: `load "file.csv"` → `meta` / `count` / `select` on a
+  small local CSV; prepare a tiny CSV fixture in the repo so this is
+  checked.
+- **What-if with a query**: the `shade` function from Quick start, cut 10%
+  vs 25%.
+- **A book chapter**: one frame per section of `learner.txt` (the loss,
+  the slope, a step downhill) with links to `/books` and the full file.
+- **Common mistakes**: a frame that deliberately starts wrong (e.g.
+  `exp -x` vs `exp neg x`, `0|u mm p@2` parenthesization) and asks the
+  learner to fix it by value, not by text.
+
+**Why.** Content is now cheap to add and every frame is automatically
+checked. The first five lessons cover syntax; the next gaps are data,
+charts, books, and traps.
+
+**Build.** Only `src/Web/Guide.hs` plus WebSpec automatically covers every
+frame. Add a frame id and keep the existing numbering/`nextFrame` logic.
+
+**Checks.** Existing Guide loop test already runs every frame's prefill
+and reference answer — no extra test needed beyond what the data requires
+(and maybe a count sanity check if desired).
+
+**Size.** Small per lesson. Very friendly contribution path.
+
+### 8. Lesson as a checked file — authoring without Haskell
+
+**What.** Move Guide content out of Haskell records into small checked
+files (for example `examples/guide/*.txt` or `.md`-like files) with a tiny
+parser for frame headers, prose, setup, expression, expected value, hint,
+notice, and lesson boundaries. The Guide page renders from those files;
+ScriptSpec or WebSpec checks every file.
+
+**Why.** Today adding a frame means editing `Web/Guide.hs` and rebuilding.
+A friend with teaching ideas but no Haskell should be able to write a
+lesson as text, the same way companion files are written, and run
+`goodward check` on it. This also makes the book chapters easier to turn
+into live frames.
+
+**Shape.** The existing check-file culture is close: `/` notes, `#` sections,
+`expr => expected` lines. A guide frame needs a little more (title, setup,
+hint, notice, which expression is the task), so design a tiny format with
+obvious markers and parse it at startup (or embed it with `file-embed` as
+the assets are). Keep the Haskell data type as the target and have the
+parser produce `Lesson`/`Frame`; keep the existing representation in tests.
+Start with a single lesson file to prove the format, then migrate.
+
+**Checks.** A parser test on the file format; the existing "every frame
+runs and checks" test remains the safety net; a malformed guide file fails
+loudly with line and reason, not silently.
+
+**Size.** Medium. Best done after one or two more Guide lessons settle what
+a frame actually needs.
+
+### 9. Learn page polish: hint ladder, chapter recaps, a teacher toggle
+
+**What.** Small improvements to the puzzle machine:
+
+- **Hint ladder**: a second, more concrete hint after a wrong try (today
+  there is one hint and the answer after three misses).
+- **Chapter recap**: at the end of a chapter, list the words used and offer
+  one ungraded "try your own variation" line.
+- **Progress reset**: clear `_progress` from the Learn page (or a just
+  recipe) without touching tables.
+- **Teacher view**: a query flag or localStorage switch that keeps the
+  current puzzle's reference answer hidden until asked (today the answer
+  reveals after three misses automatically — helpful for a solo learner,
+  awkward for a lector).
+
+**Why.** Learn is already a solid teaching machine. These are the rough
+edges a real session hits: the learner who is close needs a nudge, not the
+answer; the lector wants to hold the answer back; finishing a chapter
+deserves a bow.
+
+**Build.** `Array.Puzzles` (fields for hints/recap), `Web.Pages`
+(`puzzleView`, `learnView`, `checkCard`), WebSpec. Keep puzzle ids stable
+so existing progress survives.
+
+**Checks.** WebSpec: hint progression, answer still hidden before the
+threshold in teacher mode, reset only clears `_progress`, chapter recap
+renders at completion.
+
+**Size.** Small–medium.
+
+### 10. Book sections as live frames — the companion reader
+
+**What.** A reader for a companion file section that puts the prose and the
+runnable lines side by side, the book's own section rendered as a live
+Guide-like page: `/companion/learner/3` or `/books/learner#3`. Each `=>`
+line becomes an editable cell with a check; the value is the file's own
+expected value. Navigation follows the chapter map from `Web.Pages`.
+
+**Why.** The Books page now maps chapters to file sections and opens
+single lines in the console. The natural next step is to read the whole
+section at the page, with the definitions and checks inline, without
+copying lines into the console one at a time. This is the parallel text
+made actually live — the pedagogy review's first finding taken one step
+further.
+
+**Shape.** Parse the chosen companion section (split on `/ ` headers or
+`#` sections; keep lines and `=>` expectations; note the check-file rule
+that `#` starts a fresh session and definitions do not cross sections).
+Run a cell's setup as the previous definitions in that section, or exactly
+as the file runs it, so the value matches the file's `=>` line. Reuse
+`guideResult` / `runInFresh`; add routes `/companion/:file/:section` or
+similar. Start with `learner.txt`, whose numbered sections are already
+regular, then the others.
+
+**Checks.** For every rendered section, the page's quoted values equal the
+file's `=>` lines and every cell runs; the map's file/section claims match
+the parser; a round trip "open from Books → run the first check" works.
+
+**Size.** Medium–large. Best after the lesson-file format (item 8), since
+they can share a parser shape.
+
+---
+
+## Larger, or parked until a decision
+
+### 11. Wrong-turn gallery — the catalogue as a lesson
+
+**What.** Turn `docs/teaching.md`'s catalogue of wrong turns into an
+interactive "spot the mistake" lesson: a wrong line, a prompt "what do you
+think it gives?", a runnable cell, then the corrected line and the rule
+behind it.
+
+**Why.** The wrong turns are the most vivid teaching material in the repo
+and are currently only prose for the lector. Making them a Guide lesson
+lets a learner meet the traps deliberately.
+
+**Size.** Small–medium, and mostly content in `Web/Guide.hs` (or guide
+files after item 8). A nice companion to item 7.
+
+### 12. A teaching dashboard / classroom mode
+
+**What.** A local, single-user "teacher" view that lists current puzzle
+progress, guide progress, and recent console history, with a reset; or a
+printable worksheet export of a lesson/section.
+
+**Why.** A lector with a learner wants to see where they are without
+asking, and paper still works in a room without screens.
+
+**Caveat.** The project's stated non-goal is multi-user/network sessions.
+Keep this local, one-session, and honest about it. A print stylesheet for
+Guide/Quick start is probably the best first slice.
+
+**Size.** Medium; avoid turning it into accounts.
+
+### 13. Complex numbers (Boas chapter 1)
+
+**What.** A value shape for complex numbers (or a two-column convention
+with words over it), enough to write Boas chapter 1's arithmetic and
+`boas.txt`'s missing opening.
+
+**Why.** Named as the one real hump for the Boas companion in
+`docs/pedagogy-review.md`; it is a language design decision first (value
+shape vs convention, literal syntax, real/imag accessors, conjugate,
+magnitude, `grad` through complex?) before it is code.
+
+**Size.** Large and design-first. Parked until a conversation decides the
+shape.
+
+### 14. Derived puzzles and generative practice
+
+**What.** Puzzle chapters in the books' own universe (fit a line, one-hot,
+one minibatch step) or a generator that makes target-value exercises from
+seeded data, checked by the real evaluator.
+
+**Why.** The strongest teaching instrument in the project is "any
+expression that gives the target passes". The current 45 puzzles are
+hand-written; generated/seeded practice could give unlimited reps.
+
+**Caveat.** Parked in the pedagogy review as derived content, after the
+translation use is served. A first safe slice might be a "try a variation"
+seed on an existing puzzle rather than a full generator.
+
+**Size.** Medium–large.
+
+### 15. Steps that explain themselves
+
+**What.** Make the existing Steps table more explorable: clicking a step
+highlights the corresponding subexpression in the source; dragging/playing
+shows intermediate chart values (already partly there); maybe a small
+"why" tooltip for the kernel rule at that step (right-to-left, scalar
+extension, fold).
+
+**Why.** Steps are the deepest teaching surface in the console — the
+program seen as it runs — and are currently a static table plus a play
+button. The next layer is making each line explain which verb applied and
+to what.
+
+**Build.** `src/Web/Render.hs` (steps markup), `Array/Lang.hs`
+(`runTextSteps`), `assets/app.js` (highlighting/play). Careful with
+performance and with the "what happens inside a function is not listed"
+rule, which is deliberate.
+
+**Size.** Medium–large. A design sketch first is wise.
+
+---
+
+## How to pick one
+
+- **Want a quick, visible win with a friend:** item 1 (word panel) or
+  item 3 (empty state + share).
+- **Want to improve the teaching voice everywhere:** item 2 (error
+  coaching).
+- **Want the best new exploration surface:** item 4 (worksheet console),
+  split server/UI between two people.
+- **Want to add content without touching the evaluator:** item 7 (more
+  Guide lessons) or item 11 (wrong-turn gallery).
+- **Want a foundational change that unlocks more content:** item 8
+  (lesson files) then item 10 (companion reader).
+- **Want a decision conversation before code:** item 13 (complex numbers).
+
+Whatever is chosen: write the test first where it makes sense (a quoted
+value is a claim), run `just verify` before handing over, and record what
+landed in `docs/handoff.md` and the teaching notes.

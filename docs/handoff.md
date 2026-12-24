@@ -417,6 +417,9 @@ same few rules wearing different hats.
 
 ## The remaining work, in order
 
+The teaching-side ideas are collected in `docs/wishlist.md` (prioritized,
+with sketches and checks); the core list below is unchanged.
+
 0. **Parked, named, with reasons**: see "The study companion" above —
    complex numbers (a design conversation first), the derived puzzle
    chapters, and the perf pushdown.
