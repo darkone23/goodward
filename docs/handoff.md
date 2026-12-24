@@ -1,11 +1,53 @@
 # Handoff
 
-Written 23 December 2026; brought current 24 December, for whoever picks
+Written 23 December 2026; brought current 25 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it, `grad` is now exact, and the foundation is shored up
-(zero warnings, the tailnet binding, an optional token, contained
-exceptions)** — and the remaining work is listed at the bottom in the
-order I would do it.
+proves all of it, `grad` is exact, the foundation is shored up (zero
+warnings, the tailnet binding, an optional token, contained exceptions),
+and the study companion is in: the Books page is a chapter map, the trig
+words are in, and the Gann and Boas companions are checked files** — and
+the remaining work is listed at the bottom in the order I would do it.
+
+## The study companion (25 December)
+
+The premise, corrected by the owner: **the books stay the primary text,
+and the console is the companion beside them.** A study session is the
+book open on one side and its mathematics written here on the other —
+TLL in this language instead of Scheme, d2l instead of Python. Making
+new lessons in the books' own universe is a route for later, not the
+first thing to build. `docs/pedagogy-review.md` is the argument;
+`docs/superpowers/plans/2026-12-25-study-companion.md` was the plan, and
+all five of its tasks landed:
+
+- **The Books page is a chapter map** (`chapterMap` in `src/Web/Pages.hs`):
+  each book chapter beside the companion-file section that carries it,
+  a line from the file, the value its own `=>` line checks, and a link
+  that opens it in the console prefilled with what it needs. WebSpec
+  cross-checks every entry against the file it names — the `=>` value is
+  in the file, the section header is in the file, and the line runs and
+  matches the value by shape — so the map cannot lie about the file.
+- **The trig words** — `tan tanh asin acos atan sinh cosh`, one stanza
+  beside `sin`/`cos` in `src/Array/Prim.hs`, with exact derivative shares
+  (the chain keeps), conformance lines (232 checks now), an EvalSpec test,
+  and the README words line.
+- **`examples/gann.txt`** — Gann's geometry and cycles as checked lines:
+  the square of nine (`turtle 200#89`), the wheel, cycles and day-of-year,
+  swing highs and lows, retracements, bands, the trend line, and an honest
+  backtest (a ten-day trend rule against random entries with the same
+  number of days in the market, across five seeds). No new words; a "Gann"
+  console example group; ScriptSpec runs the file.
+- **`examples/boas.txt`** — a partial companion to Mary Boas: series
+  (ch 2), partials via `grad` (4), quadrature (5), vectors (6), Euler and
+  RK4 (8), special functions — Legendre, Bessel J0 (12–13) — and Monte
+  Carlo probability (15). Chapter 1 (complex numbers) is parked and the
+  file's header says so. A "Boas" console example group; ScriptSpec runs it.
+
+Parked, with reasons: **complex numbers** (chapter 1 of Boas; a real
+design question — a value shape, or a two-column convention — before it is
+built); **derived puzzle chapters** (the Learn puzzle machine teaching the
+books' mathematics: a route for after the translation use is served); and
+**the perf pushdown** (group-aggregate pushdown, text reads: the study use
+cases are small-data and interpreter-bound, not group-heavy).
 
 ## Read in this order
 
@@ -43,6 +85,12 @@ order I would do it.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The study companion (25 December).** The Books page rebuilt around
+  `chapterMap`; the trig words `tan tanh asin acos atan sinh cosh` (with
+  exact shares, 232 conformance checks); `examples/gann.txt` (24 checks)
+  and `examples/boas.txt` (24 checks), each with a console example group
+  and a ScriptSpec run. The test suite is 315 examples; `just verify` is
+  green. Details in "The study companion" above.
 - **The foundation shored up (24 December).** The build is warning-clean
   and stays that way: `-Werror` moved into the cabal file's shared
   options, so the library fails on warnings the way the tests always did
@@ -361,6 +409,9 @@ same few rules wearing different hats.
 
 ## The remaining work, in order
 
+0. **Parked, named, with reasons**: see "The study companion" above —
+   complex numbers (a design conversation first), the derived puzzle
+   chapters, and the perf pushdown.
 1. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
 2. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
@@ -387,7 +438,8 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~52 s with every book file in it (299 examples).
+  ~55 s with every book file in it (315 examples). `gann.txt` and
+  `boas.txt` are 24 checks each and run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):
   softmax 600 pictures 2.2 s, 0.78 held-back; MLP 784-16-10 600 pictures
   3.4 s, 0.74 held-back; both check an exact full-width gradient against
