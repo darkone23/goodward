@@ -36,7 +36,7 @@ import Control.Monad.Trans.Except (ExceptT, runExceptT, throwE)
 import Control.Monad.Trans.State.Strict (StateT, get, modify', put, runStateT)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
-import Data.List (foldl', sortBy)
+import Data.List (sortBy)
 import Data.Map.Strict qualified as M
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ord (Down (..), comparing)
@@ -578,9 +578,9 @@ zerosOf v = case v of
 
 -- | The steps of a share, applied with the language's own kernels.
 applyOps :: Ctx -> Value -> [ShareOp] -> Eval Value
-applyOps ctx = foldM step
+applyOps ctx = foldM applyShare
   where
-    step z = \case
+    applyShare z = \case
         SMul v -> applyFun ctx (FPrim "*") [z, v]
         SDiv v -> applyFun ctx (FPrim "%") [z, v]
         SNeg -> applyFun ctx (FPrim "-") [z]

@@ -16,7 +16,7 @@ common shared
   default-language:   GHC2021
   default-extensions: OverloadedStrings LambdaCase MultiWayIf
   -- -fno-omit-yields: a long loop that allocates nothing can still be stopped
-  ghc-options:        -Wall -O2 -fno-omit-yields
+  ghc-options:        -Wall -Werror -O2 -fno-omit-yields
   build-depends:
     , base
     , bytestring

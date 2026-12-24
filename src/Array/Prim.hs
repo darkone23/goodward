@@ -1162,17 +1162,17 @@ reshapeValue :: Value -> Value -> R Value
 reshapeValue s x = case s of
     VVec (CInt dims)
         | U.null dims -> bad LengthErr "reshape" "the shape needs lengths"
-        | product ds == countValue x -> Right (build ds (items x))
+        | product ds == countValue x -> Right (nest ds (items x))
         | otherwise -> bad LengthErr "reshape" (T.pack (show (product ds)) <> " against " <> T.pack (show (countValue x)))
       where
         ds = map fromIntegral (U.toList dims) :: [Int]
     v -> bad TypeErr "reshape" ("the shape is a list of lengths, not a " <> typeName v)
   where
-    build [] _ = VList V.empty
-    build [d] vs = mkList (take d vs)
-    build (d : rest) vs =
+    nest [] _ = VList V.empty
+    nest [d] vs = mkList (take d vs)
+    nest (d : rest) vs =
         let sz = product rest
-         in mkList [build rest (take sz (drop (k * sz) vs)) | k <- [0 .. d - 1]]
+         in mkList [nest rest (take sz (drop (k * sz) vs)) | k <- [0 .. d - 1]]
 
 -- Text ------------------------------------------------------------------------
 
