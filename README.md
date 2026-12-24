@@ -191,6 +191,14 @@ the held-back pictures, and a 784-16-10 relu MLP with dropout and
 momentum gets 0.74; both check the exact full-width gradient against the
 hand formula to 1e-9.
 
+`examples/gann.txt` checks the geometry and cycles of W. D. Gann's trading
+method as lines in this language: the square of nine as `turtle 200#89`,
+the wheel of turns and cycles, swing highs and lows, retracements, price
+bands, a fitted trend line, and an honest backtest — a ten-day trend rule
+against random entries with the same number of days in the market, compared
+across five seeds. No new words were added for it; the console keeps a
+group of examples called Gann.
+
 `examples/iris.txt` is the capstone of *The Little Learner*'s thirteenth
 chapter: the 150 flowers, a 4-8-3 stack of relu blocks, the l2 loss
 written unscaled so the book's small learning rate bites, the gradient

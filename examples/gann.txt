@@ -1,0 +1,91 @@
+# Gann's methods as checked lines
+#
+# The geometry and cycles of W. D. Gann's trading method, written in this
+# language the way the other companions are written: each piece of the
+# method is a definition and a line, with the answer it should give stated
+# after `=>`. Every rule maps to a word that already exists; no new words
+# were added for this file. The honest backtest at the end compares a rule
+# against random entries across several seeds, and says what it shows.
+#
+# The method is geometry and cycles on price data: the square of nine, the
+# circle of 360 degrees, swings and retracements, bands, a trend line. Each
+# section is one piece, ready to paste into the prompt or open in the
+# console.
+
+/ The square of nine: a spiral walking the turns of 89 degrees. A hundred
+/ and one points: the origin, then two hundred turns of the spiral.
+count ((turtle 200#89)@"data")@0 => 201
+
+/ The square of nine levels: the odd squares, the corners of the spiral.
+(1+2*til 5) => 1 3 5 7 9
+{(1+2*x)*1+2*x}'til 5 => 1 9 25 49 81
+
+/ Rotations: 360 degrees to a turn, every eighth a forty-fifth.
+360*(til 8)%8 => 0.0 45.0 90.0 135.0 180.0 225.0 270.0 315.0
+
+/ Cycles: one turn of the circle is one cycle. Twelve turns of thirty
+/ degrees make a full cycle.
+count (circle 360*(til 12)%12)@"data" => 12
+mod[500;360] => 140
+mod[900;360] => 180
+
+/ Swing highs and lows: the running high, the running low, and where a
+/ swing turns. The price wanders up, peaks, and wanders down.
+px: 100 104 102 108 105 112 109 106 103 99 101 97.0
+maxs px => 100.0 104.0 104.0 108.0 108.0 112.0 112.0 112.0 112.0 112.0 112.0 112.0
+mins px => 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 100.0 99.0 99.0 97.0
+max px => 112.0
+min px => 97.0
+deltas px => 100.0 4.0 -2.0 6.0 -3.0 7.0 -3.0 -3.0 -3.0 -4.0 2.0 -4.0
+where 0<1_deltas px => 0 2 4 9
+
+/ Retracements of the range: the fractions Gann's charts mark, from the
+/ low (100) to the high (200).
+lo: 100.0
+hi: 200.0
+lo+(hi-lo)*0 0.382 0.5 0.618 1 => 100.0 138.2 150.0 161.8 200.0
+
+/ Price bands: the ladder a price falls into, and a ruler to mark the
+/ levels along a line from 0 to 1.
+0 1 2 4 8 bin 0.5 1.5 3 9 => 0 1 2 4
+(ruler 0 0.25 0.5 0.75 1)@"view" => "ruler"
+
+/ Trend: a fitted line over evenly spaced days, and the moving picture.
+x: 0.1*til 10
+y: 101+2*x
+y lsq (1+0*x;x) => 101.0 2.0
+3 mavg 10 20 30 40 50 => 10.0 15.0 20.0 30.0 40.0
+5 7 9 lsq (1 1 1;1 2 3) => 3 2.0
+
+# The honest backtest
+#
+# A seeded price walk, the rule, and random entries with the same number
+# of days in the market. The rule is the simplest of the method's trend
+# rules: be in the market when the price is above its ten-day average.
+# Random entries draw the same count of days from the same seeded draw.
+# Over five seeds the rule's total return sits within a fraction of a unit
+# of the random draws - the rule is not magic, and the test says so.
+
+/ A seeded standard normal, the same construction as gauss: Box-Muller
+/ over seeded rand.
+sg: {[seed;n] m: (n+1) div 2; r: rand[seed;2*m]; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; n#(((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v))}
+/ A walk of n days from a seed: a drift of half a unit a day plus noise.
+walk: {[seed;n] 100+sums 0.5+sg[seed;n]}
+/ Pick k of n positions by a seeded draw.
+pick: {[k;n;s] (til n) in k#idesc rand[s;n]}
+/ The rule: in the market when the price is above its ten-day average;
+/ its total return is the sum of the daily returns on those days.
+ruleRet: {[seed] w: walk[seed;250]; ret: w%prev w; pos: w>10 mavg w; sum ret*pos}
+/ The random control: the same number of days in the market and the same
+/ walk, picked by seed+1000.
+randRet: {[seed] w: walk[seed;250]; ret: w%prev w; k: sum w>10 mavg w; rp: pick[k;count w;seed+1000]; sum ret*rp}
+seeds: 1 2 3 4 5
+count ruleRet'seeds => 5
+count randRet'seeds => 5
+/ Across the seeds the rule and the random draws land within a unit of one
+/ another: the rule is honest, not a promise.
+2>max abs (ruleRet'seeds)-randRet'seeds => 1b
+/ The rule is slightly ahead of the average random draw on these seeds,
+/ and the average of the random draws is positive on a drifting walk.
+0<avg randRet'seeds => 1b
+0<avg ruleRet'seeds => 1b

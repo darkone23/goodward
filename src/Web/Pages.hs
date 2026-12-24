@@ -136,6 +136,22 @@ examples =
             ]
         )
     ,
+        ( "Gann"
+        ,
+            [ ("Square of nine: the spiral, two hundred turns of 89 degrees", "turtle 200#89")
+            , ("Square of nine levels: the odd squares", "{(1+2*x)*1+2*x}'til 5")
+            , ("The wheel: every eighth of a turn, in degrees", "360*(til 8)%8")
+            , ("Cycles: one turn of the circle is one cycle", "circle 360*(til 12)%12")
+            , ("Days of the year: the day count folded into a turn", "mod[500;360]")
+            , ("Swing highs: the running high of the walk", "maxs 100 104 102 108 105 112 109 106 103 99 101 97.0")
+            , ("Retracements of a range from 100 to 200", "lo: 100.0; hi: 200.0; lo+(hi-lo)*0 0.382 0.5 0.618 1")
+            , ("Price bands: the ladder a price falls into", "0 1 2 4 8 bin 0.5 1.5 3 9")
+            , ("The trend line: start and slope of a rising line", "x: 0.1*til 10; y: 101+2*x; y lsq (1+0*x;x)")
+            , ("The moving picture: a three-day average", "3 mavg 10 20 30 40 50")
+            , ("The honest backtest: a seeded walk, the rule against random entries", "sg: {[seed;n] m: (n+1) div 2; r: rand[seed;2*m]; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; n#(((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v))}\nwalk: {[seed;n] 100+sums 0.5+sg[seed;n]}\npick: {[k;n;s] (til n) in k#idesc rand[s;n]}\nruleRet: {[seed] w: walk[seed;250]; ret: w%prev w; pos: w>10 mavg w; sum ret*pos}\nrandRet: {[seed] w: walk[seed;250]; ret: w%prev w; k: sum w>10 mavg w; rp: pick[k;count w;seed+1000]; sum ret*rp}\nruleRet'1 2 3 4 5\nrandRet'1 2 3 4 5")
+            ]
+        )
+    ,
         ( "Turtle"
         ,
             [ ("A square: four right turns", "turtle 4#90")

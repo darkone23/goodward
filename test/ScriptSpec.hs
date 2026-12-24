@@ -130,6 +130,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldSatisfy` (> 10)
+        it "the Gann companion checks the square of nine, cycles and the honest backtest" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/gann.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldSatisfy` (> 20)
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"
