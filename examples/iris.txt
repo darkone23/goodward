@@ -3,9 +3,9 @@
 # A 4-8-3 stack of relu blocks: the four measures of a flower pass
 # through eight hidden units to three scores, one a kind. Trained by
 # minibatch gradient descent on the l2 loss - the sum of the squared
-# errors, so the book's small alpha bites - its gradient derived by
-# hand the way d2l's 4.3 works it, and checked against the nudged
-# one. The book's numbers: 2000 revisions, alpha 0.0002, batches of
+# errors, so the book's small alpha bites - with grad deriving each
+# step and the hand derivation of d2l 4.3 checked against it (and
+# against the nudge). The book's numbers: 2000 revisions, alpha 0.0002, batches of
 # 8, and 0.9 accuracy on 15 flowers the training never saw. A
 # revision is a pass over the data, so 2000 revisions is 2000 sweeps
 # of 17 batches, a few seconds of work.
@@ -68,13 +68,13 @@ flat2: ,/(nab@2)-d0@2
 0.001>max abs flat2 => 1b
 0.001>max abs (nab@3)-d0@3 => 1b
 
-/ Minibatch gradient descent on the derived gradient, the book's
+/ Minibatch gradient descent on the gradient grad derives, the book's
 / hypers: alpha 0.0002, batches of 8, each step's seed carried on to
 / the next, and 2000 revisions - a revision is a pass over the data
 alpha: 0.0002
 bs: 8
 n: count tl
-step: {[st] w1: st@0; b1: st@1; w2: st@2; b2: st@3; i: floor n*rand[st@4;bs]; xb: tr@i; ob: tl@i; u: {x+b1}'(xb mm w1); hu: re'u; s: {x+b2}'(hu mm w2); g2: 2.0*(s-(oh'ob)); g1: ((g2 mm (trans w2))*({0<x}'u)); (((w1-alpha*((trans xb) mm g1)));((b1-alpha*{+/x}'(trans g1)));((w2-alpha*((trans hu) mm g2)));((b2-alpha*{+/x}'(trans g2)));1+st@4)}
+step: {[st] q: (st@0;st@1;st@2;st@3); i: floor n*rand[st@4;bs]; xb: tr@i; ob: tl@i; g: grad[{[p] lossat[p;xb;ob]};q]; (((q@0)-alpha*(g@0));(q@1)-alpha*(g@1);(q@2)-alpha*(g@2);(q@3)-alpha*(g@3);1+st@4)}
 rev: {[st] step/[17;st]}
 trained: rev/[2000;(w1;b1;w2;b2;1)]
 

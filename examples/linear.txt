@@ -1,8 +1,8 @@
 # Linear regression, the way Dive into Deep Learning's second chapter works it
 #
 # Synthetic data from a seed; the squared loss; the gradient derived by
-# hand, as the book derives it in 2.1 and 2.3; minibatch stochastic
-# gradient descent over a seeded shuffle; the closed form as the checker;
+# hand, as the book derives it in 2.1 and 2.3, checked against grad;
+# minibatch stochastic gradient descent on grad over a seeded shuffle; the closed form as the checker;
 # and weight decay pulling the slope towards zero. The book runs a thousand
 # examples in two features; one feature keeps every line on one line, and
 # the lesson is the same.
@@ -26,11 +26,12 @@ slope: {[th] g: ys-(line xs) th; (-2%count xs)*((sum g*xs), sum g)}
 ls: ys lsq (1+0*xs;xs)
 
 / Minibatch stochastic gradient descent: every revision shuffles with the
-/ next seed, cuts a batch of ten, and steps the hand gradient on it. The
-/ seed travels inside the state.
+/ next seed, cuts a batch of ten, and steps the gradient grad derives on it.
+/ The seed travels inside the state.
+batch: {[th;xx;yy] avg {x*x} yy-(line xx) th}
 alpha: 0.05
 bsize: 10
-step: {[st] th: st@0; i: idesc rand[st@1;count xs]; b: bsize#i; xb: xs@b; yb: ys@b; r: yb-(line xb) th; g: (2%bsize)*((sum r*xb), sum r); ((th+alpha*g);1+st@1)}
+step: {[st] th: st@0; i: idesc rand[st@1;count xs]; b: bsize#i; xb: xs@b; yb: ys@b; g: grad[{[q] batch[q;xb;yb]};th]; ((th-alpha*g);1+st@1)}
 fit: step/[400;((0 0.0);1)]
 
 / The fit lands beside the closed form, and the loss came down
@@ -40,7 +41,7 @@ fit: step/[400;((0 0.0);1)]
 / Weight decay (2.7) pulls the weights towards zero: the fit is smoother,
 / and the weights themselves are smaller
 decay: 1.0
-stepd: {[st] th: st@0; i: idesc rand[st@1;count xs]; b: bsize#i; xb: xs@b; yb: ys@b; r: yb-(line xb) th; g: (2%bsize)*((sum r*xb), sum r); (((th+alpha*g)-alpha*decay*th);1+st@1)}
+stepd: {[st] th: st@0; i: idesc rand[st@1;count xs]; b: bsize#i; xb: xs@b; yb: ys@b; g: grad[{[q] batch[q;xb;yb]};th]; (((th-alpha*g)-alpha*decay*th);1+st@1)}
 fitd: stepd/[400;((0 0.0);1)]
 (sum {x*x} (first fitd))<(sum {x*x} (first fit)) => 1b
 0<(first fitd@0) => 1b

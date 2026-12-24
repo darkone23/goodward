@@ -2,7 +2,7 @@
 #
 # Three clusters from a seed, one to a class; scores by matrix product; a
 # stable softmax; cross-entropy; the gradient the book derives in 3.1,
-# checked against the nudged one; and accuracy by argmax. Toy scale on
+# checked against grad and the nudged one; accuracy by argmax. Toy scale on
 # purpose - the book's Fashion-MNIST waits for a faster matrix product,
 # and the lesson does not wait with it.
 
@@ -24,7 +24,8 @@ sm: {[z] e: exp z-max z; e%sum e}
 p: sm'{x+b}'(rows mm W)
 
 / Cross-entropy: minus the mean log chance of the right class
-ce: {[wb] pp: sm'{x+wb@1}'(rows mm wb@0); -1*avg log 1.0e-12+{x@y}'[pp;t]}
+lossat: {[wb;xx;oo] pp: sm'{x+wb@1}'(xx mm wb@0); -1*avg log 1.0e-12+{x@y}'[pp;oo]}
+ce: {[wb] lossat[wb;rows;t]}
 
 / The gradient the book derives in 3.1: (1/n) * X' * (p - onehot t) for the
 / weights, and the mean of (p - onehot t) for the bias
@@ -42,7 +43,7 @@ flat: ,/,/(nab@0)-dparts@0
 n: count t
 alpha: 0.5
 bs: 16
-step: {[st] w: st@0; bb: st@1; i: floor n*rand[st@2;bs]; xb: rows@i; tb: t@i; pp: sm'{x+bb}'(xb mm w); d: pp-(oh'tb); ((w-alpha*((1%bs)*(trans xb) mm d));(bb-alpha*{avg x}'(trans d));1+st@2)}
+step: {[st] q: (st@0;st@1); i: floor n*rand[st@2;bs]; xb: rows@i; tb: t@i; g: grad[{[p] lossat[p;xb;tb]};q]; ((q@0)-alpha*(g@0);(q@1)-alpha*(g@1);1+st@2)}
 trained: step/[300;(((2 3) reshape gauss 6);(3#0.0);1)]
 
 / The classes separate, and the loss fell on the way

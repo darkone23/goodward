@@ -26,8 +26,10 @@ w2: (h,kk) reshape gauss h*kk
 b2: kk#0.0
 
 / The loss, the iris file's shape: relu blocks, one-hot labels, the
-/ sum of the squared errors
-loss: {[p] u: {x+p@1}'(x mm p@0); s: {x+p@3}'(0|u mm p@2); sum {+/x*x}'(s-(oh't))}
+/ sum of the squared errors. The parentheses around (0|u) matter:
+/ 0|u mm p@2 is 0|(u mm p@2) - relu after the second product, a
+/ different network, and the hand pass below differentiates THIS one.
+loss: {[p] u: {x+p@1}'(x mm p@0); s: {x+p@3}'((0|u) mm p@2); sum {+/x*x}'(s-(oh't))}
 
 / The exact gradient against the nudged one, four parts. distinct
 / severs the chain, so ln forces the nudge while loss takes the exact
@@ -43,6 +45,21 @@ d4: ,/(nab@3)-nn@3
 0.001>max abs d2 => 1b
 0.001>max abs d3 => 1b
 0.001>max abs d4 => 1b
+
+/ The same gradient by hand, d2l 4.3's working (the iris file's
+/ dhandat, written fresh at these shapes and these globals). Exact
+/ against hand holds to a billionth: the walk and the transcribed
+/ derivation agree, term by term.
+dhand: {[wb] w1: wb@0; b1: wb@1; w2: wb@2; b2: wb@3; u: {x+b1}'(x mm w1); hu: 0|u; s: {x+b2}'(hu mm w2); g2: 2.0*(s-(oh't)); g1: ((g2 mm (trans w2))*({0<x}'u)); (((trans x) mm g1);({+/x}'(trans g1));((trans hu) mm g2);({+/x}'(trans g2)))}
+h0: dhand[(w1;b1;w2;b2)]
+e0: ,/(nab@0)-h0@0
+e1: (nab@1)-h0@1
+e2: ,/(nab@2)-h0@2
+e3: (nab@3)-h0@3
+1.0e-9>max abs e0 => 1b
+1.0e-9>max abs e1 => 1b
+1.0e-9>max abs e2 => 1b
+1.0e-9>max abs e3 => 1b
 
 / The words the books differentiate, exact. d/dx (1-x)*(1-x) is 2x-2,
 / so 6 at 4 - derived wrong by hand once, and the walk was right

@@ -5,9 +5,9 @@
 # seeded set of points in three classes, scores by matrix product, a
 # stable softmax, the cross-entropy, and the gradient the book derives
 # in 3.1. At 2352 parameters the gradient is too wide to nudge (4704
-# forward passes a step), so it is checked against the nudged one at a
-# width where nudging can go, and then used as written at the full
-# width: derive once, apply at any width. The chapter's real pictures
+# forward passes a step), so it is checked against the nudged one and
+# the hand formula at a width where nudging can go, and grad drives the
+# full-width training loop: exact once, apply at any width. The chapter's real pictures
 # are one `just fetch-fashion` away, in the store as table `fashion`.
 
 / The data: 120 points a class, 784 features. Forty features a class
@@ -62,7 +62,7 @@ before: lossat[(W;b);rows;t]
 alpha: 0.5
 bs: 32
 nn: count t
-step: {[st] w: st@0; bb: st@1; i: floor nn*rand[st@2;bs]; xb: rows@i; ob: t@i; pp: sm'{x+bb}'(xb mm w); d: pp-(oh'ob); ((w-alpha*((1%bs)*(trans xb) mm d));(bb-alpha*{avg x}'(trans d));1+st@2)}
+step: {[st] q: (st@0;st@1); i: floor nn*rand[st@2;bs]; xb: rows@i; ob: t@i; g: grad[{[p] lossat[p;xb;ob]};q]; ((q@0)-alpha*(g@0);(q@1)-alpha*(g@1);1+st@2)}
 trained: step/[250;(W;b;1)]
 
 / The classes separate: 0.9 of the 360 points named right - the

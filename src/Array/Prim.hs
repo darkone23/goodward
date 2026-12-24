@@ -24,6 +24,7 @@ module Array.Prim (
     groupIds,
     groupIndices,
     combineIds,
+    transValue,
     gatherValue,
     tableGather,
     indexValue,
@@ -742,6 +743,9 @@ matrix of rows. @trans ((1 2 3);(4 5 6))@ is ((1 4);(2 5);(3 6)).
 -}
 transValue :: Value -> R Value
 transValue x
+    | VDual d <- x = do
+        primal <- transValue (dPrimal d)
+        Right (mkDualV primal [Back (Just d) [STrans]])
     | hasDual x = severStrip x >>= transValue
 transValue x = case x of
     VList rows

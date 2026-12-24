@@ -107,6 +107,8 @@ data ShareOp
       the left, @False@ on the right
       -}
       SMm !Value !Bool
+    | -- | z transposed
+      STrans
     | {- | item @i@ of z, z being shaped like the value: one row of a
       gradient on its way to the row it belongs to
       -}

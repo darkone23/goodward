@@ -373,7 +373,7 @@ pointwise2 =
 -- the quiet words (whose answer carries no slope, so the dual detaches).
 -- Anything else severs the chain, and grad falls back to the nudge.
 slopeWords1, slopeWords2 :: S.Set Text
-slopeWords1 = S.union pointwise1 (S.fromList ["@", "null", "ord", "chr", "upper", "lower", "sum", "avg", "min", "max"])
+slopeWords1 = S.union pointwise1 (S.fromList ["@", "null", "ord", "chr", "upper", "lower", "sum", "avg", "min", "max", "trans"])
 slopeWords2 = S.union pointwise2 (S.fromList ["@", "#", "<>", "<=", ">=", "mm"])
 
 {- | Whether a lambda body works on the whole column exactly as on each of
@@ -596,6 +596,7 @@ applyOps ctx = foldM step
             if left
                 then applyFun ctx (FPrim "mm") [v, z]
                 else applyFun ctx (FPrim "mm") [z, v]
+        STrans -> liftR (transValue z)
         -- one position of the gradient, on its way to the row it belongs to
         STake i v -> pure (grab z i v)
         -- a gradient scattered back into the whole at one position: the
