@@ -197,11 +197,11 @@ joins the prelude only with a conformance line and a test.
 | 1.5 autograd | **exact, landed** (`grad` walks the graph the forward pass made; the nudge remains for severed chains) | — | — |
 | 2.1–2.7 | fully, via `examples/linear.txt` | — | — |
 | 3.1 derivation | fully | — | — |
-| 3.2–3.4 softmax | toy scale (`examples/softmax.txt`) and **at width** (`examples/softmax-wide.txt`: 784 features, 2352 parameters, the gradient checked at a tame width and used wide) | the real pictures (`fashion` in the store) | — |
+| 3.2–3.4 softmax | toy scale (`examples/softmax.txt`), at synthetic width (`examples/softmax-wide.txt`), and **real pixels** (`examples/softmax-fashion.txt`: 600 Fashion-MNIST pictures, exact full-width gradient checked against hand formula, 0.78 held-back) | — | — |
 | 3.5–3.6 | fully (simulations) | — | — |
-| 4.1–4.3 | toy scale, backward pass by hand (`examples/iris.txt` is the shape) and via `grad` (`examples/mlp.txt`) | reduced scale | — |
+| 4.1–4.3 | toy scale, backward pass by hand (`examples/iris.txt`) and via `grad` (`examples/mlp.txt`); real-pixel `examples/mlp-fashion.txt` (784-16-10, 0.74 held-back) | — | — |
 | 4.4 stability | fully — the environment exhibits the failure modes honestly | — | — |
-| 4.5–4.6 | `dropout` is a word (conformance lines, a test); `examples/mlp.txt` checks dropout, momentum and weight decay | fuller runs | — |
+| 4.5–4.6 | `dropout` is a word (conformance lines, a test); `examples/mlp.txt` and `examples/mlp-fashion.txt` check dropout, momentum and weight decay | fuller runs | — |
 | 4.7 Kaggle | reduced (fewer folds and decays); data via `load` and DuckDB | fuller | — |
 | 9.1–9.2, the 2-D halves of 9.4–9.7 | fully — the optimiser zoo is already written in the learner file | — | diagnostics open |
 | 9.3, 9.8–9.11 neural benchmarks | substitute the dense models | qualitative reproduction | — |

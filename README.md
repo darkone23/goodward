@@ -162,6 +162,14 @@ weight norm. The exact gradient through dropout and the hidden layer is
 checked against the nudge, and the held-back points are named at 0.85 or
 better.
 
+`examples/softmax-fashion.txt` and `examples/mlp-fashion.txt` work
+chapters 3 and 4 on real Fashion-MNIST pixels from the store: 600 pictures
+(500 train, 100 held back), 784 features each. After `just fetch-fashion`,
+run them with `goodward check --data`. Softmax regression gets 0.78 on
+the held-back pictures, and a 784-16-10 relu MLP with dropout and
+momentum gets 0.74; both check the exact full-width gradient against the
+hand formula to 1e-9.
+
 `examples/iris.txt` is the capstone of *The Little Learner*'s thirteenth
 chapter: the 150 flowers, a 4-8-3 stack of relu blocks, the l2 loss
 written unscaled so the book's small learning rate bites, the gradient

@@ -75,3 +75,6 @@ grad[{sum (1-x)*(1-x)};1 2 3.0] => (0.0 2.0 4.0)
 / A chain through log at a millionth: exact, past the nudge
 gg: grad[{log x};1.0e-7]
 gg => 10000000.0
+
+/ count is shape-only and detaches: it does not sever the chain
+grad[{sum log x%count x};1.0e-7 1.0e-7] => (10000000.0 10000000.0)

@@ -1,0 +1,68 @@
+# A relu MLP with dropout on real Fashion-MNIST pixels, d2l's fourth chapter
+#
+# The real pictures: 600 rows from the store's `fashion` table (run
+# `just fetch-fashion` first), 500 train and 100 held back, each 28x28
+# grayscale as 784 pixels. A 784-16-10 relu network adds a hidden layer,
+# dropout and momentum to chapter 3; grad derives every step. Run with:
+#     goodward check --data examples/mlp-fashion.txt
+#
+/ The data: the same 600 real pictures, train and held-back split
+t: select from fashion where idx<600
+x: (1%255.0)*trans (784#2 _ value t)
+y: first 1 _ value t
+count x => 600
+count first x => 784
+xt: 500#x
+yt: 500#y
+xv: x@500+til 100
+yv: y@500+til 100
+
+/ The pieces: relu, stable softmax, one-hot labels and dropout per row
+re: {0|x}
+sm: {[z] e: exp z-max z; e%sum e}
+oh: {(til 10)=x}
+droprows: {[xx;p;s] {[x] dropout[xx@x;p;s+x]}'til count xx}
+
+/ The MLP loss, prediction and accuracy
+lossat: {[wb;xx;oo;pp;sd] u: {x+wb@1}'(xx mm wb@0); h: re'u; hd: droprows[h;pp;sd]; z: {x+wb@3}'(hd mm wb@2); q: sm'z; -1*avg log 1.0e-12+{x@y}'[q;oo]}
+pred: {[wb;xx] u: {x+wb@1}'(xx mm wb@0); h: re'u; sm'{x+wb@3}'(h mm wb@2)}
+acc: {[q;xx;oo] avg (first'idesc'pred[q;xx])=oo}
+
+/ The start: small seeded weights, hidden biases above zero
+w1: (784 16) reshape 0.02*(gauss 12544)
+b1: 16#0.2
+w2: (16 10) reshape 0.1*(gauss 160)
+b2: 10#0.0
+q0: (w1;b1;w2;b2)
+2.2<lossat[q0;xt;yt;0.0;1] => 1b
+
+/ The exact gradient at full width (12,730 parameters) against the hand
+/ backward pass on a batch of 32 with dropout off, to a billionth
+dhand: {[wb;xx;oo] w1: wb@0; b1: wb@1; w2: wb@2; b2: wb@3; u: {x+b1}'(xx mm w1); h: re'u; z: {x+b2}'(h mm w2); p: sm'z; g2: (p-(oh'oo))%count xx; g1: (g2 mm (trans w2))*({0<x}'u); (((trans xx) mm g1);{+/x}'(trans g1);((trans h) mm g2);{+/x}'(trans g2))}
+nab: grad[{[p] lossat[p;xt@til 32;yt@til 32;0.0;1]};q0]
+d0: dhand[q0;xt@til 32;yt@til 32]
+f0: ,/(nab@0)-d0@0
+f1: (nab@1)-d0@1
+f2: ,/(nab@2)-d0@2
+f3: (nab@3)-d0@3
+1.0e-9>max abs f0 => 1b
+1.0e-9>max abs f1 => 1b
+1.0e-9>max abs f2 => 1b
+1.0e-9>max abs f3 => 1b
+
+/ Minibatch descent on grad with dropout 0.2 and momentum: alpha 0.02,
+/ batches of 32, 16 batches a revision, 20 revisions
+alpha: 0.02
+bs: 32
+mu: 0.9
+dp: 0.2
+nt: count yt
+step: {[st] q: st@0; v: st@1; s: st@2; i: floor nt*rand[s;bs]; xb: xt@i; ob: yt@i; g: grad[{[p] lossat[p;xb;ob;dp;s]};q]; vn: (mu*v)-alpha*g; ((q+vn);vn;1+s)}
+rev: {[st] step/[16;st]}
+trained: rev/[20;(q0;0*q0;1)]
+wb: trained@0
+
+/ The loss fell and the held-back pictures are mostly named right
+lossat[wb;xt;yt;0.0;1]<lossat[q0;xt;yt;0.0;1] => 1b
+0.5>lossat[wb;xt;yt;0.0;1] => 1b
+0.65<=acc[wb;xv;yv] => 1b

@@ -1506,7 +1506,7 @@ dual2 verb k x y = do
 the way a comparison is data to what follows.
 -}
 detach1, detach2 :: Text -> Bool
-detach1 v = v `elem` (["~", "_", "null", "ord", "chr", "upper", "lower"] :: [Text])
+detach1 v = v `elem` (["~", "_", "null", "ord", "chr", "upper", "lower", "#"] :: [Text])
 detach2 v = v `elem` (["<", ">", "=", "<>", "<=", ">=", "~", "in", "like", "div", "mod"] :: [Text])
 
 {- | The share of a monadic slope: how a gradient reaching the result

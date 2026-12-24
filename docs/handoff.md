@@ -22,6 +22,21 @@ order I would do it.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Real-pixel d2l chapters (`softmax-fashion.txt`, `mlp-fashion.txt`).**
+  Both read 600 real Fashion-MNIST pictures from the store's `fashion`
+  table (500 train, 100 held back) at full 784 width with
+  `goodward check --data`; `just fetch-fashion` supplies the table.
+  Softmax regression (7,850 parameters) checks its exact gradient
+  against the hand formula to 1e-9, falls 2.30 → 0.15 and names 0.78 of
+  the held-back pictures correctly (whole file 2.2 s). The 784-16-10
+  relu MLP with dropout 0.2 and momentum checks its exact gradient
+  against the hand pass at 12,730 parameters to 1e-9, falls 2.31 →
+  0.37 and names 0.74 (whole file 3.4 s). The real-pixel examples are
+  optional in `ScriptSpec`: they run when `data/goodward.duckdb` has
+  `fashion`, otherwise pending. Found and fixed on the way: `count` on
+  a dual was severing (dropout's per-row length check went through
+  `count`); `#` is shape-only and now detaches silently, pinned by an
+  `exact.txt` check at 1e-7 (18 checks now).
 - **Chapter 4 has its checked file (`examples/mlp.txt`, 13 checks).** A
   2-8-3 relu MLP on seeded three-class data: exact gradient through the
   hidden layer and dropout checked against the nudge to a thousandth;
@@ -42,7 +57,7 @@ order I would do it.
   had `0|u mm p@2`, which parses right-to-left as `0|(u mm p@2)` — relu
   after the second product, not before. Parenthesized `(0|u) mm p@2`, it
   is the iris network; the fresh hand pass agrees with the exact walk to
-  ~1e-13 (four checks at `1.0e-9`). `exact.txt` is now 17 checks.
+  ~1e-13 (four checks at `1.0e-9`). `exact.txt` is now 18 checks.
 - **`grad` is exact.** The hump is over the top: each part of the point
   is a dual, the function runs forward once, and the graph it made is
   walked backward with the language's own kernels applying the shares —
@@ -54,7 +69,7 @@ order I would do it.
   meeting it routes through one node. Aggregates, indexing and taking
   keep chains; anything else severs (counted) and `grad` falls back to
   the nudge — the same call, one honest rule. Proved in
-  `examples/exact.txt` (17 checks): the exact gradient of a small
+  `examples/exact.txt` (18 checks): the exact gradient of a small
   network's loss against the nudged one, four parts to a thousandth,
   and against a fresh hand pass, four parts to `1.0e-9` (measured
   ~1e-13; the earlier ~900 gap was `0|u mm p@2` parsing as
@@ -130,7 +145,7 @@ order I would do it.
   a stable softmax, cross-entropy, the derived gradient of 3.1 checked
   against the exact one (formerly the nudged one, to 1e-9), accuracy 1.0
   checked.
-- **`examples/exact.txt`** — the exact slope, proved: 17 checks listed
+- **`examples/exact.txt`** — the exact slope, proved: 18 checks listed
   under "What landed most recently". The exact-vs-hand question is
   settled (it was the loss line's right-to-left parsing, not a bug in
   the walk or the hand pass).
@@ -298,12 +313,11 @@ same few rules wearing different hats.
 
 ## The remaining work, in order
 
-1. **d2l 3–4 at real scale** — `fashion` is in the store (60000×784),
-   `trans`/`value` put a picture matrix in the language, and exact
-   gradients make the width survivable. The softmax-wide file is the
-   template at synthetic width; the real-pixel file is the one after.
-2. **The perf list** (measured, lower priority): group-aggregate pushdown
+1. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
+2. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
+   reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
+   convolutional chapters remain open.
 
 The web learning path lives at `/books` (see above); if you extend it,
 every snippet there must be run in WebSpec before it ships — the page
@@ -325,7 +339,11 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~47 s with every book file in it (297 examples).
+  ~52 s with every book file in it (299 examples).
+- Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):
+  softmax 600 pictures 2.2 s, 0.78 held-back; MLP 784-16-10 600 pictures
+  3.4 s, 0.74 held-back; both check an exact full-width gradient against
+  a hand formula to 1e-9.
 - Exact slopes: the walk costs about 2–3 times a forward pass,
   independent of parameter count — `exact.txt`'s 67-parameter,
   16-row network gradient (both the exact pass and the severed nudge

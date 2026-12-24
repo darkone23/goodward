@@ -3,12 +3,32 @@ module ScriptSpec (spec) where
 import Array.Error
 import Array.Lang
 import Array.Script
+import Array.Store.Api (StoreApi (..))
+import Array.Store.DuckDB (closeStore, duckStore, openStore)
 import Array.Value
+import Control.Exception (finally)
+import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Data.Vector.Unboxed qualified as U
 import Helpers
+import System.Directory (doesFileExist)
+import System.Environment (lookupEnv)
 import Test.Hspec
+
+withFashionStore :: (StoreApi -> Expectation) -> Expectation
+withFashionStore use = do
+    path <- fromMaybe "data/goodward.duckdb" <$> lookupEnv "GOODWARD_DATA"
+    exists <- doesFileExist path
+    if not exists
+        then pendingWith "Fashion-MNIST data not present; run just fetch-fashion"
+        else do
+            h <- openStore path
+            let store = duckStore h
+            tables <- storeTables store
+            if "fashion" `notElem` tables
+                then closeStore h >> pendingWith "fashion table not imported; run just fetch-fashion"
+                else use store `finally` closeStore h
 
 spec :: Spec
 spec = do
@@ -94,6 +114,16 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 13
+        it "the real-pixel softmax trains on Fashion-MNIST" $ withFashionStore $ \store -> do
+            src <- TIO.readFile "examples/softmax-fashion.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 12
+        it "the real-pixel MLP trains on Fashion-MNIST with dropout and momentum" $ withFashionStore $ \store -> do
+            src <- TIO.readFile "examples/mlp-fashion.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 10
         it "the exact slope agrees with the nudge and passes it where it can" $ do
             store <- sampleStore
             src <- TIO.readFile "examples/exact.txt"

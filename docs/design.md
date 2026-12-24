@@ -463,7 +463,7 @@ right-to-left parses as `0|(u mm p@2)` — relu after the second product,
 a different network from the one the hand pass differentiated
 (`(0|u) mm p@2`). With the parentheses fixed, exact, nudge and hand
 agree; the four exact-vs-hand comparisons hold at `1.0e-9` (measured
-around `1e-13`), and `exact.txt` has 17 checks.
+around `1e-13`), and `exact.txt` has 18 checks.
 
 `trans` now carries the chain too: a dual meeting `trans` gets the
 `STrans` share (the pure reshape of its gradient), and the evaluator
@@ -479,13 +479,15 @@ independence of parameter count.
 
 `examples/mlp.txt` is the chapter-4 file: a 2-8-3 relu network trained
 on `grad` with dropout and momentum, weight decay checked, and the exact
-gradient through dropout checked against the nudge.
+gradient through dropout checked against the nudge. The real-pixel files
+`softmax-fashion.txt` and `mlp-fashion.txt` train on 600 real Fashion-MNIST
+pictures at 784 width with `goodward check --data`; both compare the exact
+gradient to the hand formula at full width to 1e-9 (the MLP at 12,730
+parameters). `#` (count) is shape-only and detaches rather than severing,
+so per-row dropout length checks keep the chain.
 
-What remains on the exact path:
-
-1. The real-pixel chapters (d2l 3–4 on `fashion` at 784 wide), where
-   exact gradients stop being a convenience and become the difference
-   between minutes and hours.
+What remains on the exact path: perf work (group-aggregate pushdown for
+high-cardinality keys; text-read micro-optimizations) and wider d2l runs.
 
 The `SSumDown` share is wired into the walk (a gradient summed down to
 a scalar slot); `SRow` scatters into list and vector slots, a scalar

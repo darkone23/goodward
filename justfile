@@ -23,6 +23,11 @@ check:
 euler:
     cabal run -v0 goodward -- check --times examples/euler.txt
 
+# Check the real-pixel Fashion-MNIST files (needs just fetch-fashion)
+check-fashion:
+    cabal run -v0 goodward -- check --data examples/softmax-fashion.txt
+    cabal run -v0 goodward -- check --data examples/mlp-fashion.txt
+
 # Check the console's examples against values known from outside
 examples:
     cabal run -v0 goodward -- check spec/examples.txt

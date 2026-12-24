@@ -36,7 +36,7 @@ usage =
         , "  goodward [repl]              a prompt at the terminal (the default)"
         , "  goodward run FILE...         run script files in one session; - reads standard input"
         , "  goodward -e EXPR             evaluate one expression and print it"
-        , "  goodward check [--times] FILE  check a file of `expression => expected` lines; --times shows how long each took"
+        , "  goodward check [--times] [--data] FILE  check a file of `expression => expected` lines; --times shows how long each took; --data uses the stored tables"
         , "  goodward serve               serve the web console on 127.0.0.1 (PORT, default 8080)"
         , "  goodward import-movies DIR   import downloaded movie files as table `titles`"
         , "  goodward import-images DIR   import Fashion-MNIST IDX files as tables `fashion` and `fashion_test`"
@@ -89,18 +89,22 @@ dispatch =
             _ <- once
             runs <- sort <$> replicateM 5 once
             putStrLn (show (round (runs !! 2) :: Int) <> " ms  " <> src)
-        ("check" : rest) | [file] <- filter (/= "--times") rest -> do
-            -- the definition is checked against a store of its own, never the data file
-            h <- openStore ":memory:"
-            src <- TIO.readFile file
-            (n, failures, spent) <- checkConformanceTimed (duckStore h) src
-            when ("--times" `elem` rest) $
-                mapM_ (\(num, line, ms) -> putStrLn (pad 8 (show (round ms :: Int) <> " ms") <> "  " <> file <> ":" <> show num <> "  " <> T.unpack (T.take 70 line))) spent
-            mapM_ (\f -> TIO.putStrLn (T.pack file <> ":" <> T.pack (show (failLine f)) <> ": " <> failText f <> "\n    " <> failWhy f)) failures
-            let notRun = length (filter (T.isPrefixOf "did not run" . failWhy) failures)
-            putStrLn (show (n - (length failures - notRun)) <> " of " <> show n <> " checks hold" <> (if notRun > 0 then "; " <> show notRun <> " other lines did not run" else ""))
-            closeStore h
-            unless (null failures) exitFailure
+        ("check" : rest) | [file] <- filter (\a -> a /= "--times" && a /= "--data") rest -> do
+            let runCheck store = do
+                    src <- TIO.readFile file
+                    (n, failures, spent) <- checkConformanceTimed store src
+                    when ("--times" `elem` rest) $
+                        mapM_ (\(num, line, ms) -> putStrLn (pad 8 (show (round ms :: Int) <> " ms") <> "  " <> file <> ":" <> show num <> "  " <> T.unpack (T.take 70 line))) spent
+                    mapM_ (\f -> TIO.putStrLn (T.pack file <> ":" <> T.pack (show (failLine f)) <> ": " <> failText f <> "\n    " <> failWhy f)) failures
+                    let notRun = length (filter (T.isPrefixOf "did not run" . failWhy) failures)
+                    putStrLn (show (n - (length failures - notRun)) <> " of " <> show n <> " checks hold" <> (if notRun > 0 then "; " <> show notRun <> " other lines did not run" else ""))
+                    unless (null failures) exitFailure
+            if "--data" `elem` rest
+                then withStore (runCheck . duckStore)
+                else do
+                    -- the definition is checked against a store of its own, never the data file
+                    h <- openStore ":memory:"
+                    runCheck (duckStore h) `finally` closeStore h
         ["serve"] -> serve
         ["repl"] -> repl
         [] -> repl
