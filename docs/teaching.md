@@ -91,6 +91,23 @@ coming down the hill. Where Bret Victor asks that a program be seen as it
 runs, and manim narrates a transformation one frame at a time, this is the
 same thought at the size of one line of arithmetic.
 
+## The Guide: a primer you can type in
+
+The **Guide** page (`/guide`) is the walkable primer: short frames, one
+idea each, with the real evaluator behind every box. A frame reads, gives a
+line to try, shows the answer live while it is edited, and checks the
+answer against the value the frame asks for. On a miss it says so and
+offers a hint; on a hit it says *what to notice* and offers the next frame.
+The frames are the teaching-machine idea in its plainest form — small
+steps, an answer required, confirmation at once — without hiding the
+arithmetic: the learner may change any line, follow **Open in the
+console**, and keep exploring past the frame.
+
+Five lessons: the rule of the room (right to left and parentheses), whole
+arrays at a time, your own words and repetition, questions to a table, and
+slopes with a first model. Every frame's reference answer and check are
+themselves run in the test suite; a quoted value on the page is a claim.
+
 ## The order of the ideas
 
 Nothing here needs the ideas in a different order, but each unlocks the

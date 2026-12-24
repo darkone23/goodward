@@ -266,7 +266,11 @@ Several lines typed into the web console run as a script, all or nothing.
 Under each result, **Steps** lists every application the expression made,
 right to left, with its value; at the prompt, `\s expr` does the same. The
 **Quick start** page in the console takes one program apart a line at a
-time, for a reader with no background. The **Books** page is the map of the
+time, for a reader with no background. The **Guide** page is a primer you
+can type in: short frames in the style of a teaching machine, each with a
+line that runs live while you edit it, a check that says whether it gives
+the value the frame asks for, a hint on a miss, what to notice on a hit, and
+a link to the next frame. The **Books** page is the map of the
 two books this language is being worked through — *The Little Learner* and
 *Dive into Deep Learning* — with every piece of code on it one click from
 the console.

@@ -20,6 +20,7 @@ import Network.HTTP.Types (methodGet, methodPost)
 import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
+import Web.Guide (Frame (..), Lesson (..), lessons)
 import Web.Pages (MapEntry (..), booksSnippets, chapterMap, examples, quickStartProgram, quickStartSnippets)
 import Web.Server
 
@@ -400,6 +401,43 @@ spec = do
                         case want' of
                             Left e -> expectationFailure (T.unpack ("expected " <> meExpected entry <> " failed: " <> renderError e))
                             Right w -> matchValue v w `shouldBe` True
+
+        it "has a guide page that walks the frames, every piece opening in the console" $ do
+            r <- getHx "/guide"
+            mapM_ (`has` r) ["Guide", "The rule of the room", "Run &amp; check", "Open in the console", "id=\"guide-result\"", "Parentheses make the order"]
+            get "/guide" >>= has "<html"
+            get "/guide/2/1" >>= has "Whole arrays at a time"
+            get "/guide/9/9" `shouldRespondWith` 404
+            getHx "/console" >>= has "Try the Guide"
+
+        it "runs every guide frame and checks its reference answer" $
+            forM_ lessons $ \l ->
+                forM_ (leFrames l) $ \f -> do
+                    let fields = [("lesson", T.pack (show (leNo l))), ("frame", T.pack (show (frNo f)))]
+                    run <- postForm "/guide/check" (fields <> [("expr", frExpr f)])
+                    has "data-guide-verdict" run
+                    lacks "data-guide-verdict=\"error\"" run
+                    case frAnswer f of
+                        Just ans -> do
+                            ok <- postForm "/guide/check" (fields <> [("expr", ans)])
+                            has "data-guide-verdict=\"yes\"" ok
+                        Nothing -> pure ()
+
+        it "shows a guide frame's hint on a miss and the next link on success" $ do
+            wrong <- postForm "/guide/check" [("lesson", "1"), ("frame", "2"), ("expr", "2*3+4")]
+            has "data-guide-verdict=\"not-yet\"" wrong
+            has "Hint" wrong
+            yes <- postForm "/guide/check" [("lesson", "1"), ("frame", "2"), ("expr", "(2*3)+4")]
+            has "data-guide-verdict=\"yes\"" yes
+            has "Next:" yes
+            has "/guide/1/3" yes
+
+        it "answers a guide frame while typing, keeping nothing and quiet on half-lines" $ do
+            r <- postForm "/guide/preview" [("lesson", "1"), ("frame", "2"), ("expr", "(2*3)+4")]
+            has "data-guide-verdict=\"preview\"" r
+            has ">10<" r
+            half <- postForm "/guide/preview" [("lesson", "1"), ("frame", "2"), ("expr", "2 +* ")]
+            liftIO (bodyOf half `shouldBe` "")
 
         it "answers an unknown puzzle with not found" $ get "/learn/999" `shouldRespondWith` 404
 

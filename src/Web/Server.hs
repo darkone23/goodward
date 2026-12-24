@@ -38,15 +38,17 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Clock (NominalDiffTime, addUTCTime, diffUTCTime, getCurrentTime)
 import Data.Version (showVersion)
-import Lucid (Html, renderBS)
+import Lucid (Html, div_, renderBS)
 import Network.HTTP.Media ((//), (/:))
 import Network.HTTP.Types (methodPost, status303, status401, status403, status413)
 import Network.Wai (Middleware, mapResponseHeaders, modifyResponse, queryString, rawPathInfo, requestHeaders, requestMethod, responseLBS)
 import Paths_goodward (version)
 import Servant
 import System.Timeout (timeout)
+import Text.Read (readMaybe)
 import Web.Assets (appCss, appJs, themeCss)
 import Web.FormUrlEncoded (Form, lookupMaybe)
+import Web.Guide
 import Web.Pages
 import Web.Render
 
@@ -222,6 +224,10 @@ type API =
         :<|> "eval" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "start" :> View
+        :<|> "guide" :> View
+        :<|> "guide" :> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "guide" :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "guide" :> Capture "lesson" Int :> Capture "frame" Int :> View
         :<|> "books" :> View
         :<|> "tables" :> View
         :<|> "learn" :> View
@@ -239,13 +245,90 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
         session <- liftIO (readMVar (appSession app))
         pure (viewOr "/console" fromHtmx (consoleView (fromMaybe "" prefill) (sHistory session)))
     start fromHtmx = pure (viewOr "/start" fromHtmx quickStartView)
+    guide fromHtmx = case firstFrame of
+        Just (l, f) -> pure (viewOr "/guide" fromHtmx (guideView l f))
+        Nothing -> throwError err404
+    guideFrame ln fn fromHtmx = case findFrame ln fn of
+        Just (l, f) -> pure (viewOr "/guide" fromHtmx (guideView l f))
+        Nothing -> throwError err404
+    guideFields :: Form -> Handler (Maybe (Int, Int), Text)
+    guideFields form = do
+        let field k = either (const "") (fromMaybe "") (lookupMaybe k form) :: Text
+        pure ((,) <$> (readMaybe (T.unpack (field "lesson")) :: Maybe Int) <*> (readMaybe (T.unpack (field "frame")) :: Maybe Int), field "expr")
+    guidePreview form = do
+        (whereFrame, src) <- guideFields form
+        case whereFrame of
+            Just (ln, fn) -> case findFrame ln fn of
+                Nothing -> throwError err404
+                Just (_, f) ->
+                    if T.null (T.strip src)
+                        then pure mempty
+                        else do
+                            outcome <- locked (runInFresh store (frSetup f) src)
+                            pure $ case outcome of
+                                Left e | errKind e == ParseErr -> mempty
+                                Left e -> renderPreviewCard src e
+                                Right (v, ms, steps) -> div_ [attr "data-guide-verdict" "preview"] (previewNote <> renderResult v ms steps)
+            Nothing -> throwError err404
+    -- a frame is evaluated in a fresh session: its Given lines, then the
+    -- expression the learner wrote. Nothing here changes the console session.
+    runInFresh :: StoreApi -> [Text] -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)]))
+    runInFresh st setup expr = do
+        t0 <- getCurrentTime
+        let secs = appTimeout app
+            deadline = Deadline (addUTCTime secs t0)
+            slow = Left (err LimitErr ("took longer than " <> saySeconds secs))
+            runSetup env [] = pure (Right env)
+            runSetup env (s : rest) =
+                runText st deadline env s >>= \case
+                    Left e -> pure (Left e)
+                    Right (_, env') -> runSetup env' rest
+            act = do
+                setupR <- runSetup baseEnv setup
+                case setupR of
+                    Left e -> pure (Left e)
+                    Right env ->
+                        runTextSteps st deadline env expr >>= \case
+                            Left e -> pure (Left e)
+                            Right (v, _, steps) -> do
+                                let summary = case v of
+                                        VTable t -> VInt (fromIntegral (tableRows t))
+                                        _ | countValue v > 1000 -> VInt (fromIntegral (countValue v))
+                                        _ -> v
+                                _ <- evaluate (T.length (renderValue summary))
+                                t1 <- getCurrentTime
+                                pure (Right (v, realToFrac (diffUTCTime t1 t0) * 1000, steps))
+        outcome <- guarded (limitedFor app secs act)
+        pure $ case outcome of
+            Right (Just r) -> r
+            Right Nothing -> slow
+            Left e -> Left (err SysErr (T.pack (displayException e)))
+    guideCheck form = do
+        (whereFrame, src) <- guideFields form
+        case whereFrame of
+            Just (ln, fn) -> case findFrame ln fn of
+                Nothing -> throwError err404
+                Just (_, f) ->
+                    if T.null (T.strip src)
+                        then pure mempty
+                        else do
+                            (outcome, target) <- locked $ do
+                                o <- runInFresh store (frSetup f) src
+                                case (frExpected f, o) of
+                                    (Just want, Right _) ->
+                                        runInFresh store (frSetup f) want >>= \case
+                                            Right (v, _, _) -> pure (o, Just v)
+                                            Left _ -> pure (o, Nothing)
+                                    _ -> pure (o, Nothing)
+                            pure (guideResult src f (nextFrame ln fn) outcome target)
+            Nothing -> throwError err404
     books fromHtmx = pure (viewOr "/books" fromHtmx booksView)
     evalRoute form = do
         let src = either (const "") (fromMaybe "") (lookupMaybe "expr" form)

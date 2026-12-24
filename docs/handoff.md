@@ -91,6 +91,14 @@ cases are small-data and interpreter-bound, not group-heavy).
   and `examples/boas.txt` (24 checks), each with a console example group
   and a ScriptSpec run. The test suite is 315 examples; `just verify` is
   green. Details in "The study companion" above.
+- **The Guide (25 December).** A primer you can type in (`/guide`,
+  `src/Web/Guide.hs`): five lessons, twenty-one frames in the
+  teaching-machine form. Each frame has editable code, live preview while
+  typing (`/guide/preview`), a check against the frame's value
+  (`/guide/check`), a hint on a miss, what to notice on a hit, and a next
+  frame; all run in a fresh session and leave the console untouched. Every
+  frame's prefill and reference answer are tested in WebSpec; the console
+  page links to it ("New here? Try the Guide").
 - **The foundation shored up (24 December).** The build is warning-clean
   and stays that way: `-Werror` moved into the cabal file's shared
   options, so the library fails on warnings the way the tests always did

@@ -47,6 +47,7 @@ library
     Array.Types
     Array.Value
     Web.Assets
+    Web.Guide
     Web.Pages
     Web.Render
     Web.Server

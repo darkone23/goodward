@@ -182,23 +182,30 @@ function drawSpec(elId, spec, animate) {
 let previewSeq = 0;
 let previewTimer = null;
 document.addEventListener('input', (e) => {
-  if (!e.target.matches('#expr')) return;
+  if (!e.target.matches('#expr, #guide-expr')) return;
   clearTimeout(previewTimer);
   previewTimer = setTimeout(sendPreview, 350);
 });
 async function sendPreview() {
-  const input = document.querySelector('#expr');
+  const input = document.querySelector('#expr') || document.querySelector('#guide-expr');
   if (!input) return;
   const seq = ++previewSeq;
+  const guide = input.id === 'guide-expr';
+  const params = new URLSearchParams({ expr: input.value });
+  if (guide && input.form) {
+    const l = input.form.querySelector('input[name=lesson]');
+    const f = input.form.querySelector('input[name=frame]');
+    if (l && f) { params.set('lesson', l.value); params.set('frame', f.value); }
+  }
   try {
-    const resp = await fetch('/preview', {
+    const resp = await fetch(guide ? '/guide/preview' : '/preview', {
       method: 'POST',
       headers: { 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ expr: input.value }).toString(),
+      body: params.toString(),
     });
     const text = await resp.text();
     if (seq !== previewSeq || text.trim() === '') return;
-    const panel = document.querySelector('#result');
+    const panel = document.querySelector('#result') || document.querySelector('#guide-result');
     if (!panel) return;
     panel.innerHTML = text;
     activateScripts(panel);
@@ -265,7 +272,7 @@ function replaceNth(text, tok, nth, sub) {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#play-steps')) return;
   const node = document.getElementById('steps-data');
-  const panel = document.getElementById('result');
+  const panel = node && node.closest('#result, #guide-result');
   if (!node || !panel) return;
   const steps = JSON.parse(node.textContent);
   const rows = panel.querySelectorAll('.step-row');

@@ -66,7 +66,7 @@ page version path view =
                     a_ [href_ "/console", class_ "text-lg font-medium text-gray-900"] "Goodward"
                     span_ [class_ "ml-3 inline-flex rounded px-2 text-xs bg-muted-50 text-muted-500"] "local"
                     nav_ [class_ "ml-auto flex"] $
-                        forM_ [("/console", "Console"), ("/start", "Quick start"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
+                        forM_ [("/console", "Console"), ("/start", "Quick start"), ("/guide", "Guide"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
                             a_
                                 [ href_ href
                                 , hx "get" href
@@ -328,6 +328,14 @@ consoleView prefill history = do
                 " runs it. It reads right to left: "
                 code_ [class_ "mono"] "2*3+4"
                 " is 14."
+            a_
+                [ href_ "/guide"
+                , hx "get" "/guide"
+                , hx "target" "#view"
+                , hx "push-url" "true"
+                , class_ "ml-auto text-xs text-accent-600 hover:text-accent-700 hover:underline"
+                ]
+                "New here? Try the Guide →"
     div_ [class_ "console-grid"] $ do
         div_ $ do
             div_ [id_ "result"] $
