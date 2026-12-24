@@ -1,0 +1,55 @@
+# Run these inside `devenv shell`.
+
+default:
+    @just --list
+
+# Compile everything
+build:
+    cabal build all
+
+# Run the tests; warnings fail the build
+test *args:
+    cabal test --test-show-details=direct --ghc-options=-Werror {{args}}
+
+# Serve the console on 127.0.0.1:8080
+run:
+    cabal run goodward -- serve
+
+# Check the language against its definition
+check:
+    cabal run -v0 goodward -- check spec/conformance.txt
+
+# Solve the first fifteen Project Euler problems, with the time each takes
+euler:
+    cabal run -v0 goodward -- check --times examples/euler.txt
+
+# A prompt at the terminal, on the same data file as the web console
+repl:
+    cabal run -v0 goodward -- repl
+
+# Build the packaged binary at result/bin/goodward
+package:
+    nix build path:.
+
+fmt:
+    fourmolu -i src app test
+
+lint:
+    hlint src app test
+
+# Regenerate the sample tables (trades, syms, auctions) from the fixed seed
+reset-data:
+    cabal run -v0 goodward -- reset-data
+
+# Download IMDb's public title files (personal, non-commercial use) and import them as `titles`
+fetch-movies:
+    mkdir -p data/downloads
+    [ -f data/downloads/title.basics.tsv.gz ] || curl -fL --retry 3 -o data/downloads/title.basics.tsv.gz https://datasets.imdbws.com/title.basics.tsv.gz
+    [ -f data/downloads/title.ratings.tsv.gz ] || curl -fL --retry 3 -o data/downloads/title.ratings.tsv.gz https://datasets.imdbws.com/title.ratings.tsv.gz
+    cabal run -v0 goodward -- import-movies data/downloads
+
+# Time the queries the speed target is stated for
+bench:
+    cabal run -v0 goodward -- time 'select avg price by sym from trades'
+    cabal run -v0 goodward -- time 'select sum size by sym from trades where date=2026.01.05'
+    cabal run -v0 goodward -- time 'select rate: avg won by exchange from auctions'

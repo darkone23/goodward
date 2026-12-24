@@ -1,0 +1,25 @@
+/* Console-specific rules that litewind has no utility for. Colours come
+   from theme.css; layout utilities come from litewind. */
+.htmx-request #result, .htmx-request #puzzle-result { opacity: 0.6; }
+.console-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95rem; line-height: 1.5; width: 100%; resize: vertical;
+}
+.console-input:focus { outline: 2px solid var(--accent-500); outline-offset: 1px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.value-wrap { white-space: pre-wrap; word-break: break-word; }
+.console-grid { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .console-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); } }
+.card-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.result-scroll { max-height: 26rem; overflow: auto; }
+.result-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.history-item { display: block; width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.null { color: #9ca3af; }
+.toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; }
+kbd { font-family: inherit; border: 1px solid #d1d5db; border-radius: 0.25rem; padding: 0 0.3rem; background: #fff; }
+.example-item { display: block; width: 100%; text-align: left; padding-left: 0.9rem; }
+details > summary { cursor: pointer; }
+.prose-column { max-width: 46rem; }
+.prose-column pre { overflow-x: auto; white-space: pre; }
+.snippet pre { background: #fff; border: 1px solid #e5e7eb; border-radius: 0.375rem; padding: 0.5rem 0.75rem; }
+.steps > summary { cursor: pointer; }

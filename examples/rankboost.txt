@@ -1,0 +1,71 @@
+# Two ways to rank by several measures
+#
+# Suppose each item (a site, say) has three measures between 0 and 1, and we
+# want to put items in order of how good they really are. Two approaches:
+#
+#   A weighted product: raise each measure to a chosen power and multiply.
+#   Simple, and it needs no examples to learn from; someone picks the powers.
+#
+#   RankBoost (Freund, Iyer, Schapire and Singer, 2003): learn from pairs of
+#   items where we know which is better. It builds a score out of many
+#   simple yes/no questions ("is measure 2 above 0.4?"), each given a weight,
+#   adding one question a round and paying most attention to the pairs it
+#   still gets wrong.
+#
+# Everything here is made up from seeded random numbers. Two made-up truths
+# are tried: one where an item is good only if its first measure clears a
+# bar (a product of powers cannot say that), and one where the truth really
+# is a weighted product. The score for each method is the share of pairs of
+# unseen items it puts in the right order: 0.5 is a coin toss, 1 is perfect.
+#
+# What comes out, on these made-up items (the checks below hold it to this):
+#
+#                                   bar to clear    truth is a product
+#   product, the right powers            -                1.00
+#   product, powers a little off        0.80              0.95
+#   product, equal powers               0.76              0.87
+#   RankBoost, 40 rounds                0.96              0.92
+#
+# So neither wins everywhere. Where being good means clearing a bar, the
+# learned ranking is far ahead, because a product of powers cannot express a
+# bar. Where the truth is a product, a product with roughly the right powers
+# beats learning from a hundred examples, though learning still beats a
+# product whose powers were chosen badly.
+#
+# Run with: goodward check --times examples/rankboost.txt
+
+# The comparison
+n: 300
+m: (rand[1;n];rand[2;n];rand[3;n])
+seen: til 100
+unseen: 100+til 200
+pairsOf: {[ids;v] k: count ids; a: ids@(til k*k) div k; b: ids@(til k*k) mod k; keep: where (v@a)<v@b; (a@keep;b@keep)}
+agree: {[s;p] avg (s@p@1)>s@p@0}
+product: {[w] ((m@0) xexp w@0)*((m@1) xexp w@1)*(m@2) xexp w@2}
+bars: 0.1*1+til 9
+questions: ,/{[f] {(m@f)>x}'bars}'til 3
+count questions => 27
+boost: {[v;rounds] p: pairsOf[seen;v]; lo: p@0; hi: p@1; one: {[st] D: st@0; r: 0.999&-0.999|{sum D*(x@hi)-x@lo}'questions; c: first idesc abs r; a: 0.5*log (1+r@c)%1-r@c; h: questions@c; D: D*exp a*(h@lo)-h@hi; (D%sum D;(st@1)+a*c=til count questions)}; w: (one/[rounds;((count lo)#1.0%count lo;(count questions)#0.0)])@1; +/{x*y}'[w;questions]}
+
+/ A truth with a bar to clear
+bar: (2*(m@0)>0.5)+(m@1)+0.1*m@2
+test: pairsOf[unseen;bar]
+guess: agree[product 0.5 0.3 0.2;test]
+equal: agree[product 1 1 1.0;test]
+learned: agree[boost[bar;40];test]
+guess>0.5 => 1b
+learned>guess => 1b
+learned>equal => 1b
+learned>0.95 => 1b
+(guess<0.85)&equal<0.8 => 1b
+
+/ A truth that really is a weighted product
+smooth: product 0.6 0.3 0.1
+test: pairsOf[unseen;smooth]
+right: agree[product 0.6 0.3 0.1;test]
+near: agree[product 0.5 0.3 0.2;test]
+learned: agree[boost[smooth;40];test]
+right => 1.0
+near>learned => 1b
+learned>0.9 => 1b
+learned>agree[product 1 1 1.0;test] => 1b

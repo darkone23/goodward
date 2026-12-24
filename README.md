@@ -1,0 +1,293 @@
+# Goodward
+
+*Goodward*: towards the good. Each line you type is checked and answered, and each answer is a step nearer right.
+
+A small array language in the kdb+/q family, written in Haskell, over tables
+stored in DuckDB, with a web console and a game for learning it. It is a
+proof of concept of the toolchain: a devenv shell that supplies everything,
+a library with tests, a server, and a Nix-built binary.
+
+## What this is for
+
+A foundation for mathematical computation: a place where the arithmetic a
+business depends on is written down briefly, run at once, and checked.
+
+The ideas are old and well proven. Anyone who has written `A = B + C` over
+whole arrays in Fortran will recognise the first of them.
+
+- **Whole arrays at a time.** You say what happens to a column of numbers,
+  not to each number in a loop. The loop is still there; you no longer write
+  it, so you can no longer get it wrong.
+- **A small vocabulary.** A few dozen words, each doing one thing to a whole
+  list, and a handful of ways to combine them. All of it can be learned.
+  Nothing is hidden in a library: an average, a correlation, a line of best
+  fit are each a line or two you can read.
+- **Short enough to check.** A calculation that fills a page of loops
+  elsewhere is a few lines here. When a rule fits on the screen, the person
+  who understands the mathematics can read the code, and a colleague can
+  review it in a sitting.
+- **Ask, and see.** You type a line and the answer comes back, with a chart
+  when one fits and the steps it took if you want them. Change a number and
+  ask again. Working this way is a conversation with the data.
+- **Data and calculation side by side.** Tables are part of the language. A
+  query is an expression like any other, and a result is a value you can
+  name and carry on from.
+- **The same answer every time.** Random numbers come from a seed you can
+  see, so a simulation can be rerun exactly. The language itself is defined
+  by a file of examples that anyone can run.
+- **One small program.** A prompt at the terminal, a script runner and a
+  web page are the same binary.
+
+Finance took to this style of tool decades ago for plain reasons: the
+questions change by the hour, a wrong number is expensive, and the people
+who understand the mathematics need to be able to read what the machine was
+told. All three hold for a business that buys advertising in auctions.
+
+What it is not: a general-purpose programming language. It does not build
+web sites, move files about or talk to other systems. It is for the
+calculation in the middle.
+
+Design: `docs/design.md`.
+
+## Quick start
+
+```
+devenv shell          # GHC, cabal, HLS, fourmolu, hlint, just, DuckDB
+just run              # the web console at http://127.0.0.1:8080  (PORT changes the port)
+just repl             # a prompt at the terminal
+just test             # the test suite; warnings fail the build
+just package          # result/bin/goodward
+just fetch-movies     # optional: download the movie database (see below)
+just bench            # time the queries the speed target is stated for
+```
+
+The first `just run` generates the sample tables into `data/goodward.duckdb`
+(set `GOODWARD_DATA` to keep it elsewhere). The server listens on the
+loopback address only.
+
+## At the terminal
+
+The same binary is a prompt, a script runner and a one-shot evaluator.
+
+```
+goodward                      # a prompt; \h for help, \q or Ctrl-D to leave
+goodward -e '+/1+til 100'     # evaluate one expression and print it
+goodward run report.txt       # run a script; several files share one session
+some-command | goodward run - # a script from standard input
+```
+
+At the prompt an error or Ctrl-C ends the statement, never the session: what
+you have defined stays defined. `\t expr` times an expression, `\l file`
+runs a script inside the session, `\v` lists your names. History is kept
+beside the data file.
+
+A script is one statement a line. A line that starts with white space
+continues the one above; blank lines and lines starting with `/ ` are
+skipped. A definition prints nothing; anything else prints its value. The
+first failure stops the script, names the file and line, and exits non-zero.
+
+```
+/ win rate and spend by exchange
+wins: select rate: avg won,
+    spend: (sum paid)%1000
+  by exchange from auctions
+wins
+```
+
+The prompt, scripts and the web console all use the same data file, and
+DuckDB lets one program at a time open it. Stop the web console before
+starting a prompt on the same file, or point one of them elsewhere with
+`GOODWARD_DATA`.
+
+## A catalogue of solved problems
+
+`examples/euler.txt` solves the first fifteen Project Euler problems, a few
+lines each, with the published answer beside each one. `just euler` checks
+every answer and prints how long each took. On an Apple-silicon laptop most
+take under 50 milliseconds; adding up the primes below two million takes
+about 0.9 seconds, finding the first triangle number with over 500 divisors
+about 1.5 seconds, and stepping half a million halve-or-triple chains at
+once about 6 seconds. Three of the problems come with a large block of
+digits that is not copied here; those are written as functions and checked
+on small made-up cases.
+
+`examples/learner.txt` is a companion for working through *The Little
+Learner* in this language in place of the book's Scheme, a chapter at a
+time: a line, lists of lists, the loss, the slope of the loss, walking
+downhill, curves and planes, learning from a few points at a time, momentum
+and two further ways of stepping, and a first small network that learns the
+shape of the absolute value. Each step states what should come out and
+`goodward check examples/learner.txt` confirms it. Slopes are measured
+by nudging, where the book builds an exact method; for the small problems
+of a first course the answers agree to about eight figures.
+
+`examples/rankboost.txt` compares two ways of ranking items by several
+measures: a weighted product, where someone chooses the powers, and
+RankBoost, which learns from pairs of items known to be better or worse. On
+made-up data, learning is far ahead when being good means clearing a bar
+(0.96 of pairs ordered correctly against 0.80), and a product with roughly
+the right powers is ahead when the truth is itself a product (0.95 against
+0.92). The file states both results and checks them.
+
+## The language on one screen
+
+It reads right to left with no precedence: `2*3+4` is 14.
+
+Each glyph has two meanings, chosen by whether a noun stands on its left:
+
+| Glyph | Alone | Between |
+|---|---|---|
+| `+` | | add |
+| `-` | negate | subtract |
+| `*` | | multiply |
+| `%` | reciprocal | divide |
+| `!` | `til` | make dictionary |
+| `#` | `count` | take |
+| `_` | floor | drop |
+| `,` | enlist | join |
+| `@` | `first` | index |
+| `&` | `where` | min / and |
+| `\|` | `reverse` | max / or |
+| `=` | `group` | equals |
+| `<` | `iasc` | less |
+| `>` | `idesc` | greater |
+| `~` | `not` | match |
+| `?` | `distinct` | find |
+| `^` | `asc` | |
+
+Adverbs follow a verb: `+/` reduce, `+\` scan, `f'` each. `name: expr`
+defines a name.
+
+Functions follow q. `{x*x}` takes `x` (and `y`, `z` if the body uses
+them); `{[t;cut] …}` names its parameters. Semicolons separate statements
+inside a function, names made inside stay inside, and the last statement is
+the result:
+
+```
+rate: {(sum x)%count x}
+shade: {[t;cut] select kept: avg minwin<=(1-cut)*bid by exchange from t where won}
+pick: {[scores;n] c: sums scores%sum scores; count'group {+/x>c}'rand[4;n]}
+shade[select from auctions where date=2026.01.05;0.1]
+```
+
+A function of one argument under `/` is repeated, as in k and q:
+`{x*2}/[5;1]` five times, `{x*2}/[{x<100};1]` while a test holds, and
+`{(x+2%x)%2}/ 1.0` until the answer stops changing (Newton's method for the
+square root of 2). With `\` every value along the way is kept.
+`?[test;a;b]` chooses between two values item by item.
+
+Several lines typed into the web console run as a script, all or nothing.
+Under each result, **Steps** lists every application the expression made,
+right to left, with its value; at the prompt, `\s expr` does the same. The
+**Quick start** page in the console takes one program apart a line at a
+time, for a reader with no background.
+
+Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
+`div mod in like null`, `flip cols meta xasc xdesc lj`, `tables`, `load`,
+`sin cos sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
+`mavg msum mmax mmin`, `rand`, and for text `vs sv ord chr upper lower`.
+
+Functions remember: a function made inside another keeps that function's
+names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.
+`grad[f;point]` estimates the slope of f for each number of the point, and
+`shape` and `rank` describe lists of lists. With these, gradient descent is
+one line: `{x-0.01*grad[obj;x]}/[1000;0 0.0]`.
+
+Ways of looking: four words say how the web page should draw a value,
+without changing it. `waves` draws each list of a list as its own wave, one
+above the next. `circle` places numbers from 0 to 1 round a circle (one
+turn of the circle is one octave, or one day, or one of anything that comes
+round again). `grid` shades a list of lists as cells. `ruler` marks numbers
+from 0 to 1 along a line. A plain list of numbers still draws as a line, and
+labels against numbers as bars.
+
+Statistics: `w wavg x` is an average weighted by w; `x cor y` is how
+closely two lists move together; `x bin y` finds which band of an ascending
+list each y falls in; `n mavg x` (and `msum mmax mmin`) work over a moving
+window; `y lsq (ones;x)` fits a straight line and gives its start and slope.
+
+The language is defined by `spec/conformance.txt`: lines of
+`expression => expected` that `just check` runs. Names are borrowed from k
+and q as remembered and were not checked against their documentation; where
+they differ, that file is what counts.
+
+Text splits and joins: `"," vs "a,b"` splits and `"-" sv x` joins. An empty
+separator splits text into its letters, `ord` gives their codes and `chr`
+turns codes back, so a Caesar cipher is arithmetic on a vector:
+`"" sv chr 65+(3+(ord "" vs "HELLO")-65) mod 26` is `KHOOR`.
+
+`rand 500` is five hundred numbers from zero up to one; `rand[7;500]` is the
+same from seed 7. A seed always gives the same numbers, so a simulation can
+be repeated exactly: `sums rand[7;500]-0.5` is a random walk.
+
+A minus straight before a digit, with a space in front of it, is a negative
+number: `abs -3 2`. `x-1` and `x - 1` subtract.
+
+Queries are part of the language:
+
+```
+select avg price, sum size by sym from trades where date=2026.01.05, size>100
+update notional: price*size from trades
+explain select title from titles where kind="movie", year=1999
+```
+
+`explain` shows which columns are read and which `where` clauses DuckDB
+applies while scanning; everything else, grouping included, runs in the
+Haskell evaluator. `save name` stores a session table, `drop name` removes
+one, `load "file.csv"` reads a local CSV or Parquet file.
+
+Nulls: `0N` (integer), `0n` (float), empty text. Any comparison with a null
+is false; aggregates skip nulls; `null x` tests for them.
+
+## Data
+
+| Table | Rows | What |
+|---|---|---|
+| `trades`, `syms` | 1,000,000 and 20 | Generated. A week of trades in invented symbols. |
+| `auctions` | 1,000,000 | Generated. A week of ad auctions as a bidder sees them. |
+| `titles` | about 10 million | IMDb's public title files, fetched by `just fetch-movies`. |
+
+`just fetch-movies` downloads two files from `datasets.imdbws.com` (a few
+hundred megabytes) into `data/downloads/`. IMDb offers them for personal,
+non-commercial use; they stay on your machine and `data/` is not committed.
+
+## Measured on an Apple-silicon laptop
+
+| What | Time |
+|---|---|
+| Write a million rows, three columns | about 380 ms |
+| Read a million rows, two numeric columns | about 8 ms |
+| `select avg price by sym from trades` | about 320 ms (target: under 500) |
+| `select sum size by sym from trades where date=2026.01.05` | about 55 ms |
+| Click rate by site, device and exchange (3,200 groups) | about 1.1 s |
+
+## Known limits
+
+- One user, one session, one evaluation at a time.
+- In the web console an evaluation is stopped after 10 seconds. The prompt and scripts have no limit; Ctrl-C stops a statement.
+- A scan may bring a limited amount into the evaluator (64,000,000 cells,
+  a text cell counting as eight); narrow it with a `where` DuckDB can apply.
+- The web console answers only requests addressed to `127.0.0.1` or
+  `localhost`, and only posts sent by its own page (they carry the
+  `HX-Request` header). With curl, add `-H 'HX-Request: true'`.
+- Grouping evaluates each group separately, so keys with very many distinct
+  values are slow. `docs/design.md` lists the next steps for the planner.
+- The packaged binary is a Nix build and needs the Nix store it was built in.
+- Bulk storage uses `duckdb-ffi` directly (chunk reads, appender writes);
+  DuckDB's interrupt is called when an evaluation runs out of time.
+
+## Licence
+
+Public domain, under the Unlicense: see `UNLICENSE`. Use it for anything.
+
+What that covers is this project's own code, examples and writing. It does
+not cover things the project fetches or links to when you run it:
+
+- the libraries it is built with (DuckDB, the Haskell packages) and the
+  four browser libraries the web page loads from a CDN keep their own
+  licences;
+- the movie files `just fetch-movies` downloads are IMDb's, offered for
+  personal, non-commercial use, and are never part of this project;
+- the Project Euler problems belong to projecteuler.net. `examples/euler.txt`
+  describes them in its own words and gives its own solutions, and leaves
+  out the blocks of digits three of them come with.

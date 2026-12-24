@@ -1,0 +1,496 @@
+# Goodward in Haskell — design
+
+First written 23 December 2026. See `README.md` for how to run it.
+
+## Intent
+
+A proof of concept that answers one question: is modern Haskell a pleasant
+place to build a small array-language database with a web console?
+
+The model is the kdb+/q family: a terse array language whose tables are just
+dictionaries of columns, with a SQL-like `select … by … from … where` form
+built into the language. The page is in the spirit of the BQN site: type an
+expression, see the result immediately, and learn the language by playing.
+
+It is a standalone project with no outside code dependencies. Success
+is: enter the devenv shell, run one command, and interact with real local
+compute on a million-row table; run another and get a packaged binary.
+
+## Goals
+
+1. `devenv shell` supplies the whole toolchain; nothing is installed by hand.
+2. `just run` serves the console on `127.0.0.1`; `just package` produces a
+   self-contained binary; `just test` runs the tests; `just fetch-movies`
+   adds the movie database.
+3. A small array language, parsed and evaluated in Haskell.
+4. Tables persist in a local DuckDB file and are queried with a q-style
+   `select` form.
+5. A "learn the language" game with checked puzzles.
+6. The page is server-rendered HTML with no build step: litewind for
+   styles, htmx for interaction, Alpine for small client state, ECharts for
+   charts.
+
+## Non-goals
+
+- Compatibility with q, k or BQN. The language borrows their shape only.
+- Glyph input. Primitives are ASCII symbols and words.
+- More than one user, authentication, or any network exposure.
+- Matching kdb+ or Polars for speed. Interactive on a million rows is enough.
+
+## Anti-goals
+
+- Haskell reduced to passing SQL strings to DuckDB. The evaluator does the
+  computing; DuckDB stores and scans.
+- A game whose checks are faked. Every puzzle answer is evaluated by the real
+  evaluator and compared with a real expected value.
+- A custom visual language. The page uses the lite stack as documented.
+
+## Approaches considered
+
+| Approach | Trade-off |
+|---|---|
+| SQL console over DuckDB | About a third of the work; Haskell is only plumbing. |
+| Array language in Haskell, DuckDB as the store (chosen) | More work; the language and its planner are where Haskell earns its place. |
+| Array language with its own on-disk column files (kdb-style splayed tables) | Closest to the model; spends the effort on a file format rather than the language. |
+
+The second was chosen. Using DuckDB as the store also gives
+Parquet and CSV loading for free.
+
+## Toolchain
+
+All versions come from `nixpkgs-unstable`.
+Checked on this machine on 2026-12-23:
+
+| Piece | Choice |
+|---|---|
+| Compiler | GHC 9.12 (`haskellPackages` default on the day of the build) |
+| Build | cabal, one package: a library, an executable, a test suite |
+| Editor support | haskell-language-server, fourmolu, hlint |
+| HTTP | servant-server 0.20 on warp |
+| HTML | lucid2 |
+| Parsing | megaparsec 9.7 |
+| Columns | `vector` (unboxed for numbers) |
+| DuckDB | `duckdb-ffi` 1.5 (the C API directly: chunk reads, appender writes, interrupt); DuckDB 1.5.5 |
+| Tests | hspec, with hedgehog for evaluator laws |
+| Tasks | `just` |
+
+The first plan named `duckdb-simple`; the build uses `duckdb-ffi` alone,
+because whole columns move a chunk at a time through the C API (a million
+rows of two numeric columns read in about 8 ms) and the row-at-a-time
+binding is not needed.
+
+Language edition `GHC2021`, `-Wall`, warnings fail the build in `just test`.
+
+## The language
+
+Evaluation is right to left, and no verb binds tighter than another:
+`2*3+4` is 14.
+
+**Values.** Atoms: integer (64-bit), float, boolean, text, date, time
+(milliseconds since midnight). Vectors of each. Lists of mixed values.
+Dictionaries. Tables (a dictionary of equal-length columns). Functions.
+
+**Missing values.** Each type except boolean has a null. `null x` tests for
+it. Any comparison involving a null is false (the SQL rule, so that a clause
+gives the same answer wherever it runs). Aggregates skip nulls.
+
+**Match.** `x ~ y` is true when the two values have the same shape and equal
+contents: an integer equals a float of the same value, floats match within a
+relative 1e-9, and order matters for vectors, rows, columns and dictionary
+keys. The game uses this same rule to check answers.
+
+**What is kept from ksimple.** The reference k interpreter at
+`kparc/ksimple` (`ref/a.c`, 27 lines) is the model for how the core is put
+together, and these points of it are requirements here:
+
+1. **One glyph, two meanings.** Each symbol has a monadic and a dyadic
+   meaning, chosen only by whether a noun stands on its left. The primitives
+   are one table with those two columns, as ksimple's `f[]` and `F[]` are.
+2. **A small kernel; everything else is defined from it.** Words such as
+   `sum` or `til` are names for kernel expressions (`+/`, monadic `!`), and
+   verbs are derived from each other where they can be (ksimple's subtract is
+   add of the negation). A test states each such identity.
+3. **One way to build a result, one way to extend atoms.** ksimple's `r(n,e)`
+   ("the vector of n items given by e at i") and its atom/vector cases in
+   `Add` are each written once and reused by every element-wise verb, not
+   repeated per verb.
+4. **The evaluator is a screenful.** Right to left: a verb first means apply
+   it monadically to the rest; a noun first means, if anything follows, apply
+   the next verb dyadically to it and the rest. Queries and definitions sit
+   around that core, not inside it.
+5. **Indexing never fails.** An index out of range gives a null, as ksimple's
+   `xi` gives 0.
+6. **Errors are short and named**: the kind and the verb, e.g. `rank #`,
+   with `nyi` for a glyph that has no meaning at that valence.
+
+Naive implementations are fine; this shape is what matters.
+
+**Kernel glyphs.**
+
+| Glyph | Alone (monadic) | Between (dyadic) |
+|---|---|---|
+| `+` | — (`nyi`) | add |
+| `-` | negate | subtract (add of the negation) |
+| `*` | — (`nyi`) | multiply |
+| `%` | reciprocal | divide |
+| `!` | `til` | make dictionary |
+| `#` | `count` | take |
+| `_` | floor | drop |
+| `,` | enlist | join |
+| `@` | `first` | index |
+| `&` | `where` | min / and |
+| `\|` | `reverse` | max / or |
+| `=` | `group` | equals |
+| `<` | `iasc` | less |
+| `>` | `idesc` | greater |
+| `~` | `not` | match |
+| `?` | `distinct` | find (index of) |
+| `^` | `asc` | — (`nyi`) |
+
+**Primitives.**
+Words in this table that the kernel covers are names for the kernel form:
+
+| Kind | Names |
+|---|---|
+| Arithmetic and comparison, applied element-wise with scalar extension | `+ - * %` (divide) `= <> < > <= >=` `&` (min/and) `\|` (max/or) |
+| Structure | `,` join, `#` take, `_` drop, `@` index, `!` make dictionary, `til`, `count`, `first`, `last`, `reverse`, `distinct`, `where`, `group`, `asc`, `desc`, `iasc`, `idesc` |
+| Aggregates | `sum`, `avg`, `min`, `max`, `med`, `dev` |
+| Running | `sums`, `maxs`, `mins`, `deltas`, `prev`, `next` |
+| Modifiers | `f/` reduce, `f\` scan, `f'` each |
+| Definitions | `name: expr`, lambdas `{x+y}` with implicit `x y z` |
+| Text | `like` (match with `*` and `?` wildcards) |
+| Text as vectors | `sep vs text` split, `sep sv texts` join (as in q; an empty separator gives the letters), `ord`, `chr`, `upper`, `lower` |
+| Numbers | `rand n`, `rand[seed;n]` (zero up to one, repeatable), `sin cos sqrt exp log abs`, `x xexp y` (power) and `b xlog x` (logarithm to base b), as in q |
+| Tables | `flip`, `cols`, `meta`, `tables`, `lj` (left join on every column the two tables share) |
+
+**Functions.** As in q: `{x*x}` with implicit `x y z`, or `{[a;b] …}` with
+named parameters; statements inside are separated by `;`, names assigned
+inside are local, and the last statement is the value. A function sees the
+names of the function that called it. Several statements may also share a
+line at the top level, and several lines typed into the console run as one
+script, all or nothing.
+
+**Repeating.** A function of one argument under `/` or `\\` is applied to
+its own result, as in k and q: `f/[n;x]` n times, `f/[test;x]` while the
+test holds, `f/ x` until the answer stops changing (within the match
+tolerance; called off after 100,000 rounds). `\\` keeps every value. A
+function of two arguments still folds a list. `?[test;a;b]` is q's
+item-by-item choice. Together these cover root finding, fixed points and
+simulations where each step depends on the last.
+
+**Steps.** While evaluating, the evaluator can note each application the
+expression itself makes, with its value, in the order they happen. The
+console shows them folded under the result and the prompt prints them with
+`\s`. What happens inside a function or a query is not listed. The idea is
+borrowed from the BQN site's staged walk-throughs.
+
+**Query form.**
+
+```
+select avg price, sum size by sym from trades where date=2026.01.05, size>100
+update notional: price*size from trades
+```
+
+`select` and `update` are syntax, not functions. Column expressions are
+ordinary expressions of the language evaluated with column names bound to
+column vectors. `by` groups; `where` clauses apply left to right, each
+narrowing the rows the next one sees.
+
+**Planning (the Polars idea).** A `select` is turned into a plan before it
+runs. The plan reads only the columns the query mentions, and comparisons of
+a stored column against a constant are sent to DuckDB as a `WHERE`.
+Everything else runs in the Haskell evaluator. `explain select …` prints the
+plan, showing which columns are read and which clauses were sent to DuckDB.
+
+Only the leading run of `where` clauses can be sent to DuckDB, and only when
+each compares a stored integer, float, date, time or text column with a
+constant. Grouping (`by`) and all aggregation always run in Haskell. A query
+must give the same answer with and without this step; a property test runs
+both ways and compares, nulls included.
+
+**Persistence.**
+
+- `save name` writes a table to the DuckDB file; `drop name` removes it.
+- Names not bound in the session resolve to stored tables.
+- `load "path.parquet"` and `load "path.csv"` return a table.
+- Session bindings are in memory and lost on restart; stored tables survive.
+- Stored column types are BIGINT, DOUBLE, BOOLEAN, VARCHAR, DATE and TIME.
+  On `load`, narrower integers widen to integer and decimals and narrower
+  floats become float. A column of any other type (a timestamp, a nested
+  type) fails the load with a `type` error naming the column; nothing is
+  silently converted or dropped.
+- `load` takes a local file path, absolute or relative to the working
+  directory. URLs and glob patterns are refused, and DuckDB's remote-file
+  extension is never loaded.
+
+**Errors** name the kind (`parse`, `type`, `length`, `rank`, `name`) and, for
+parse errors, point at the position. An error never takes the server down.
+
+**One evaluation at a time.** The session sits behind a lock; a second
+request waits its turn. A failed or cancelled evaluation leaves the session's
+bindings as they were.
+
+**At the terminal.** The same binary gives a prompt (`goodward`), a
+script runner (`goodward run FILE…`, `-` for standard input) and a
+one-shot evaluator (`-e EXPR`). The prompt is a session that an error or
+Ctrl-C never ends. Scripts are one statement a line, with indented lines
+continuing the one above. These run without the web console's time limit.
+
+**Limits.** An evaluation is cancelled after 10 seconds: the evaluator checks
+the deadline between primitive applications, and a running DuckDB call is
+interrupted if the binding exposes DuckDB's interrupt, otherwise allowed to
+finish (a scan of the sample table is well under a second). The page shows
+the first 200 rows or elements, with the full count.
+
+**Speed target.** `select avg price by sym from trades` returns in under
+500 ms on this machine. That is the bar for "interactive"; no further tuning
+is asked for.
+
+## Sample data
+
+Three data sets: finance, where this family of tools lives; ad auctions,
+a second field with the same kind of arithmetic; and a real public database.
+
+**Finance (generated).** On first run the program generates a `trades` table
+(date, time, sym, price, size; one million rows; fixed random seed; invented
+ticker symbols) and a small `syms` reference table (sym, sector), and stores
+them in `data/goodward.duckdb`. `just reset-data` regenerates them. This is
+the home ground of q and its relatives, and needs no download.
+
+**Ad auctions (generated).** An `auctions` table of one million rows, a week
+of auctions as a bidder sees them: date, hour, exchange, format, campaign,
+site, device, floor, bid, minwin (the least that would have won), won, paid
+(null when lost), clicked. First-price: a winning bid pays what it bid. Two
+hundred invented sites with a few carrying most of the traffic, four
+exchanges, four devices, twelve campaigns. No real partner, site or
+campaign names.
+
+**Movies (a real public database).** `just fetch-movies` downloads IMDb's
+public non-commercial data files (title basics and title ratings, a few
+hundred megabytes compressed, on the order of ten million titles) into
+`data/downloads/` and imports them as one stored `titles` table: id, kind
+(movie, tvSeries, short, …), title, year, minutes, genres, rating, votes.
+Rating and votes are null for unrated titles. The files are fetched to the
+user's machine for personal use and are never committed or bundled, as
+IMDb's terms require. The import is done by DuckDB from the downloaded
+files; the running console still never reads remote files.
+
+`titles` is deliberately too big to pull whole into the evaluator: it is
+where sending `where kind="movie"` to DuckDB and reading only the mentioned
+columns visibly matters, and `explain` shows why. A query that drags every
+title's text into Haskell may hit the 10-second limit; that is the lesson,
+not a defect.
+
+## The page
+
+One chassis with three views, switched by htmx with `hx-push-url`:
+
+```
+┌ Goodward ───────────────────────────── Console · Learn · Tables ┐
+│  > select avg price by sym from trades                    [Run ⌘↵]   │
+│  ┌ result ─────────────────────┐  ┌ history ───────────────────┐     │
+│  │ sym   price                 │  │ sums 1+til 5               │     │
+│  │ AAA   101.3                 │  │ t: select … from trades    │     │
+│  │ BBB    57.9   … 12 rows     │  └────────────────────────────┘     │
+│  └──────────── 4 ms ───────────┘                                     │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+- **Console.** Expression input; the result is a server-rendered fragment: a
+  table for tables and dictionaries, a line of values for vectors, and a
+  small ECharts line or bar under numeric vectors and two-column results.
+  Each result carries its elapsed time. History is clickable to re-run.
+- **Quick start.** One program (a day's bidding report) taken apart a line
+  at a time, written for a reader who has not programmed and does not know
+  what an ad auction is. Every piece is a link that opens it in the console
+  with the lines it depends on.
+- **Learn.** The game, below.
+- **Tables.** A card per stored table: row count, columns with types, a
+  "query it" link that pre-fills the console.
+
+The stack's rules: litewind, htmx, Alpine and ECharts at pinned versions
+from a CDN with integrity hashes kept in one module; colours in a small
+theme stylesheet of the project's own; no arbitrary-value classes; charts
+hydrated by an inline script in the fragment (dispose, then init, data from
+a JSON blob); every interpolated value escaped. Local assets are embedded
+in the binary.
+
+**Ways of looking.** A learner builds intuition from a picture that matches
+the idea, so four words tag a value with how to draw it: `waves` (lists as
+waves stacked one above the next, the way a string's harmonics are usually
+drawn), `circle` (positions from 0 to 1 round a circle, as a scale is drawn
+round the octave), `grid` (a list of lists as shaded cells, as the Lambdoma
+is drawn) and `ruler` (positions along a line, as stops on a string). The
+value itself is unchanged and is still shown above the picture.
+
+Charts are part of the first build. A chart's data travels in the fragment's
+JSON blob, thinned to at most 2,000 points with the full count shown.
+
+## The game
+
+Forty-five puzzles in six chapters. Two were added after the first build:
+Ciphers (letters, codes, a Caesar cipher, trying every shift, counting
+letters, a Vigenère cipher) and Pythagoras and harmony (harmonics,
+intervals as ratios, stacking fifths, a scale from fifths, the comma, two
+notes as one wave, and Kayser's Lambdoma; the examples also give tone
+values in logs to base 2 and cents). The first four:
+
+1. **Arrays.** Small vectors: arithmetic, right-to-left reading, `til`,
+   reduce and scan, `where`, sorting, `group`.
+2. **A trading day.** The `trades` table, with the questions the tools are
+   actually used for: volume by symbol, volume-weighted average price,
+   high/low/open/close per symbol per day, running maximum and drawdown,
+   returns from `deltas`, biggest trades, volume by sector through a join
+   with `syms`.
+3. **An ad exchange day.** The `auctions` table: win rate by exchange, spend
+   by campaign, click-through rate and cost per click by format, spend
+   accumulated through the day, what was paid beyond the least that would
+   have won, the win rate against the bid in 50-cent steps, and the share of
+   wins a 10% lower bid would have kept.
+4. **The movie database.** The `titles` table: films per decade, best-rated
+   films with enough votes, how running times changed over the years, genre
+   counts with `like`, reading an `explain` to see what DuckDB did. This
+   chapter shows a "run `just fetch-movies` to unlock" card until the table
+   exists.
+
+Chapter 4 targets are computed from whatever snapshot was downloaded, by
+running each puzzle's reference answer, rather than stored as fixed values.
+
+Each puzzle shows a short explanation, the data, and the
+target result. The player types an expression; the server evaluates it and
+compares the value with the expected value. A wrong answer shows the
+player's result beside the target. Each puzzle has one hint and, after three
+tries, a reveal. Solving one unlocks the next. Progress is stored in the
+DuckDB file. Puzzles are data (a Haskell list), and a test proves every
+puzzle's reference answer produces its target.
+
+## Chance, made repeatable
+
+Buying in auctions leans on chance, and the console's examples show three
+cases of it with a seeded `rand`: picking at random in proportion to a
+score (scores 1, 3 and 9 are picked about 1, 3 and 9 times in 13, and a
+zero score never), spreading a bid at random around a base price, and
+seeing where winning prices cluster. Because a seed always gives the same
+numbers, a simulation here can be repeated exactly and checked in a test.
+
+## Standing target: The Little Learner
+
+A student should be able to work through *The Little Learner* (Friedman and
+Mendhekar) in this environment in place of the book's Scheme. What that
+needs, against what exists:
+
+- lists of lists of numbers to any depth, and arithmetic that reaches
+  through them: present;
+- functions as values, functions that return functions and remember the
+  names of where they were made, and repetition (`revise` in the book is the
+  repeat form of `/` here): present;
+- a gradient operator: `grad[f;point]` is present and estimates each slope
+  by nudging one number up and down. The book builds automatic
+  differentiation, which is exact and far cheaper for many numbers; that is
+  still to do;
+- `shape` and `rank`: present;
+- the book's later tools (random tensors, layers, a correlation layer) are
+  each a short function once the above are in.
+
+`examples/learner.txt` follows the book's order as a checked companion:
+line, shapes, loss, slope, descent, a curve, a plane, batches, momentum,
+the two further ways of stepping, and a three-unit network. All of it runs
+in about a second.
+
+A second, larger target is *Dive into Deep Learning*. Its early chapters
+(linear and softmax regression, small multilayer networks) rest on the
+same groundwork. Its later ones (convolutional and recurrent networks,
+attention) need two things this language does not have: exact automatic
+differentiation, because nudging costs two evaluations for every number
+being learned, and fast matrix products. Those are the next steps on this
+path, not small additions.
+
+## Next steps for the planner
+
+Kept naive on purpose. Two cheap steps up, taken from the array-database
+literature (SciHadoop's chunk-wise processing; skew-aware join planning):
+
+1. **Chunked scans with partial aggregates.** Fold `sum`, `count`, `min`,
+   `max` and `avg` chunk by chunk as DuckDB hands chunks over, so a query
+   over all of `titles` no longer needs every row in memory and the
+   20,000,000-cell limit goes away for these aggregates.
+2. **Statistics-driven strategy.** Ask DuckDB for a key's distinct count and
+   heaviest values, then choose between dense bucketing (what runs now, good
+   for twenty symbols) and a hash or sort path for keys with many values,
+   where evaluating each group separately is slow. The same statistics pick
+   the join strategy for `lj`.
+
+## Structure
+
+```
+goodward/
+  devenv.nix  devenv.yaml  justfile  goodward.cabal
+  src/Array/Types.hs      values and the syntax tree
+  src/Array/Value.hs      nulls, match, rendering
+  src/Array/Parse.hs      text → syntax tree
+  src/Array/Prim.hs       the primitive table
+  src/Array/Eval.hs       evaluator, adverbs, lambdas
+  src/Array/Query.hs      select/update planning and running
+  src/Array/Store/…       storage interface; memory and DuckDB
+  src/Array/Sample.hs     generated tables, movie import
+  src/Array/Puzzles.hs    puzzle definitions and checking
+  src/Web/…               routes, pages, fragments, assets
+  app/Main.hs
+  test/…
+  docs/design.md
+```
+
+`Parse`, `Eval` and `Query` do no I/O except through a small interface that
+`Store` implements, so they are tested without a database.
+
+One process, one session held in memory, bound to `127.0.0.1` only, port
+from `PORT` (default 8080).
+
+## Packaging
+
+`just package` builds with Nix and leaves `result/bin/goodward`, which
+runs outside the shell and creates its data file on first start. It is an
+ordinary Nix build: it links to DuckDB in the Nix store, so it runs on a
+machine with Nix, not anywhere. Apple-silicon macOS is the required
+platform; Linux should work and is not tested. A container
+image is a possible follow-up, not part of this build.
+
+## Decisions, and why
+
+- ASCII words and symbols rather than glyphs.
+- The kernel glyph table above: ksimple's six glyphs keep its meanings
+  except dyadic `!`, which makes a dictionary (as in q) rather than modulo.
+- q as the main model for syntax (right to left, `select … by … from`).
+- The Polars reference is honoured as query planning with `explain`, not as
+  a Polars dependency (it has no usable Haskell binding).
+- The finance data is generated; the real public database is IMDb's movie
+  files, chosen over music and books because they load as two flat files.
+  MusicBrainz and Open Library ship as much larger database dumps.
+- The movie data is an optional download, so the first run works offline
+  apart from the CDN assets.
+- Nulls follow the SQL comparison rule rather than q's.
+- Unsupported column types fail a `load` rather than being converted.
+- `load` is local files only.
+- The packaged binary is a Nix build, not a relocatable one.
+- The read limit became 64,000,000 weighted cells with a text cell counting
+  as eight, after review: twenty million text cells would not fit the time
+  or memory the limit is there to protect.
+- The web console refuses requests not addressed to this machine and posts
+  not sent by its own page, so another site open in the same browser cannot
+  drive it.
+- "Interactive" means under 500 ms for a grouped average over the sample
+  table, with grouping done in Haskell.
+- Game answers are checked by value and shape (`~`), not by how they were
+  written.
+- Aggregates that skip nulls (`sum avg min max med dev sums maxs mins`) are
+  native rather than prelude definitions, because a fold of `+` carries a
+  null through. The prelude words are `til key count first where reverse
+  group iasc idesc not distinct asc desc enlist floor neg`.
+- `-1 2` is the two-item vector, as in k; write `-(1 2)` to negate.
+- The language is defined by `spec/conformance.txt`, a file of
+  `expression => expected` lines run by `just check`. An implementation is
+  this language if that file passes, in the way a Shen port is certified by
+  its kernel's test suite. q and k are where many names and shapes come
+  from, but q has no specification and nothing here was checked against its
+  documentation; earlier wording in this document that says "as in q" means
+  "as remembered from q". Where they differ, the conformance file counts.

@@ -1,0 +1,1030 @@
+{- | The primitives: one table, two meanings per name.
+
+After ksimple: each glyph has a monadic and a dyadic meaning ('monad' and
+'dyad', as its @f[]@ and @F[]@); one function builds a result of n items
+('build', its @r(n,e)@); and atoms are extended against vectors in exactly
+one place ('lift2', the cases of its @Add@). No element-wise verb looks at
+whether its arguments are atoms or vectors.
+-}
+module Array.Prim (
+    Prim (..),
+    R,
+    prims,
+    bad,
+    build,
+    lift1,
+    lift2,
+    cmpCols,
+    groupIds,
+    groupIndices,
+    combineIds,
+    gatherValue,
+    tableGather,
+    indexValue,
+    sortIndices,
+    vectorLimit,
+    chooseValue,
+) where
+
+import Array.Error
+import Array.Store.Api
+import Array.Value
+import Control.Monad (foldM, unless, when, zipWithM)
+import Control.Monad.ST (runST)
+import Data.HashMap.Strict qualified as HM
+import Data.Hashable (Hashable)
+import Data.Int (Int32, Int64)
+import Data.Map.Strict qualified as M
+import Data.Maybe (fromMaybe)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Vector qualified as V
+import Data.Vector.Algorithms.Merge qualified as Merge
+import Data.Vector.Unboxed qualified as U
+import Data.Vector.Unboxed.Mutable qualified as UM
+import Data.Word (Word64)
+import GHC.Float (castDoubleToWord64)
+import System.Random.SplitMix (mkSMGen, nextDouble)
+
+type R = Either EvalError
+
+data Prim = Prim
+    { monad :: Maybe (Value -> R Value)
+    , dyad :: Maybe (Value -> Value -> R Value)
+    }
+
+-- | @kind verb: clause@, e.g. @length +: 3 against 2@.
+bad :: ErrKind -> Text -> Text -> R a
+bad k verb clause = Left (err k (verb <> ": " <> clause))
+
+-- | A vector longer than this is refused.
+vectorLimit :: Int
+vectorLimit = 50000000
+
+-- | The vector of n items given by f at each index.
+build :: (U.Unbox a) => Int -> (Int -> a) -> U.Vector a
+build = U.generate
+
+-- Shapes --------------------------------------------------------------------
+
+-- | An atom seen as a one-item column, or a vector.
+data Shaped = Atom Column | Vec Column
+
+shape :: Value -> Maybe Shaped
+shape v = case v of
+    VVec c -> Just (Vec c)
+    VInt _ -> one
+    VFloat _ -> one
+    VBool _ -> one
+    VText _ -> one
+    VDate _ -> one
+    VTime _ -> one
+    _ -> Nothing
+  where
+    one = Just (Atom (colReplicate 1 v))
+
+stretch :: Int -> Column -> Column
+stretch n c = colGather c (U.replicate n 0)
+
+{- | Apply a column function to an atom, a vector, or each item of a list or
+dictionary.
+-}
+lift1 :: Text -> (Column -> R Column) -> Value -> R Value
+lift1 verb k v = case v of
+    VList xs -> mkList <$> mapM (lift1 verb k) (V.toList xs)
+    VDict ks vs -> VDict ks <$> lift1 verb k vs
+    _ -> case shape v of
+        Just (Atom c) -> (`colIndex` 0) <$> k c
+        Just (Vec c) -> VVec <$> k c
+        Nothing -> bad TypeErr verb ("no meaning for a " <> typeName v)
+
+{- | Apply a function of two equal-length columns to any pairing of atoms and
+vectors; an atom is extended to the other side's length.
+-}
+lift2 :: Text -> (Column -> Column -> R Column) -> Value -> Value -> R Value
+lift2 verb k x y = case (x, y) of
+    (VDict kx vx, VDict _ vy) -> VDict kx <$> lift2 verb k vx vy
+    (VDict kx vx, _) -> VDict kx <$> lift2 verb k vx y
+    (_, VDict ky vy) -> VDict ky <$> lift2 verb k x vy
+    _ -> case (shape x, shape y) of
+        (Just (Atom a), Just (Atom b)) -> (`colIndex` 0) <$> k a b
+        -- one value against many: the single value is handed over as it is,
+        -- and the column function spreads it (see 'bz'), with no copying
+        (Just (Atom a), Just (Vec b)) -> VVec <$> k a b
+        (Just (Vec a), Just (Atom b)) -> VVec <$> k a b
+        (Just (Vec a), Just (Vec b))
+            | colLen a == colLen b -> VVec <$> k a b
+            | otherwise -> mismatch (colLen a) (colLen b)
+        _ -> case (x, y) of
+            (VList _, _) | scalar y -> mkList <$> mapM (\e -> lift2 verb k e y) (items x)
+            (_, VList _) | scalar x -> mkList <$> mapM (lift2 verb k x) (items y)
+            (VList _, _) | listy y -> pairwise
+            (_, VList _) | listy x -> pairwise
+            _ -> bad TypeErr verb (typeName x <> " against " <> typeName y)
+  where
+    scalar v = case shape v of Just (Atom _) -> True; _ -> False
+    listy = \case VList _ -> True; VVec _ -> True; _ -> False
+    mismatch a b = bad LengthErr verb (T.pack (show a) <> " against " <> T.pack (show b))
+    pairwise =
+        let xs = items x; ys = items y
+         in if length xs == length ys then mkList <$> zipWithM (lift2 verb k) xs ys else mismatch (length xs) (length ys)
+
+{- | Pair two lists item by item. Where one of them is a single value, pair
+that value with every item of the other. Every column function given to
+'lift2' is built on this, which is what lets one number meet a million
+without first being copied a million times.
+-}
+bz :: (U.Unbox a, U.Unbox b, U.Unbox c) => (a -> b -> c) -> U.Vector a -> U.Vector b -> U.Vector c
+bz f x y
+    | U.length x == 1 && U.length y /= 1 = let a = U.unsafeHead x in U.map (f a) y
+    | U.length y == 1 && U.length x /= 1 = let b = U.unsafeHead y in U.map (`f` b) x
+    | otherwise = U.zipWith f x y
+{-# INLINE bz #-}
+
+-- | Item i of a list of texts, where a single text stands for every item.
+spread :: V.Vector Text -> Int -> Text
+spread v i = if V.length v == 1 then V.unsafeHead v else V.unsafeIndex v i
+{-# INLINE spread #-}
+
+-- Element-wise kernels ------------------------------------------------------
+
+data Num2 = Ints (U.Vector Int64) | Floats (U.Vector Double)
+
+numeric :: Column -> Maybe Num2
+numeric = \case
+    CInt v -> Just (Ints v)
+    CFloat v -> Just (Floats v)
+    CBool v -> Just (Ints (U.map (\b -> if b then 1 else 0) v))
+    _ -> Nothing
+
+toFloats :: Num2 -> U.Vector Double
+toFloats = \case
+    Ints v -> U.map (\n -> if n == nullInt then nullFloat else fromIntegral n) v
+    Floats v -> v
+
+typesOf :: Column -> Column -> Text
+typesOf a b = typeName (VVec a) <> " against " <> typeName (VVec b)
+
+intOp :: (Int64 -> Int64 -> Int64) -> Int64 -> Int64 -> Int64
+intOp f p q = if p == nullInt || q == nullInt then nullInt else f p q
+{-# INLINE intOp #-}
+
+arith :: Text -> (Int64 -> Int64 -> Int64) -> (Double -> Double -> Double) -> Column -> Column -> R Column
+arith verb fi ff a b = case (numeric a, numeric b) of
+    (Just (Ints x), Just (Ints y)) -> Right (CInt (bz (intOp fi) x y))
+    (Just x, Just y) -> Right (CFloat (bz ff (toFloats x) (toFloats y)))
+    _ -> bad TypeErr verb (typesOf a b)
+
+-- | Adding to dates and times: a date plus days, a time plus milliseconds.
+addCols :: Column -> Column -> R Column
+addCols a b = case (a, b) of
+    (CDate x, CInt y) -> Right (CDate (bz shift x y))
+    (CInt x, CDate y) -> Right (CDate (bz shift y x))
+    (CTime x, CInt y) -> Right (CTime (bz shift x y))
+    (CInt x, CTime y) -> Right (CTime (bz shift y x))
+    _ -> arith "+" (+) (+) a b
+  where
+    shift :: Int32 -> Int64 -> Int32
+    shift d n = if d == minBound || n == nullInt then minBound else d + fromIntegral n
+
+negCol :: Column -> R Column
+negCol = \case
+    CInt v -> Right (CInt (U.map (\n -> if n == nullInt then n else negate n) v))
+    CFloat v -> Right (CFloat (U.map negate v))
+    CBool v -> Right (CInt (U.map (\b -> if b then -1 else 0) v))
+    c -> bad TypeErr "-" ("no meaning for " <> typeName (VVec c))
+
+{- | Subtraction is addition of the negation; only the difference of two
+dates or two times has a meaning of its own.
+-}
+subValue :: Value -> Value -> R Value
+subValue x y = case (shape x, shape y) of
+    (Just a, Just b) | temporal (col a) && temporal (col b) -> lift2 "-" diff x y
+    _ -> lift1 "-" negCol y >>= lift2 "-" addCols x
+  where
+    col = \case Atom c -> c; Vec c -> c
+    temporal = \case CDate _ -> True; CTime _ -> True; _ -> False
+    diff a b = case (a, b) of
+        (CDate p, CDate q) -> Right (CInt (bz gap p q))
+        (CTime p, CTime q) -> Right (CInt (bz gap p q))
+        _ -> bad TypeErr "-" (typesOf a b)
+    gap :: Int32 -> Int32 -> Int64
+    gap p q = if p == minBound || q == minBound then nullInt else fromIntegral p - fromIntegral q
+
+divCols :: Column -> Column -> R Column
+divCols a b = case (numeric a, numeric b) of
+    (Just x, Just y) -> Right (CFloat (bz (\p q -> if q == 0 then nullFloat else p / q) (toFloats x) (toFloats y)))
+    _ -> bad TypeErr "%" (typesOf a b)
+
+intDivCols :: Text -> (Int64 -> Int64 -> Int64) -> Column -> Column -> R Column
+intDivCols verb f a b = case (numeric a, numeric b) of
+    (Just (Ints x), Just (Ints y)) -> Right (CInt (bz (\p q -> if q == 0 then nullInt else intOp f p q) x y))
+    _ -> bad TypeErr verb (typesOf a b)
+
+-- | Least or greatest of two; on booleans, and / or.
+extreme :: Text -> Bool -> Column -> Column -> R Column
+extreme verb least a b = case (a, b) of
+    (CBool x, CBool y) -> Right (CBool (bz (if least then (&&) else (||)) x y))
+    (CDate x, CDate y) -> Right (CDate (bz pickNull x y))
+    (CTime x, CTime y) -> Right (CTime (bz pickNull x y))
+    _ -> arith verb (pick :: Int64 -> Int64 -> Int64) pickF a b
+  where
+    pick :: (Ord a) => a -> a -> a
+    pick = if least then min else max
+    pickF p q = if isNaN p || isNaN q then nullFloat else pick p q
+    pickNull :: Int32 -> Int32 -> Int32
+    pickNull p q = if p == minBound || q == minBound then minBound else pick p q
+
+-- | Comparison. Anything compared with a null is false.
+cmpCols :: CmpOp -> Column -> Column -> R Column
+cmpCols op a b = case (a, b) of
+    (CText x, CText y) -> Right (CBool (U.generate (max (V.length x) (V.length y) `min` (if V.null x || V.null y then 0 else maxBound)) (\i -> let p = spread x i; q = spread y i in not (T.null p) && not (T.null q) && test p q)))
+    (CBool x, CBool y) -> Right (CBool (bz test x y))
+    (CDate x, CDate y) -> Right (CBool (bz (guarded minBound) x y))
+    (CTime x, CTime y) -> Right (CBool (bz (guarded minBound) x y))
+    _ -> case (numeric a, numeric b) of
+        (Just (Ints x), Just (Ints y)) -> Right (CBool (bz (guarded nullInt) x y))
+        (Just x, Just y) -> Right (CBool (bz (\p q -> not (isNaN p) && not (isNaN q) && test p q) (toFloats x) (toFloats y)))
+        _ -> bad TypeErr (cmpSymbol op) (typesOf a b)
+  where
+    test :: (Ord a) => a -> a -> Bool
+    test = case op of
+        OpEq -> (==)
+        OpNe -> (/=)
+        OpLt -> (<)
+        OpGt -> (>)
+        OpLe -> (<=)
+        OpGe -> (>=)
+    guarded :: (Ord a) => a -> a -> a -> Bool
+    guarded nul p q = p /= nul && q /= nul && test p q
+
+notCol :: Column -> R Column
+notCol = \case
+    CBool v -> Right (CBool (U.map not v))
+    CInt v -> Right (CBool (U.map (== 0) v))
+    c -> bad TypeErr "~" ("no meaning for " <> typeName (VVec c))
+
+floorCol :: Column -> R Column
+floorCol = \case
+    CInt v -> Right (CInt v)
+    CFloat v -> Right (CInt (U.map (\d -> if isNaN d then nullInt else floor d) v))
+    c -> bad TypeErr "_" ("no meaning for " <> typeName (VVec c))
+
+nullCol :: Column -> R Column
+nullCol c = Right . CBool $ case c of
+    CInt v -> U.map (== nullInt) v
+    CFloat v -> U.map isNaN v
+    CBool v -> U.map (const False) v
+    CText v -> U.generate (V.length v) (T.null . (v V.!))
+    CDate v -> U.map (== minBound) v
+    CTime v -> U.map (== minBound) v
+
+likeCol :: Column -> Column -> R Column
+likeCol a b = case (a, b) of
+    (CText x, CText p) -> Right (CBool (U.generate (max (V.length x) (V.length p) `min` (if V.null x || V.null p then 0 else maxBound)) (\i -> glob (T.unpack (spread p i)) (T.unpack (spread x i)))))
+    _ -> bad TypeErr "like" (typesOf a b)
+
+-- | Match with @*@ (any run) and @?@ (any one character).
+glob :: String -> String -> Bool
+glob = go Nothing
+  where
+    -- Remember only the last star: on a mismatch, let it take one more
+    -- character and carry on from there. Time is pattern length times text
+    -- length at worst, however many stars there are.
+    go :: Maybe (String, String) -> String -> String -> Bool
+    go _ ('*' : ps) s = go (Just (ps, s)) ps s
+    go star (p : ps) (c : s) | p == '?' || p == c = go star ps s
+    go _ [] [] = True
+    go (Just (ps, _ : rest)) _ _ = go (Just (ps, rest)) ps rest
+    go _ _ _ = False
+
+-- Order and grouping --------------------------------------------------------
+
+{- | Row numbers in ascending (or descending) order of the column; ties keep
+their original order. Nulls sort lowest.
+-}
+sortIndices :: Bool -> Column -> U.Vector Int
+sortIndices ascending c = case c of
+    CInt v -> by (U.unsafeIndex v)
+    CFloat v -> by (floatKey . U.unsafeIndex v)
+    CBool v -> by (U.unsafeIndex v)
+    CText v -> by (V.unsafeIndex v)
+    CDate v -> by (U.unsafeIndex v)
+    CTime v -> by (U.unsafeIndex v)
+  where
+    by :: (Ord k) => (Int -> k) -> U.Vector Int
+    by key =
+        let order i j = if ascending then compare (key i) (key j) else compare (key j) (key i)
+         in U.modify (Merge.sortBy order) (U.enumFromN 0 (colLen c))
+    floatKey d = if isNaN d then (False, 0) else (True, d)
+
+{- | For each row, the number of its group; groups are numbered in order of
+first appearance. Also the row where each group first appears.
+-}
+groupIds :: Column -> (U.Vector Int, U.Vector Int)
+groupIds = \case
+    CInt v -> hashed (U.unsafeIndex v) (U.length v)
+    CFloat v -> hashed (castDoubleToWord64 . canon . U.unsafeIndex v) (U.length v)
+    CBool v -> hashed (U.unsafeIndex v) (U.length v)
+    CText v -> hashed (V.unsafeIndex v) (V.length v)
+    CDate v -> hashed (U.unsafeIndex v) (U.length v)
+    CTime v -> hashed (U.unsafeIndex v) (U.length v)
+  where
+    canon d = if isNaN d then nullFloat else if d == 0 then 0 else d
+    -- one pass, writing each row's group number straight into place
+    hashed :: (Hashable k) => (Int -> k) -> Int -> (U.Vector Int, U.Vector Int)
+    hashed key n = runST $ do
+        ids <- UM.new n
+        let go !i !seen !firsts !ngroups
+                | i == n = pure firsts
+                | otherwise =
+                    let k = key i
+                     in case HM.lookup k seen of
+                            Just g -> UM.unsafeWrite ids i g >> go (i + 1) seen firsts ngroups
+                            Nothing -> UM.unsafeWrite ids i ngroups >> go (i + 1) (HM.insert k ngroups seen) (i : firsts) (ngroups + 1)
+        firsts <- go 0 HM.empty [] (0 :: Int)
+        done <- U.unsafeFreeze ids
+        pure (done, U.fromList (reverse firsts))
+
+-- | Group numbers for rows grouped by two keys at once.
+combineIds :: (U.Vector Int, U.Vector Int) -> (U.Vector Int, U.Vector Int) -> (U.Vector Int, U.Vector Int)
+combineIds (a, _) (b, fb) =
+    let nb = fromIntegral (max 1 (U.length fb)) :: Int64
+     in groupIds (CInt (U.zipWith (\p q -> fromIntegral p * nb + fromIntegral q) a b))
+
+-- | The rows of each group, given every row's group number.
+groupIndices :: Int -> U.Vector Int -> V.Vector (U.Vector Int)
+groupIndices ngroups ids = runST $ do
+    counts <- UM.replicate ngroups (0 :: Int)
+    U.forM_ ids $ \g -> UM.unsafeModify counts (+ 1) g
+    sizes <- U.freeze counts
+    let starts = U.prescanl' (+) 0 sizes
+    next <- U.thaw starts
+    out <- UM.new (U.length ids)
+    U.iforM_ ids $ \row g -> do
+        p <- UM.unsafeRead next g
+        UM.unsafeWrite out p row
+        UM.unsafeWrite next g (p + 1)
+    flat <- U.unsafeFreeze out
+    pure (V.generate ngroups (\g -> U.slice (starts U.! g) (sizes U.! g) flat))
+
+-- Structure -----------------------------------------------------------------
+
+tableGather :: Table -> U.Vector Int -> Table
+tableGather (Table cs) ix = Table [(n, colGather c ix) | (n, c) <- cs]
+
+-- | Pick items by position from anything with items.
+gatherValue :: Value -> U.Vector Int -> Value
+gatherValue v ix = case v of
+    VVec c -> VVec (colGather c ix)
+    VList xs -> mkList [fromMaybe (VList V.empty) (xs V.!? i) | i <- U.toList ix]
+    VTable t -> VTable (tableGather t ix)
+    VDict k x -> VDict (gatherValue k ix) (gatherValue x ix)
+    atom -> mkList (replicate (U.length ix) atom)
+
+-- | @x\@i@: an item, items, a dictionary value, a table row or column.
+indexValue :: Value -> Value -> R Value
+indexValue x i = case (x, i) of
+    (VTable (Table cs), VText name) -> maybe (bad NameErr "@" ("no column " <> name)) (Right . VVec) (lookup name cs)
+    (VTable t@(Table cs), VInt n) -> Right (VDict (VVec (CText (V.fromList (map fst cs)))) (mkList (items1 (tableGather t (U.singleton (fromIntegral n))))))
+    (VDict k v, _) -> do
+        pos <- findValue k i
+        indexValue v pos
+    (_, VInt n) -> Right $ case x of
+        VVec c -> colIndex c (fromIntegral n)
+        VList xs -> fromMaybe (VList V.empty) (xs V.!? fromIntegral n)
+        atom -> atom
+    (_, VVec (CInt ns)) -> Right (gatherValue x (U.map fromIntegral ns))
+    (_, VVec (CBool _)) -> bad TypeErr "@" "index with whole numbers; use & to turn booleans into positions"
+    (_, VList is) -> mkList <$> mapM (indexValue x) (V.toList is)
+    _ -> bad TypeErr "@" (typeName x <> " indexed by " <> typeName i)
+  where
+    items1 (Table cs) = [colIndex c 0 | (_, c) <- cs]
+
+-- | @x?y@: where each item of y first appears in x; the count of x if never.
+findValue :: Value -> Value -> R Value
+findValue x y = case (x, shape y) of
+    -- vectors of one type: number the distinct values of both together, so
+    -- each lookup is a table read rather than a walk along x
+    (VVec xc, Just sy)
+        | Just both <- colConcat xc (col sy)
+        , Right (CBool missing) <- nullCol (col sy) ->
+            let nx = colLen xc
+                (ids, firsts) = groupIds both
+                at j =
+                    let f = firsts U.! (ids U.! (nx + j))
+                     in if f < nx && not (missing U.! j) then fromIntegral f else fromIntegral nx
+                found = build (colLen (col sy)) at
+             in Right (case sy of Atom _ -> VInt (U.head found); Vec _ -> VVec (CInt found))
+    (_, Just (Atom _)) -> VInt <$> one y
+    _ -> case items y of
+        [] -> Right (VVec (CInt U.empty))
+        ys -> mkList . map VInt <$> mapM one ys
+  where
+    col = \case Atom c -> c; Vec c -> c
+    xs = items x
+    one v = Right (fromIntegral (length (takeWhile (not . same v) xs)))
+    same v w = not (isNullAtom v) && matchValue v w
+
+takeValue :: Value -> Value -> R Value
+takeValue n x = case n of
+    VInt k
+        | abs k > fromIntegral vectorLimit -> bad LimitErr "#" "more than 50,000,000 items"
+        | otherwise ->
+            let len = countValue x
+                m = fromIntegral (abs k) :: Int
+                ix
+                    | len == 0 = U.replicate m (-1)
+                    | k >= 0 = build m (`mod` len)
+                    | otherwise = build m (\i -> (len - (m `mod` len) + i) `mod` len)
+             in Right (gatherValue x ix)
+    _ -> bad TypeErr "#" "the left side is how many to take"
+
+dropValue :: Value -> Value -> R Value
+dropValue n x = case n of
+    VInt k ->
+        let len = countValue x
+            m = min len (fromIntegral (abs k))
+            ix = if k >= 0 then U.enumFromN m (len - m) else U.enumFromN 0 (len - m)
+         in Right (gatherValue x ix)
+    _ -> bad TypeErr "_" "the left side is how many to drop"
+
+joinValue :: Value -> Value -> R Value
+joinValue x y = case (x, y) of
+    _ | countValue x + countValue y > vectorLimit -> bad LimitErr "," "more than 50,000,000 items"
+    (VTable (Table a), VTable (Table b))
+        | map fst a == map fst b -> case zipWithM (\(n, p) (_, q) -> (,) n <$> colConcat p q) a b of
+            Just cs -> Right (VTable (Table cs))
+            Nothing -> bad TypeErr "," "the tables' column types differ"
+        | otherwise -> bad TypeErr "," "the tables' columns differ"
+    _ -> case (shape x, shape y) of
+        (Just a, Just b) | Just c <- colConcat (col a) (col b) -> Right (VVec c)
+        _ -> Right (mkList (itemsOf x <> itemsOf y))
+  where
+    col = \case Atom c -> c; Vec c -> c
+    itemsOf v = case v of VVec _ -> items v; VList _ -> items v; _ -> [v]
+
+reverseValue :: Value -> R Value
+reverseValue v = let n = countValue v in Right (if isAtom v then v else gatherValue v (build n (\i -> n - 1 - i)))
+
+firstValue :: Value -> R Value
+firstValue v = case v of
+    VVec _ -> indexValue v (VInt 0)
+    VList _ -> indexValue v (VInt 0)
+    VDict _ x -> firstValue x
+    VTable _ -> indexValue v (VInt 0)
+    atom -> Right atom
+
+lastValue :: Value -> R Value
+lastValue v = case v of
+    VDict _ x -> lastValue x
+    _ | isAtom v -> Right v
+    _ -> indexValue v (VInt (fromIntegral (countValue v - 1)))
+
+vectorOnly :: Text -> (Column -> R Value) -> Value -> R Value
+vectorOnly verb f = \case
+    VVec c -> f c
+    VList xs | V.null xs -> f (CInt U.empty)
+    VDict _ v -> vectorOnly verb f v
+    v
+        | Just (Atom c) <- shape v -> f c
+        | otherwise -> bad RankErr verb ("needs a vector, not a " <> typeName v)
+
+whereValue :: Value -> R Value
+whereValue = vectorOnly "&" $ \case
+    CBool v -> Right (VVec (CInt (U.map fromIntegral (U.findIndices id v))))
+    c -> bad TypeErr "&" ("needs booleans, not " <> typeName (VVec c))
+
+groupValue :: Value -> R Value
+groupValue = vectorOnly "=" $ \c ->
+    let (ids, firsts) = groupIds c
+        groups = groupIndices (U.length firsts) ids
+     in Right (VDict (VVec (colGather c firsts)) (VList (V.map (VVec . CInt . U.map fromIntegral) groups)))
+
+distinctValue :: Value -> R Value
+distinctValue = vectorOnly "?" $ \c -> Right (VVec (colGather c (snd (groupIds c))))
+
+gradeValue :: Text -> Bool -> Value -> R Value
+gradeValue verb ascending = vectorOnly verb $ \c -> Right (VVec (CInt (U.map fromIntegral (sortIndices ascending c))))
+
+ascValue :: Value -> R Value
+ascValue = vectorOnly "^" $ \c -> Right (VVec (colGather c (sortIndices True c)))
+
+tilValue :: Value -> R Value
+tilValue = \case
+    VInt n
+        | n < 0 -> bad TypeErr "!" "needs a count of zero or more"
+        | n > fromIntegral vectorLimit -> bad LimitErr "!" "more than 50,000,000 items"
+        | otherwise -> Right (VVec (CInt (build (fromIntegral n) fromIntegral)))
+    VDict k _ -> Right k
+    v -> bad TypeErr "!" ("needs a whole number, not a " <> typeName v)
+
+dictValue :: Value -> Value -> R Value
+dictValue k v
+    | isAtom k && isAtom v = Right (VDict (mkList [k]) (mkList [v]))
+    | countValue k == countValue v = Right (VDict k v)
+    | otherwise = bad LengthErr "!" (T.pack (show (countValue k)) <> " keys against " <> T.pack (show (countValue v)) <> " values")
+
+inValue :: Value -> Value -> R Value
+inValue x y = do
+    pos <- findValue y x
+    lift2 "in" (cmpCols OpLt) pos (VInt (fromIntegral (countValue y)))
+
+-- Aggregates and running verbs ----------------------------------------------
+
+sumValue :: Value -> R Value
+sumValue = vectorOnly "sum" $ \case
+    CInt v -> Right (VInt (U.foldl' (\a n -> if n == nullInt then a else a + n) 0 v))
+    CFloat v -> Right (VFloat (U.foldl' (\a d -> if isNaN d then a else a + d) 0 v))
+    CBool v -> Right (VInt (fromIntegral (U.length (U.filter id v))))
+    c -> bad TypeErr "sum" ("no meaning for " <> typeName (VVec c))
+
+present :: Column -> Maybe (U.Vector Double)
+present c = U.filter (not . isNaN) . toFloats <$> numeric c
+
+avgValue :: Value -> R Value
+avgValue = vectorOnly "avg" $ \c -> case present c of
+    Just v -> Right (VFloat (if U.null v then nullFloat else U.sum v / fromIntegral (U.length v)))
+    Nothing -> bad TypeErr "avg" ("no meaning for " <> typeName (VVec c))
+
+devValue :: Value -> R Value
+devValue = vectorOnly "dev" $ \c -> case present c of
+    Just v
+        | U.null v -> Right (VFloat nullFloat)
+        | otherwise ->
+            let n = fromIntegral (U.length v); m = U.sum v / n
+             in Right (VFloat (sqrt (U.sum (U.map (\d -> (d - m) * (d - m)) v) / n)))
+    Nothing -> bad TypeErr "dev" ("no meaning for " <> typeName (VVec c))
+
+medValue :: Value -> R Value
+medValue = vectorOnly "med" $ \c -> case present c of
+    Just v
+        | U.null v -> Right (VFloat nullFloat)
+        | otherwise ->
+            let s = U.modify Merge.sort v; n = U.length s
+             in Right (VFloat (if odd n then s U.! (n `div` 2) else (s U.! (n `div` 2 - 1) + s U.! (n `div` 2)) / 2))
+    Nothing -> bad TypeErr "med" ("no meaning for " <> typeName (VVec c))
+
+-- | Least or greatest item, skipping nulls; null when nothing is left.
+extremeValue :: Text -> Bool -> Value -> R Value
+extremeValue verb least = vectorOnly verb $ \c -> Right $ case c of
+    CInt v -> VInt (pickU nullInt (U.filter (/= nullInt) v))
+    CFloat v -> VFloat (pickU nullFloat (U.filter (not . isNaN) v))
+    CBool v -> VBool (if least then U.and v else U.or v)
+    CText v -> VText (let w = V.filter (not . T.null) v in if V.null w then nullText else (if least then V.minimum else V.maximum) w)
+    CDate v -> VDate (pickU nullDate (U.filter (/= nullDate) v))
+    CTime v -> VTime (pickU nullTime (U.filter (/= nullTime) v))
+  where
+    pickU :: (U.Unbox a, Ord a) => a -> U.Vector a -> a
+    pickU nul v = if U.null v then nul else (if least then U.minimum else U.maximum) v
+
+-- | A running total, least or greatest; a null leaves the running value as it was.
+running :: Text -> (forall a. (Ord a, Num a) => a -> a -> a) -> Value -> R Value
+running verb f = vectorOnly verb $ \case
+    CInt v -> Right (VVec (CInt (U.postscanl' (\a n -> if n == nullInt then a else if a == nullInt then n else f a n) nullInt v)))
+    CFloat v -> Right (VVec (CFloat (U.postscanl' (\a d -> if isNaN d then a else if isNaN a then d else f a d) nullFloat v)))
+    c -> bad TypeErr verb ("no meaning for " <> typeName (VVec c))
+
+sumsValue :: Value -> R Value
+sumsValue = vectorOnly "sums" $ \case
+    CInt v -> Right (VVec (CInt (U.postscanl' (\a n -> if n == nullInt then a else a + n) 0 v)))
+    CFloat v -> Right (VVec (CFloat (U.postscanl' (\a d -> if isNaN d then a else a + d) 0 v)))
+    c -> bad TypeErr "sums" ("no meaning for " <> typeName (VVec c))
+
+shifted :: Int -> Value -> R Value
+shifted by v = if isAtom v then Right v else Right (gatherValue v (build n (\i -> let j = i + by in if j < 0 || j >= n then -1 else j)))
+  where
+    n = countValue v
+
+-- | Each item less the one before it; the first item is kept as it is.
+deltasValue :: Value -> R Value
+deltasValue v = do
+    before <- shifted (-1) v
+    d <- subValue v before
+    case (v, d) of
+        (VVec c, VVec dc) | colLen c > 0 ->
+            Right . VVec $ case colConcat (colReplicate 1 (colIndex c 0)) (colSlice 1 (colLen dc - 1) dc) of
+                Just kept -> kept
+                -- dates and times differ by whole numbers, and nothing comes before the first
+                Nothing -> colGather dc (build (colLen dc) (\i -> if i == 0 then -1 else i))
+        _ -> Right d
+
+-- Tables --------------------------------------------------------------------
+
+flipValue :: Value -> R Value
+flipValue = \case
+    VDict (VVec (CText names)) vals -> do
+        let vs = items vals
+            n = maximum (1 : [colLen c | VVec c <- vs])
+        cols <- mapM (toCol n) vs
+        VTable <$> mkTable (zip (V.toList names) cols)
+    VTable (Table cs) -> Right (VDict (VVec (CText (V.fromList (map fst cs)))) (VList (V.fromList (map (VVec . snd) cs))))
+    v -> bad TypeErr "flip" ("needs a dictionary of columns or a table, not a " <> typeName v)
+  where
+    toCol n = \case
+        VVec c -> Right c
+        v | Just (Atom c) <- shape v -> Right (stretch n c)
+        v -> bad TypeErr "flip" ("a column cannot be a " <> typeName v)
+
+colsValue :: Value -> R Value
+colsValue = \case
+    VTable t -> Right (VVec (CText (V.fromList (tableCols t))))
+    v -> bad TypeErr "cols" ("needs a table, not a " <> typeName v)
+
+metaValue :: Value -> R Value
+metaValue = \case
+    VTable (Table cs) ->
+        Right . VTable $
+            Table
+                [ ("column", CText (V.fromList (map fst cs)))
+                , ("type", CText (V.fromList [T.dropEnd 1 (typeName (VVec c)) | (_, c) <- cs]))
+                ]
+    v -> bad TypeErr "meta" ("needs a table, not a " <> typeName v)
+
+sortTable :: Text -> Bool -> Value -> Value -> R Value
+sortTable verb ascending by v = case (by, v) of
+    (VText name, VTable t@(Table cs)) -> case lookup name cs of
+        Just c -> Right (VTable (tableGather t (sortIndices ascending c)))
+        Nothing -> bad NameErr verb ("no column " <> name)
+    (VVec (CText names), VTable _) -> foldM (\acc name -> sortTable verb ascending (VText name) acc) v (reverse (V.toList names))
+    _ -> bad TypeErr verb "needs a column name on the left and a table on the right"
+
+{- | Left join on every column the two tables share. Each key may appear
+once on the right; rows with no match get nulls.
+-}
+leftJoin :: Value -> Value -> R Value
+leftJoin x y = case (x, y) of
+    (VTable left@(Table lc), VTable (Table rc)) -> do
+        let shared = [n | (n, _) <- lc, n `elem` map fst rc]
+            nl = tableRows left
+        when (null shared) (bad TypeErr "lj" "the tables share no column")
+        keyed <- mapM (\n -> maybe (bad TypeErr "lj" ("column " <> n <> " differs in type")) Right (do a <- lookup n lc; b <- lookup n rc; colConcat a b)) shared
+        let (ids, firsts) = foldl1 combineIds (map groupIds keyed)
+            ngroups = U.length firsts
+            nr = U.length ids - nl
+            rightRow = U.accum (\_ r -> r) (U.replicate ngroups (-1)) [(ids U.! (nl + r), r) | r <- [0 .. nr - 1]]
+            distinctRight = U.length (U.filter (>= 0) rightRow)
+        unless (distinctRight == nr) (bad LengthErr "lj" "a key appears more than once on the right")
+        let pickRows = build nl (\i -> rightRow U.! (ids U.! i))
+            added = [(n, colGather c pickRows) | (n, c) <- rc, n `notElem` shared]
+        Right (VTable (Table (lc <> added)))
+    _ -> bad TypeErr "lj" "needs a table on each side"
+
+{- | @?[test;a;b]@: where the test is true take from a, otherwise from b, item
+by item. With one true-or-false it gives the whole of a or the whole of b.
+-}
+chooseValue :: Value -> Value -> Value -> R Value
+chooseValue c a b = case c of
+    VBool t -> Right (if t then a else b)
+    VVec (CBool ts) -> do
+        let n = U.length ts
+            side v = case shape v of
+                Just (Atom col) -> Right (stretch n col)
+                Just (Vec col)
+                    | colLen col == n -> Right col
+                    | otherwise -> bad LengthErr "?" (T.pack (show (colLen col)) <> " against " <> T.pack (show n))
+                Nothing -> bad TypeErr "?" ("cannot choose from a " <> typeName v)
+        ca <- side a
+        cb <- side b
+        both <- maybe (bad TypeErr "?" "the two choices are of different types") Right (colConcat ca cb)
+        Right (VVec (colGather both (build n (\i -> if ts U.! i then i else n + i))))
+    v -> bad TypeErr "?" ("the test must be boolean, not a " <> typeName v)
+
+{- | How long a nested list is at each depth: a list of three lists of two
+numbers has shape 3 2. A plain number has no shape. Where the inner lists
+differ in shape, only the depths they agree on are given.
+-}
+shapeOf :: Value -> [Int]
+shapeOf = \case
+    VVec c -> [colLen c]
+    VTable t -> [tableRows t, length (tableCols t)]
+    VList xs -> case map shapeOf (V.toList xs) of
+        [] -> [0]
+        (s : ss) | all (== s) ss -> V.length xs : s
+        _ -> [V.length xs]
+    _ -> []
+
+-- Random numbers and maths ---------------------------------------------------
+
+{- | That many numbers from zero up to one. The same seed always gives the
+same numbers, so anything built on them can be repeated exactly.
+-}
+randValue :: Word64 -> Value -> R Value
+randValue seed = \case
+    VInt n
+        | n < 0 -> bad TypeErr "rand" "needs a count of zero or more"
+        | n > fromIntegral vectorLimit -> bad LimitErr "rand" "more than 50,000,000 items"
+        | otherwise -> Right (VVec (CFloat (U.unfoldrExactN (fromIntegral n) nextDouble (mkSMGen seed))))
+    v -> bad TypeErr "rand" ("needs a whole number, not a " <> typeName v)
+
+-- | @rand[seed;n]@
+seeded :: Value -> Value -> R Value
+seeded seed n = case seed of
+    VInt s -> randValue (fromIntegral s) n
+    v -> bad TypeErr "rand" ("the seed is a whole number, not a " <> typeName v)
+
+-- | A function of one number, on every item; no answer is a null.
+maths :: Text -> (Double -> Double) -> Prim
+maths verb f = Prim (m1 (lift1 verb apply)) Nothing
+  where
+    apply c = case numeric c of
+        Just n -> Right (CFloat (U.map (\d -> let r = f d in if isNaN r || isInfinite r then nullFloat else r) (toFloats n)))
+        Nothing -> bad TypeErr verb ("no meaning for " <> typeName (VVec c))
+
+-- | @x xexp y@: x to the power y, always a float; null where there is no answer.
+powCols :: Column -> Column -> R Column
+powCols a b = case (numeric a, numeric b) of
+    (Just x, Just y) -> Right (CFloat (bz (\p q -> let r = p ** q in if isNaN r || isInfinite r then nullFloat else r) (toFloats x) (toFloats y)))
+    _ -> bad TypeErr "xexp" (typesOf a b)
+
+-- | @b xlog x@: the logarithm of x to base b. In base 2 an octave is 1.
+logCols :: Column -> Column -> R Column
+logCols a b = case (numeric a, numeric b) of
+    (Just base, Just x) -> Right (CFloat (bz (\p q -> let r = logBase p q in if isNaN r || isInfinite r then nullFloat else r) (toFloats base) (toFloats x)))
+    _ -> bad TypeErr "xlog" (typesOf a b)
+
+absCol :: Column -> R Column
+absCol = \case
+    CInt v -> Right (CInt (U.map (\n -> if n == nullInt then n else abs n) v))
+    CFloat v -> Right (CFloat (U.map abs v))
+    c -> bad TypeErr "abs" ("no meaning for " <> typeName (VVec c))
+
+-- Statistics ------------------------------------------------------------------
+
+-- | Two numeric arguments as floats of one length; an atom is extended.
+pairFloats :: Text -> Value -> Value -> R (U.Vector Double, U.Vector Double)
+pairFloats verb x y = case (shape x >>= floats, shape y >>= floats) of
+    (Just (ax, a), Just (ay, b))
+        | ax && not ay -> Right (U.replicate (U.length b) (U.head a), b)
+        | ay && not ax -> Right (a, U.replicate (U.length a) (U.head b))
+        | U.length a == U.length b -> Right (a, b)
+        | otherwise -> bad LengthErr verb (T.pack (show (U.length a)) <> " against " <> T.pack (show (U.length b)))
+    _ -> bad TypeErr verb (typeName x <> " against " <> typeName y)
+  where
+    floats s = case s of
+        Atom c -> (,) True . toFloats <$> numeric c
+        Vec c -> (,) False . toFloats <$> numeric c
+
+{- | @w wavg x@: the average of x with each item counted w times over.
+Pairs with a null on either side are left out.
+-}
+weightedAvg :: Value -> Value -> R Value
+weightedAvg w x = do
+    (ws, xs) <- pairFloats "wavg" w x
+    let kept = U.filter (\(a, b) -> not (isNaN a) && not (isNaN b)) (U.zip ws xs)
+        total = U.sum (U.map fst kept)
+    Right (VFloat (if total == 0 then nullFloat else U.sum (U.map (uncurry (*)) kept) / total))
+
+{- | @x cor y@: how closely two lists move together, from -1 to 1. Null when
+either does not vary or fewer than two pairs are left.
+-}
+correlation :: Value -> Value -> R Value
+correlation x y = do
+    (xs, ys) <- pairFloats "cor" x y
+    let kept = U.filter (\(a, b) -> not (isNaN a) && not (isNaN b)) (U.zip xs ys)
+        n = fromIntegral (U.length kept)
+        (as, bs) = U.unzip kept
+        ma = U.sum as / n
+        mb = U.sum bs / n
+        sab = U.sum (U.zipWith (\a b -> (a - ma) * (b - mb)) as bs)
+        saa = U.sum (U.map (\a -> (a - ma) * (a - ma)) as)
+        sbb = U.sum (U.map (\b -> (b - mb) * (b - mb)) bs)
+    Right (VFloat (if U.length kept < 2 || saa == 0 || sbb == 0 then nullFloat else sab / sqrt (saa * sbb)))
+
+{- | @x bin y@: x is in ascending order; for each y, the position of the
+last item of x that is not above it, or -1 when y is below them all.
+This is how a value is looked up in a table of steps or bands.
+-}
+binSearch :: Value -> Value -> R Value
+binSearch x y = case (shape x >>= keys, shape y) of
+    (Just xs, Just sy) | Just ys <- keys sy -> do
+        let n = U.length xs
+            find v = go 0 n
+              where
+                -- the number of items of xs that are <= v, by halving
+                go lo hi
+                    | lo >= hi = fromIntegral lo - 1
+                    | xs U.! mid <= v = go (mid + 1) hi
+                    | otherwise = go lo mid
+                  where
+                    mid = (lo + hi) `div` 2
+            found = U.map find ys
+        Right (case sy of Atom _ -> VInt (U.head found); Vec _ -> VVec (CInt found))
+    _ -> bad TypeErr "bin" (typeName x <> " against " <> typeName y)
+  where
+    keys s = case (case s of Atom c -> c; Vec c -> c) of
+        CDate v -> Just (U.map fromIntegral v)
+        CTime v -> Just (U.map fromIntegral v)
+        c -> toFloats <$> numeric c
+
+{- | @n mavg x@ and its kin: for each item, the average (sum, greatest,
+least) of it and the n-1 items before it; fewer at the start.
+-}
+moving :: Text -> Value -> Value -> R Value
+moving verb n x = case (n, shape x) of
+    (VInt w, Just sx)
+        | w < 1 -> bad TypeErr verb "the window is one item or more"
+        | Just num <- numeric (colOf sx) ->
+            let xs = toFloats num
+                len = U.length xs
+                k = fromIntegral w
+                window i = U.slice (max 0 (i - k + 1)) (min (i + 1) k) xs
+                -- running totals make sums and averages one pass
+                totals = U.scanl' (+) 0 xs
+                sumAt i = totals U.! (i + 1) - totals U.! max 0 (i - k + 1)
+                out = case verb of
+                    "msum" -> build len sumAt
+                    "mavg" -> build len (\i -> sumAt i / fromIntegral (min (i + 1) k))
+                    "mmax" -> build len (U.maximum . window)
+                    _ -> build len (U.minimum . window)
+                whole = case num of Ints _ -> verb /= "mavg"; Floats _ -> False
+                col = if whole then CInt (U.map round out) else CFloat out
+             in Right (case sx of Atom _ -> colIndex col 0; Vec _ -> VVec col)
+    (VInt _, _) -> bad TypeErr verb ("needs numbers, not a " <> typeName x)
+    _ -> bad TypeErr verb "the left side is the size of the window"
+  where
+    colOf = \case Atom c -> c; Vec c -> c
+
+{- | @y lsq xs@: least squares. xs is one list of numbers or several; the
+answer is the multiplier for each that brings their sum closest to y.
+For a straight line, give a list of ones and the x values: the answer is
+then where the line starts and its slope. Nulls where there is no single
+answer.
+-}
+leastSquares :: Value -> Value -> R Value
+leastSquares y xs = do
+    ys <- case shape y of
+        Just (Vec c) | Just num <- numeric c -> Right (toFloats num)
+        _ -> bad TypeErr "lsq" "the left side is a list of numbers to fit"
+    cols <- case xs of
+        VVec c | Just num <- numeric c -> Right [toFloats num]
+        VList vs -> mapM regressor (V.toList vs)
+        _ -> bad TypeErr "lsq" "the right side is one list of numbers, or several in parentheses"
+    let n = U.length ys
+    unless (all ((== n) . U.length) cols) (bad LengthErr "lsq" "every list must be as long as the one being fitted")
+    let dot a b = U.sum (U.zipWith (*) a b)
+        -- the normal equations: (X'X) b = X'y
+        rows = [[dot a b | b <- cols] <> [dot a ys] | a <- cols]
+    Right (VVec (CFloat (U.fromList (fromMaybe (map (const nullFloat) cols) (solve rows)))))
+  where
+    regressor = \case
+        VVec c | Just num <- numeric c -> Right (toFloats num)
+        v -> bad TypeErr "lsq" ("cannot fit against a " <> typeName v)
+
+{- | Solve a small system by elimination, each row being coefficients then
+the right-hand side. Nothing when the rows do not pin down one answer.
+-}
+solve :: [[Double]] -> Maybe [Double]
+solve = go []
+  where
+    go done [] = Just (back (reverse done))
+    go done rows =
+        let pivot = foldr1 (\a b -> if abs (lead a) >= abs (lead b) then a else b) rows
+            lead r = case r of (h : _) -> h; [] -> 0
+            others = removeFirst pivot rows
+         in if abs (lead pivot) < 1e-12
+                then Nothing
+                else
+                    let scaled = map (/ lead pivot) pivot
+                        reduce r = drop 1 (zipWith (\p q -> q - lead r * p) scaled r)
+                     in go (scaled : done) (map reduce others)
+    removeFirst p (r : rs) = if r == p then rs else r : removeFirst p rs
+    removeFirst _ [] = []
+    -- rows are in triangular form, first row longest; substitute from the last up
+    back = foldr (\row acc -> let coeffs = take (length acc) (drop 1 row); rhs = last row in (rhs - sum (zipWith (*) coeffs acc)) : acc) []
+
+-- Text ------------------------------------------------------------------------
+
+{- | @sep vs text@: the pieces between separators. An empty separator gives
+the characters one by one.
+-}
+splitText :: Value -> Value -> R Value
+splitText sep v = case (sep, v) of
+    (VText s, VText t)
+        | T.null s -> Right (VVec (CText (V.fromList (map T.singleton (T.unpack t)))))
+        | otherwise -> Right (VVec (CText (V.fromList (if T.null t then [] else T.splitOn s t))))
+    _ -> bad TypeErr "vs" "needs a separator on the left and one text on the right"
+
+-- | @sep sv texts@: the texts joined with the separator between them.
+joinText :: Value -> Value -> R Value
+joinText sep v = case (sep, v) of
+    (VText s, VVec (CText ts)) -> Right (VText (T.intercalate s (V.toList ts)))
+    (VText _, VList xs) | V.null xs -> Right (VText "")
+    (VText _, VText t) -> Right (VText t)
+    _ -> bad TypeErr "sv" "needs a separator on the left and texts on the right"
+
+-- | The code of each text's first character; null for an empty text.
+ordCol :: Column -> R Column
+ordCol = \case
+    CText v -> Right (CInt (U.generate (V.length v) (\i -> maybe nullInt (fromIntegral . fromEnum . fst) (T.uncons (v V.! i)))))
+    c -> bad TypeErr "ord" ("needs text, not " <> typeName (VVec c))
+
+-- | The one-character text for each code; an empty text where there is none.
+chrCol :: Column -> R Column
+chrCol = \case
+    CInt v -> Right (CText (V.generate (U.length v) (\i -> let n = v U.! i in if n < 0 || n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF) then T.empty else T.singleton (toEnum (fromIntegral n)))))
+    c -> bad TypeErr "chr" ("needs whole numbers, not " <> typeName (VVec c))
+
+textCol :: Text -> (Text -> Text) -> Column -> R Column
+textCol verb f = \case
+    CText v -> Right (CText (V.map f v))
+    c -> bad TypeErr verb ("needs text, not " <> typeName (VVec c))
+
+valueOf :: Value -> R Value
+valueOf = \case
+    VDict _ v -> Right v
+    v -> bad TypeErr "value" ("needs a dictionary, not a " <> typeName v)
+
+-- The table -----------------------------------------------------------------
+
+m1 :: (Value -> R Value) -> Maybe (Value -> R Value)
+m1 = Just
+
+d2 :: (Value -> Value -> R Value) -> Maybe (Value -> Value -> R Value)
+d2 = Just
+
+cmp :: CmpOp -> Value -> Value -> R Value
+cmp op = lift2 (cmpSymbol op) (cmpCols op)
+
+-- | Every primitive: its monadic and its dyadic meaning.
+prims :: M.Map Text Prim
+prims =
+    M.fromList
+        -- the kernel glyphs
+        [ ("+", Prim Nothing (d2 (lift2 "+" addCols)))
+        , ("-", Prim (m1 (lift1 "-" negCol)) (d2 subValue))
+        , ("*", Prim Nothing (d2 (lift2 "*" (arith "*" (*) (*)))))
+        , ("%", Prim (m1 (lift2 "%" divCols (VInt 1))) (d2 (lift2 "%" divCols)))
+        , ("!", Prim (m1 tilValue) (d2 dictValue))
+        , ("#", Prim (m1 (Right . VInt . fromIntegral . countValue)) (d2 takeValue))
+        , ("_", Prim (m1 (lift1 "_" floorCol)) (d2 dropValue))
+        , (",", Prim (m1 (\v -> Right (mkList [v]))) (d2 joinValue))
+        , ("@", Prim (m1 firstValue) (d2 indexValue))
+        , ("&", Prim (m1 whereValue) (d2 (lift2 "&" (extreme "&" True))))
+        , ("|", Prim (m1 reverseValue) (d2 (lift2 "|" (extreme "|" False))))
+        , ("=", Prim (m1 groupValue) (d2 (cmp OpEq)))
+        , ("<", Prim (m1 (gradeValue "<" True)) (d2 (cmp OpLt)))
+        , (">", Prim (m1 (gradeValue ">" False)) (d2 (flip (cmp OpLt))))
+        , ("~", Prim (m1 (lift1 "~" notCol)) (d2 (\x y -> Right (VBool (matchValue x y)))))
+        , ("?", Prim (m1 distinctValue) (d2 findValue))
+        , ("^", Prim (m1 ascValue) Nothing)
+        , -- comparisons with no monadic meaning
+          ("<>", Prim Nothing (d2 (cmp OpNe)))
+        , ("<=", Prim Nothing (d2 (cmp OpLe)))
+        , (">=", Prim Nothing (d2 (flip (cmp OpLe))))
+        , -- words with no kernel form: they skip nulls, or work on text or tables
+          ("div", Prim Nothing (d2 (lift2 "div" (intDivCols "div" div))))
+        , ("mod", Prim Nothing (d2 (lift2 "mod" (intDivCols "mod" mod))))
+        , ("in", Prim Nothing (d2 inValue))
+        , ("like", Prim Nothing (d2 (lift2 "like" likeCol)))
+        , ("null", Prim (m1 (lift1 "null" nullCol)) Nothing)
+        , ("last", Prim (m1 lastValue) Nothing)
+        , ("sum", Prim (m1 sumValue) Nothing)
+        , ("avg", Prim (m1 avgValue) Nothing)
+        , ("min", Prim (m1 (extremeValue "min" True)) Nothing)
+        , ("max", Prim (m1 (extremeValue "max" False)) Nothing)
+        , ("med", Prim (m1 medValue) Nothing)
+        , ("dev", Prim (m1 devValue) Nothing)
+        , ("sums", Prim (m1 sumsValue) Nothing)
+        , ("mins", Prim (m1 (running "mins" min)) Nothing)
+        , ("maxs", Prim (m1 (running "maxs" max)) Nothing)
+        , ("deltas", Prim (m1 deltasValue) Nothing)
+        , ("prev", Prim (m1 (shifted (-1))) Nothing)
+        , ("next", Prim (m1 (shifted 1)) Nothing)
+        , ("flip", Prim (m1 flipValue) Nothing)
+        , ("cols", Prim (m1 colsValue) Nothing)
+        , ("meta", Prim (m1 metaValue) Nothing)
+        , ("xasc", Prim Nothing (d2 (sortTable "xasc" True)))
+        , ("xdesc", Prim Nothing (d2 (sortTable "xdesc" False)))
+        , ("lj", Prim Nothing (d2 leftJoin))
+        , -- numbers from a seed, and the usual maths
+          ("rand", Prim (m1 (randValue 1)) (d2 seeded))
+        , ("sin", maths "sin" sin)
+        , ("cos", maths "cos" cos)
+        , ("sqrt", maths "sqrt" sqrt)
+        , ("exp", maths "exp" exp)
+        , ("log", maths "log" log)
+        , ("abs", Prim (m1 (lift1 "abs" absCol)) Nothing)
+        , -- the slope of a function; worked by the evaluator, which can call functions
+          ("grad", Prim Nothing Nothing)
+        , ("shape", Prim (m1 (Right . VVec . CInt . U.fromList . map fromIntegral . shapeOf)) Nothing)
+        , ("xexp", Prim Nothing (d2 (lift2 "xexp" powCols)))
+        , ("xlog", Prim Nothing (d2 (lift2 "xlog" logCols)))
+        , -- statistics
+          ("wavg", Prim Nothing (d2 weightedAvg))
+        , ("cor", Prim Nothing (d2 correlation))
+        , ("bin", Prim Nothing (d2 binSearch))
+        , ("mavg", Prim Nothing (d2 (moving "mavg")))
+        , ("msum", Prim Nothing (d2 (moving "msum")))
+        , ("mmax", Prim Nothing (d2 (moving "mmax")))
+        , ("mmin", Prim Nothing (d2 (moving "mmin")))
+        , ("lsq", Prim Nothing (d2 leastSquares))
+        , -- text: split and join as in q, and characters as their codes
+          ("vs", Prim Nothing (d2 splitText))
+        , ("sv", Prim Nothing (d2 joinText))
+        , ("ord", Prim (m1 (lift1 "ord" ordCol)) Nothing)
+        , ("chr", Prim (m1 (lift1 "chr" chrCol)) Nothing)
+        , ("upper", Prim (m1 (lift1 "upper" (textCol "upper" T.toUpper))) Nothing)
+        , ("lower", Prim (m1 (lift1 "lower" (textCol "lower" T.toLower))) Nothing)
+        , ("value", Prim (m1 valueOf) Nothing)
+        ]

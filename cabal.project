@@ -1,0 +1,3 @@
+packages: .
+-- Dependencies come from the compiler's package set (see devenv.nix).
+active-repositories: :none

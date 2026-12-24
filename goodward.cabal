@@ -1,0 +1,116 @@
+cabal-version:      3.0
+name:               goodward
+version:            0.1.0.0
+synopsis:           A small array language over DuckDB, with a web console
+license:            Unlicense
+license-file:       UNLICENSE
+build-type:         Simple
+extra-source-files: assets/theme.css
+                    assets/app.js
+                    assets/app.css
+                    test/fixtures/*.gz
+                    spec/*.txt
+                    examples/*.txt
+
+common shared
+  default-language:   GHC2021
+  default-extensions: OverloadedStrings LambdaCase MultiWayIf
+  -- -fno-omit-yields: a long loop that allocates nothing can still be stopped
+  ghc-options:        -Wall -O2 -fno-omit-yields
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , text
+    , time
+    , vector
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules:
+    Array.Error
+    Array.Eval
+    Array.Lang
+    Array.Parse
+    Array.Prim
+    Array.Puzzles
+    Array.Query
+    Array.Sample
+    Array.Script
+    Array.Store.Api
+    Array.Store.DuckDB
+    Array.Store.Memory
+    Array.Store.Names
+    Array.Store.Raw
+    Array.Syntax
+    Array.Types
+    Array.Value
+    Web.Assets
+    Web.Pages
+    Web.Render
+    Web.Server
+  other-modules:   Paths_goodward
+  autogen-modules: Paths_goodward
+  build-depends:
+    , aeson
+    , async
+    , directory
+    , duckdb-ffi
+    , file-embed
+    , filepath
+    , hashable
+    , http-api-data
+    , http-media
+    , http-types
+    , lucid2
+    , megaparsec
+    , servant-server
+    , splitmix
+    , transformers
+    , unordered-containers
+    , vector-algorithms
+    , wai
+    , warp
+
+executable goodward
+  import:         shared
+  hs-source-dirs: app
+  main-is:        Main.hs
+  ghc-options:    -threaded -rtsopts "-with-rtsopts=-N"
+  build-depends:
+    , goodward
+    , filepath
+    , haskeline
+    , warp
+
+test-suite spec
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Spec.hs
+  other-modules:
+    EvalSpec
+    Helpers
+    ParseSpec
+    PuzzlesSpec
+    QuerySpec
+    SampleSpec
+    ScriptSpec
+    StoreSpec
+    WebSpec
+    ValueSpec
+  build-depends:
+    , goodward
+    , directory
+    , filepath
+    , hedgehog
+    , hspec
+    , hspec-hedgehog
+    , async
+    , hspec-wai
+    , megaparsec
+    , http-types
+    , temporary
+    , wai
+    , wai-extra

@@ -1,0 +1,617 @@
+-- | The pages: one chassis, and a view for each of Console, Learn and Tables.
+module Web.Pages (
+    page,
+    consoleView,
+    historyPanel,
+    learnView,
+    puzzleView,
+    checkCard,
+    hintCard,
+    tablesView,
+    TableCard (..),
+    hx,
+    attr,
+    glyphs,
+    examples,
+    quickStartView,
+    quickStartProgram,
+    quickStartSnippets,
+) where
+
+import Array.Error (EvalError)
+import Array.Puzzles
+import Array.Value (ColType (..), Value)
+import Control.Monad (forM_, unless, when)
+import Data.Map.Strict qualified as M
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Lucid
+import Lucid.Base (makeAttributes)
+import Network.HTTP.Types (urlEncode)
+import Web.Assets
+import Web.Render
+
+-- | An htmx attribute.
+hx :: Text -> Text -> Attributes
+hx name = makeAttributes ("hx-" <> name)
+
+attr :: Text -> Text -> Attributes
+attr = makeAttributes
+
+{- | The whole page around a view. Assets load once here; views are swapped
+into @#view@ by htmx after that.
+-}
+page :: Text -> Text -> Html () -> Html ()
+page version path view =
+    doctypehtml_ $ do
+        head_ $ do
+            meta_ [charset_ "utf-8"]
+            meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1"]
+            title_ "Goodward"
+            link_ [rel_ "stylesheet", href_ (assetUrl litewind), integrity_ (assetIntegrity litewind), crossorigin_ "anonymous"]
+            link_ [rel_ "stylesheet", href_ "/assets/theme.css"]
+            link_ [rel_ "stylesheet", href_ "/assets/app.css"]
+            cdnScript htmx []
+            cdnScript echarts []
+            script_ [src_ "/assets/app.js"] ("" :: Text)
+            cdnScript alpine [defer_ ""]
+        body_ [class_ "min-h-screen bg-gray-50 text-gray-900", attr "x-data" ""] $ do
+            header_ [class_ "bg-white border-b border-gray-200"] $
+                div_ [class_ "max-w-7xl mx-auto px-6 py-3 flex items-center"] $ do
+                    a_ [href_ "/console", class_ "text-lg font-medium text-gray-900"] "Goodward"
+                    span_ [class_ "ml-3 inline-flex rounded px-2 text-xs bg-muted-50 text-muted-500"] "local"
+                    nav_ [class_ "ml-auto flex"] $
+                        forM_ [("/console", "Console"), ("/start", "Quick start"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
+                            a_
+                                [ href_ href
+                                , hx "get" href
+                                , hx "target" "#view"
+                                , hx "push-url" "true"
+                                , class_ ("ml-6 pb-1 text-sm font-medium border-b-2 " <> (if href `T.isPrefixOf` path then navOn else navOff))
+                                , attr ":class" ("$store.nav.activePath.startsWith('" <> href <> "') ? '" <> navOn <> "' : '" <> navOff <> "'")
+                                ]
+                                label
+            main_ [id_ "view", class_ "max-w-7xl mx-auto px-6 py-6"] view
+            footer_ [class_ "max-w-7xl mx-auto px-6 py-6 text-xs text-gray-500"] $
+                toHtml ("goodward " <> version <> " · a small array language over DuckDB, written in Haskell")
+  where
+    navOn = "border-accent-500 text-gray-900"
+    navOff = "border-transparent text-gray-500"
+    cdnScript a extra = script_ ([src_ (assetUrl a), integrity_ (assetIntegrity a), crossorigin_ "anonymous"] <> extra) ("" :: Text)
+
+-- | The kernel glyphs: what each means alone and between two things.
+glyphs :: [(Text, Text, Text)]
+glyphs =
+    [ ("+", "", "add")
+    , ("-", "negate", "subtract")
+    , ("*", "", "multiply")
+    , ("%", "reciprocal", "divide")
+    , ("!", "til", "make dictionary")
+    , ("#", "count", "take")
+    , ("_", "floor", "drop")
+    , (",", "enlist", "join")
+    , ("@", "first", "index")
+    , ("&", "where", "min / and")
+    , ("|", "reverse", "max / or")
+    , ("=", "group", "equals")
+    , ("<", "iasc", "less")
+    , (">", "idesc", "greater")
+    , ("~", "not", "match")
+    , ("?", "distinct", "find")
+    , ("^", "asc", "")
+    ]
+
+{- | Things to run, by subject. The last group makes its data up as it
+goes: random steps, waves and noise, the same every time for a given seed.
+-}
+examples :: [(Text, [(Text, Text)])]
+examples =
+    [
+        ( "Arrays"
+        ,
+            [ ("Count to ten", "1+til 10")
+            , ("Running total", "+\\1+til 10")
+            ]
+        )
+    ,
+        ( "Trading"
+        ,
+            [ ("Average price by symbol", "select avg price by sym from trades")
+            , ("Volume-weighted price on one day", "select vwap: (sum price*size)%sum size by sym from trades where date=2026.01.05")
+            ]
+        )
+    ,
+        ( "Ad auctions"
+        , adExamples
+        )
+    ,
+        ( "Simulated auctions"
+        ,
+            [ ("A clearing price that wanders: a random walk", "sums rand[7;500]-0.5")
+            , ("A day of bid requests: a wave plus noise", "100+(40*sin 6.2832*(til 96)%96)+10*rand[5;96]-0.5")
+            , ("Win rate for each bid against a made-up market", "{x!{avg x>={1+3*x*x} rand[3;10000]}'x} 0.5*1+til 12")
+            , ("Budget spent through a day of random wins", "sums 2.5*rand[9;300]<0.35")
+            , ("Pick at random in proportion to a score: scores 1, 3 and 9, a thousand picks", "count'group (\"a\";\"b\";\"c\")@{+/x>0.0769 0.3077}'rand[4;1000]")
+            , ("A bid spread: 4.00 moved up or down by as much as a tenth, five thousand times", "select n: count bid by step: 0.1*_bid%0.1 from flip (,\"bid\")!,4*0.9+0.2*rand[6;5000]")
+            , ("Change the seed (the first number) and run again", "sums rand[8;500]-0.5")
+            ]
+        )
+    ,
+        ( "Repeating and simulating"
+        ,
+            [ ("Double five times, keeping each value", "{x*2}\\[5;1]")
+            , ("Newton's method: improve a guess at the square root of 2 until it stops changing", "{(x+2%x)%2}\\ 1.0")
+            , ("Halve an interval forty times to trap the square root of 2", "{m: avg x; ?[2>m*m; m,x@1; (x@0),m]}/[40;1 2.0]")
+            , ("Monte Carlo: estimate pi from a hundred thousand random points", "4*avg 1>+/{x*x}'(rand[1;100000];rand[2;100000])")
+            , ("A day's spend, an auction at a time, until a budget of 20 runs out", "{?[x<20;x+2.5*y<0.35;x]}\\[0;rand[9;300]]")
+            , ("A thousand simulated days of spend, sorted: the range to expect", "asc {sum 2.5*rand[x;300]<0.35}'til 1000")
+            , ("A forest of three one-question trees voting on each bid", "{avg x>2 3.5 5}'0.5*1+til 12")
+            ]
+        )
+    ,
+        ( "Statistics"
+        ,
+            [ ("A price averaged by size, the short way", "select vwap: size wavg price by sym from trades where date=2026.01.05")
+            , ("Does the least winning price follow the floor? A correlation for each format", "select follows: floor cor minwin by format from auctions")
+            , ("A wandering price and its 25-step moving average", "25 mavg sums rand[7;500]-0.5")
+            , ("Which price band each bid falls in: bands start at 0, 1, 2, 4 and 8", "0 1 2 4 8 bin 0.5 1.5 3 9")
+            , ("Spend counted into those bands", "select spend: (sum paid)%1000 by band: 0 1 2 4 8@0 1 2 4 8 bin bid from auctions where won")
+            , ("Fit a straight line to noisy points made from 3 plus 2 times x: start and slope", "{(3+(2*x)+rand[5;50]-0.5) lsq (1+0*x;x)} 0.1*1+til 50")
+            , ("How win rate rises with bid on one exchange, as a fitted line", "{(x@\"rate\") lsq (1+0*x@\"bid\";x@\"bid\")} select rate: avg won by bid: 0.5*_bid%0.5 from auctions where exchange=\"mesa\"")
+            ]
+        )
+    ,
+        ( "Learning from data"
+        ,
+            [ ("A line, as a function that makes a function", learnerLine <> "\n(line 2 1 4 3.0) 1.0 0.5")
+            , ("How wrong a guess is: the loss of the line through nothing", learnerLoss <> "\nobj 0 0.0")
+            , ("Which way is downhill: the slope of the loss for each number of the guess", learnerLoss <> "\ngrad[obj;0 0.0]")
+            , ("Walk downhill a thousand small steps: the line that fits", learnerLoss <> "\n{x-0.01*grad[obj;x]}/[1000;0 0.0]")
+            , ("Watch the loss fall over the first sixty steps", learnerLoss <> "\nobj'{x-0.01*grad[obj;x]}\\[60;0 0.0]")
+            , ("The shape of a list of lists", "shape ((1 2 3);(4 5 6))")
+            , ("Win rates that should rise with the bid but wobble, made to rise: isotonic regression", pavSource <> "\nrates: 0.05 0.12 0.10 0.22 0.31 0.28 0.45 0.60 0.58 0.74\nbids: 0.5*1+til 10\nbids!pav[rates;10#1.0]")
+            ]
+        )
+    ,
+        ( "Project Euler"
+        ,
+            [ ("1. Add up the numbers below 1000 that 3 or 5 divides", "x: til 1000\nsum x@&(0=x mod 3)|0=x mod 5")
+            , ("2. Add up the even Fibonacci numbers below four million", "f: {x,sum -2#x}/[{4000000>last x};1 2]\nsum f@&(0=f mod 2)&f<4000000")
+            , ("3. The largest prime that divides 600851475143", "first {?[0=(x@0) mod x@1;((x@0) div x@1),x@1;(x@0),1+x@1]}/[{(x@0)>=(x@1)*x@1};600851475143 2]")
+            , ("5. The smallest number that every number from 1 to 20 divides", "gcd: {[a;b] first {(x@1),(x@0) mod x@1}/[{0<x@1};a,b]}\n{[a;b] (a*b) div gcd[a;b]}/1+til 20")
+            , ("6. The square of the sum of 1 to 100, less the sum of their squares", "{((sum x)*sum x)-sum x*x} 1+til 100")
+            , ("9. The right triangle whose whole-number sides add up to 1000: multiply its sides", "a: 1+til 499\nb: (500000-1000*a)%1000-a\nk: first where (b=_b)&b>a\n(a@k)*(b@k)*1000-(a@k)+b@k")
+            , ("15. The number of routes across a 20 by 20 grid", "_0.5+*/(21+til 20)%1+til 20")
+            ]
+        )
+    ,
+        ( "Ciphers"
+        ,
+            [ ("A Caesar cipher: every letter three along", "\"\" sv chr 65+(3+(ord \"\" vs \"HELLO\")-65) mod 26")
+            , ("Every shift of a secret word; one of them reads", "{\"\" sv chr 65+(x+(ord \"\" vs \"KHOOR\")-65) mod 26}'til 26")
+            , ("A Vigenere cipher: shifts from a repeating key", "{\"\" sv chr 65+(((ord \"\" vs x)-65)+(count \"\" vs x)#(ord \"\" vs y)-65) mod 26}[\"ATTACKATDAWN\";\"LEMON\"]")
+            , ("Count the letters of a message", "\"n\" xdesc select n: count c by c from flip (,\"c\")!,\"\" vs \"WKHTXLFNEURZQIRAMXPSVRYHUWKHODCBGRJ\"")
+            ]
+        )
+    ,
+        ( "Harmony"
+        ,
+            [ ("The ways a string can vibrate: its first six harmonics, drawn one above the next", "waves {sin 3.14159*x*(til 200)%199}'1+til 6")
+            , ("Where to stop a string to hear each interval: half way for the octave, two thirds for the fifth", "ruler (\"fourth\";\"fifth\";\"octave\";\"whole string\")!(1%4%3),(1%1.5),(1%2),1.0")
+            , ("Each harmonic over the one below: octave, fifth, fourth, and smaller", "{(1_x)%-1_x} 1+til 8")
+            , ("A string's sound: the harmonics, each quieter than the last, and their sum", "waves {((sin x);(sin 2*x)%2;(sin 3*x)%3;(sin 4*x)%4;(sin x)+((sin 2*x)%2)+((sin 3*x)%3)+(sin 4*x)%4)} 6.2832*(til 400)%200")
+            , ("A note with its fifth (steady) and with a near neighbour (it swells and fades)", "waves {((sin x)+sin 1.5*x;(sin x)+sin 1.06*x)} 6.2832*(til 1200)%40")
+            , ("The octave as a circle: the major scale built from seven stacked fifths", "circle (\"C\";\"D\";\"E\";\"F\";\"G\";\"A\";\"B\")!{asc x-_x} 2 xlog 1.5 xexp -1+til 7")
+            , ("Twelve fifths round the circle: the thirteenth note lands just past the first, by the comma", "circle {x-_x} 2 xlog 1.5 xexp til 13")
+            , ("How far each note of that scale sits from a piano's equal steps, in cents", "(\"C\";\"D\";\"E\";\"F\";\"G\";\"A\";\"B\")!(1200*{asc x-_x} 2 xlog 1.5 xexp -1+til 7)-100*0 2 4 5 7 9 11")
+            , ("The comma itself, in cents", "1200*2 xlog (1.5 xexp 12)%2 xexp 7")
+            , ("The Lambdoma: every ratio of the first eight harmonics, across over down", "grid {n: 1+til x; {n%x}'n} 8")
+            , ("The Lambdoma as notes: equal shades are the same note in different octaves", "grid {n: 1+til x; {v: 2 xlog n%x; v-_v}'n} 8")
+            , ("Ratios built from 3 and 5, placed round the octave", "circle {x-_x} 2 xlog ,/{x*5 xexp til 3}'3 xexp til 4")
+            , ("The same idea in a week of bid requests: a daily wave, a weekly wave, and their sum", "waves {((30*sin 6.2832*x%24);(15*sin 6.2832*x%168);100+(30*sin 6.2832*x%24)+15*sin 6.2832*x%168)} til 168")
+            ]
+        )
+    ]
+
+-- | The opening of a well-known course on learning: a line, and how wrong it is.
+learnerLine, learnerLoss, pavSource :: Text
+learnerLine = "line: {[x] {[th] (x*th@0)+th@1}}"
+learnerLoss =
+    T.intercalate
+        "\n"
+        [ learnerLine
+        , "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "obj: (l2 line)[2 1 4 3.0;1.8 1.2 4.2 3.3]"
+        ]
+pavSource = "pav: {[y;w] n: count y; means: {[g] e: (where g<>next g),n-1; (deltas (sums y*w)@e)%deltas (sums w)@e}; merge: {[g] m: means g; v: where (1_m)<-1_m; ?[0=count v;{g};{g-g>first v}] 0}; g: merge/ til n; (means g)@g}"
+
+adExamples :: [(Text, Text)]
+adExamples =
+    [ ("Win rate against the bid, in 50-cent steps", "select rate: avg won by bid: 0.5*_bid%0.5 from auctions")
+    , ("Where winning prices cluster: banner auctions in 25-cent steps", "select n: count minwin by price: 0.25*_minwin%0.25 from auctions where format=\"banner\"")
+    , ("Click rate for every site, device and exchange with enough wins", "20#\"ctr\" xdesc select from (select ctr: (sum clicked)%sum won, wins: sum won by site, device, exchange from auctions) where wins>300")
+    , ("What the store does for a query", "explain select avg bid by exchange from auctions where date=2026.01.05, won")
+    ]
+
+card :: Html () -> Html ()
+card = div_ [class_ "bg-white rounded-lg shadow p-4"]
+
+sectionTitle :: Text -> Html ()
+sectionTitle = h2_ [class_ "text-lg font-light text-gray-500 mb-3"] . toHtml
+
+consoleView :: Text -> [Text] -> Html ()
+consoleView prefill history = do
+    form_ [hx "post" "/eval", hx "target" "#result", hx "swap" "innerHTML", class_ "mb-6"] $ do
+        textarea_
+            [ id_ "expr"
+            , name_ "expr"
+            , rows_ (T.pack (show (max 3 (length (T.lines prefill)))))
+            , class_ "console-input bg-white border border-gray-300 rounded-lg p-3"
+            , placeholder_ "select avg price by sym from trades"
+            , autofocus_
+            , spellcheck_ "false"
+            , attr "aria-label" "Expression"
+            ]
+            (toHtml prefill)
+        div_ [class_ "mt-2 flex items-center"] $ do
+            button_ [type_ "submit", class_ "bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Run"
+            span_ [class_ "ml-3 text-xs text-gray-500"] $ do
+                kbd_ "⌘"
+                " or "
+                kbd_ "Ctrl"
+                " + "
+                kbd_ "Enter"
+                " runs it. It reads right to left: "
+                code_ [class_ "mono"] "2*3+4"
+                " is 14."
+    div_ [class_ "console-grid"] $ do
+        div_ $ do
+            div_ [id_ "result"] $
+                card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the list.")
+        div_ $ do
+            -- The examples lead the side column: a result replaces only the
+            -- panel on the left, however long it is, and these stay in view.
+            div_ [id_ "examples", class_ "mb-6"] $
+                card $ do
+                    sectionTitle "Examples"
+                    forM_ examples $ \(group, entries) ->
+                        details_ ([class_ "mt-1"] <> [open_ "" | group == "Arrays"]) $ do
+                            summary_ [class_ "text-sm font-medium text-gray-700 hover:text-accent-600"] (toHtml group)
+                            forM_ entries $ \(label, src) ->
+                                button_ [type_ "button", attr "data-expr" src, title_ src, class_ "example-item py-1 text-sm text-gray-700 hover:text-accent-600"] (toHtml label)
+            historyPanel False history
+            div_ [class_ "mt-6"] $
+                card $ do
+                    sectionTitle "Glyphs"
+                    table_ [class_ "text-sm min-w-full"] $ do
+                        thead_ $ tr_ $ do
+                            th_ [class_ "text-left font-medium text-gray-500"] ""
+                            th_ [class_ "text-left font-medium text-gray-500"] "alone"
+                            th_ [class_ "text-left font-medium text-gray-500"] "between"
+                        tbody_ $ forM_ glyphs $ \(g, alone, between) -> tr_ $ do
+                            td_ [class_ "mono pr-3"] (toHtml g)
+                            td_ [class_ "text-gray-700 pr-3"] (toHtml alone)
+                            td_ [class_ "text-gray-700"] (toHtml between)
+                    p_ [class_ "text-xs text-gray-500 mt-3"] $ do
+                        "Adverbs follow a verb: "
+                        code_ [class_ "mono"] "+/"
+                        " reduce, "
+                        code_ [class_ "mono"] "+\\"
+                        " scan, "
+                        code_ [class_ "mono"] "f'"
+                        " each."
+
+{- | What was run, newest first. With the flag set it replaces the panel
+already on the page (an htmx out-of-band swap).
+-}
+historyPanel :: Bool -> [Text] -> Html ()
+historyPanel oob history =
+    div_ ([id_ "history", class_ "bg-white rounded-lg shadow p-4"] <> [hx "swap-oob" "true" | oob]) $ do
+        sectionTitle "History"
+        when (null history) (p_ [class_ "text-sm text-gray-500"] "Nothing run yet.")
+        forM_ history $ \src ->
+            button_ [type_ "button", attr "data-expr" src, title_ src, class_ "history-item mono text-sm py-1 text-gray-700 hover:text-accent-600"] (toHtml src)
+
+-- Learn ---------------------------------------------------------------------
+
+pill :: Text -> Text -> Html ()
+pill colours = span_ [class_ ("inline-flex rounded px-2 text-xs font-medium " <> colours)] . toHtml
+
+-- | What to run when a chapter's tables are missing.
+missingCard :: [Text] -> Html ()
+missingCard missing =
+    card $ do
+        p_ [class_ "text-sm text-gray-700"] $ do
+            "This chapter reads "
+            code_ [class_ "mono"] (toHtml (T.intercalate ", " missing))
+            ", which is not in the database yet."
+        p_ [class_ "text-sm text-gray-700 mt-2"] $
+            if "titles" `elem` missing
+                then do
+                    "Run "
+                    code_ [class_ "mono"] "just fetch-movies"
+                    " to download the public movie files and unlock it."
+                else do
+                    "Run "
+                    code_ [class_ "mono"] "just reset-data"
+                    " to restore the sample data."
+
+-- | Every chapter with its puzzles and how far the player has got.
+learnView :: M.Map Int Progress -> [Text] -> Html ()
+learnView progress stored = do
+    p_ [class_ "text-sm text-gray-700 mb-6"] "Each puzzle asks for a value. Any expression that gives it passes. Chapters are independent; start wherever you like."
+    forM_ chapters $ \chapter -> do
+        let mine = filter ((== chapter) . pzChapter) puzzles
+            done = length (filter (\p -> maybe False prSolved (M.lookup (pzId p) progress)) mine)
+            missing = filter (`notElem` stored) (chapterNeeds chapter)
+        div_ [class_ "mb-8"] $ do
+            div_ [class_ "flex items-center mb-1"] $ do
+                h2_ [class_ "text-lg font-light text-gray-500"] (toHtml (chapterTitle chapter))
+                span_ [class_ "ml-3 text-xs text-gray-500 tabular-nums"] (toHtml (T.pack (show done) <> " of " <> T.pack (show (length mine)) <> " solved"))
+            p_ [class_ "text-sm text-gray-500 mb-3"] (toHtml (chapterBlurb chapter))
+            if not (null missing)
+                then missingCard missing
+                else div_ [class_ "card-grid"] $ forM_ mine $ \p -> do
+                    let solved = maybe False prSolved (M.lookup (pzId p) progress)
+                        open = isOpen progress p
+                        href = "/learn/" <> T.pack (show (pzId p))
+                        inside = do
+                            div_ [class_ "flex items-center"] $ do
+                                span_ [class_ "text-xs text-gray-500 tabular-nums"] (toHtml (T.pack (show (pzId p))))
+                                span_ [class_ "ml-auto"] $
+                                    if
+                                        | solved -> pill "bg-good-50 text-good-900" "Solved"
+                                        | open -> pill "bg-accent-50 text-accent-700" "Open"
+                                        | otherwise -> pill "bg-gray-100 text-gray-500" "Locked"
+                            p_ [class_ ("mt-1 text-sm font-medium " <> (if open then "text-gray-900" else "text-gray-500"))] (toHtml (pzTitle p))
+                    if open
+                        then a_ [href_ href, hx "get" href, hx "target" "#view", hx "push-url" "true", class_ "block bg-white rounded-lg shadow p-4 hover:bg-accent-50"] inside
+                        else div_ [class_ "bg-white rounded-lg shadow p-4"] inside
+
+-- | One puzzle: what is asked, the data, the target, and where to answer.
+puzzleView :: Puzzle -> Progress -> Either EvalError Value -> Html ()
+puzzleView p progress target = do
+    let base = "/learn/" <> T.pack (show (pzId p))
+    a_ [href_ "/learn", hx "get" "/learn", hx "target" "#view", hx "push-url" "true", class_ "text-sm text-gray-500 hover:text-gray-900"] (toHtml ("← " <> chapterTitle (pzChapter p)))
+    h2_ [class_ "text-xl font-medium text-gray-900 mt-2"] (toHtml (T.pack (show (pzId p)) <> ". " <> pzTitle p))
+    p_ [class_ "text-sm text-gray-700 mt-2 mb-4"] (toHtml (pzText p))
+    div_ [class_ "console-grid"] $ do
+        div_ $ do
+            unless (null (pzSetup p)) $
+                div_ [class_ "mb-4"] $
+                    card $ do
+                        sectionTitle "Given"
+                        forM_ (pzSetup p) (p_ [class_ "mono text-sm"] . toHtml)
+            form_ [hx "post" (base <> "/check"), hx "target" "#puzzle-result", hx "swap" "innerHTML"] $ do
+                textarea_ [id_ "answer", name_ "expr", rows_ "2", class_ "console-input bg-white border border-gray-300 rounded-lg p-3", autofocus_, spellcheck_ "false", attr "aria-label" "Your answer"] ""
+                div_ [class_ "mt-2 flex items-center"] $ do
+                    button_ [type_ "submit", class_ "bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Check"
+                    button_ [type_ "button", hx "post" (base <> "/hint"), hx "target" "#hint", hx "swap" "innerHTML", class_ "ml-3 text-sm text-gray-500 hover:text-gray-900 hover:underline"] "Hint"
+                    when (prSolved progress) (span_ [class_ "ml-auto"] (pill "bg-good-50 text-good-900" "Solved before"))
+            div_ [id_ "hint", class_ "mt-3"] mempty
+            div_ [id_ "puzzle-result", class_ "mt-4"] mempty
+        div_ $
+            card $ do
+                sectionTitle "Target"
+                either (renderErrorCard "") valueHtml target
+
+-- | The answer to a check: solved, wrong (with both values), or an error.
+checkCard :: Puzzle -> Progress -> Text -> CheckResult -> Html ()
+checkCard p progress src = \case
+    Solved _ ->
+        div_ [class_ "bg-good-50 rounded-lg p-4"] $ do
+            p_ [class_ "text-sm font-medium text-good-900"] "Solved."
+            case nextInChapter p of
+                Just q -> do
+                    let href = "/learn/" <> T.pack (show (pzId q))
+                    a_ [href_ href, hx "get" href, hx "target" "#view", hx "push-url" "true", class_ "text-sm text-good-900 hover:underline"] (toHtml ("Next: " <> pzTitle q <> " →"))
+                Nothing -> a_ [href_ "/learn", hx "get" "/learn", hx "target" "#view", hx "push-url" "true", class_ "text-sm text-good-900 hover:underline"] "That was the last of this chapter. Back to the chapters →"
+    Wrong mine target -> do
+        div_ [class_ "card-grid"] $ do
+            card (sectionTitle "You got" >> valueHtml mine)
+            card (sectionTitle "Target" >> valueHtml target)
+        reveal
+    Failed e -> renderErrorCard src e >> reveal
+  where
+    reveal =
+        when (prTries progress >= 3 && not (prSolved progress)) $
+            details_ [class_ "mt-3 text-sm text-gray-700"] $ do
+                summary_ [class_ "text-gray-500 hover:text-gray-900"] "Show an answer"
+                p_ [class_ "mono mt-2"] (toHtml (pzAnswer p))
+
+hintCard :: Puzzle -> Html ()
+hintCard p = div_ [class_ "bg-note-50 rounded-lg p-3 text-sm text-note-900"] (toHtml (pzHint p))
+
+-- Tables --------------------------------------------------------------------
+
+data TableCard = TableCard {tcName :: Text, tcRows :: Int, tcColumns :: [(Text, ColType)]}
+
+tablesView :: [TableCard] -> Html ()
+tablesView cards = do
+    p_ [class_ "text-sm text-gray-700 mb-6"] $ do
+        "Tables kept in the database file. Make one from a query with "
+        code_ [class_ "mono"] "t: select …"
+        " then "
+        code_ [class_ "mono"] "save t"
+        "; read a file with "
+        code_ [class_ "mono"] "load \"path.csv\""
+        "."
+    when (null cards) (card (p_ [class_ "text-sm text-gray-500"] "No tables yet."))
+    div_ [class_ "card-grid"] $ forM_ cards $ \tc ->
+        card $ do
+            div_ [class_ "flex items-center"] $ do
+                h2_ [class_ "mono text-lg font-medium text-gray-900"] (toHtml (tcName tc))
+                span_ [class_ "ml-auto"] (pill "bg-muted-50 text-muted-500" (thousands (tcRows tc) <> " rows"))
+            table_ [class_ "text-sm min-w-full mt-3"] $
+                tbody_ $
+                    forM_ (tcColumns tc) $ \(name, ty) -> tr_ $ do
+                        td_ [class_ "mono text-gray-900 pr-3"] (toHtml name)
+                        td_ [class_ "text-gray-500"] (toHtml (typeWord ty))
+            let query = starter (tcName tc)
+                href = "/console?expr=" <> T.replace " " "%20" (T.replace "\"" "%22" (T.replace "=" "%3D" (T.replace "," "%2C" query)))
+            a_ [href_ href, class_ "inline-block mt-3 text-sm text-accent-600 hover:text-accent-700 hover:underline"] "Query it →"
+  where
+    typeWord = \case TInt -> "int" :: Text; TFloat -> "float"; TBool -> "boolean"; TText -> "text"; TDate -> "date"; TTime -> "time"
+    starter name = case name of
+        "titles" -> "select from titles where kind=\"movie\", year=1999"
+        "trades" -> "select from trades where date=2026.01.05"
+        "auctions" -> "select from auctions where date=2026.01.05"
+        _ -> "select from " <> name
+
+-- Quick start ---------------------------------------------------------------
+
+{- | The program the quick start takes apart: a day's bidding report. It is
+shown whole first, then a piece at a time.
+-}
+quickStartProgram :: [Text]
+quickStartProgram =
+    [ "/ a day's bidding report"
+    , "day: select from auctions where date=2026.01.05"
+    , "rate: {(sum x)%count x}"
+    , "report: select wins: sum won, winrate: rate won, spend: (sum paid)%1000 by exchange from day"
+    , "shade: {[t;cut] select kept: avg minwin<=(1-cut)*bid by exchange from t where won}"
+    , "pick: {[scores;n] c: sums scores%sum scores; count'group {+/x>c}'rand[4;n]}"
+    , "report"
+    ]
+
+-- | Each piece the page lets you try: the lines it needs first, then the line itself.
+quickStartSnippets :: [([Text], Text)]
+quickStartSnippets =
+    [ ([], "count select from auctions where date=2026.01.05")
+    , ([dayDef], "count day")
+    , ([], "explain select from auctions where date=2026.01.05")
+    , ([rateDef], "rate 1101b")
+    , ([], "(sum 1 1 0 1)%count 1 1 0 1")
+    , ([dayDef, rateDef, reportDef], "report")
+    , ([dayDef, shadeDef], "shade[day;0.1]")
+    , ([dayDef, shadeDef], "shade[day;0.25]")
+    , ([], "sums 1 3 9%sum 1 3 9")
+    , ([pickDef], "pick[1 3 9;1000]")
+    , ([pickDef], "pick[5 5 1;1000]")
+    ]
+  where
+    dayDef = quickStartProgram !! 1
+    rateDef = quickStartProgram !! 2
+    reportDef = quickStartProgram !! 3
+    shadeDef = quickStartProgram !! 4
+    pickDef = quickStartProgram !! 5
+
+-- | A link that opens the console with this text in the input, ready to run.
+consoleLink :: Text -> Text
+consoleLink src = "/console?expr=" <> TE.decodeUtf8 (urlEncode True (TE.encodeUtf8 src))
+
+-- | A piece of code with a link that opens it, with what it needs, in the console.
+snippet :: Int -> Html ()
+snippet i =
+    let (needs, line) = quickStartSnippets !! i
+     in div_ [class_ "snippet mt-2 mb-2"] $ do
+            pre_ [class_ "mono text-sm"] (toHtml line)
+            a_ [href_ (consoleLink (T.intercalate "\n" (needs <> [line]))), class_ "text-xs text-accent-600 hover:text-accent-700 hover:underline"] "Open in the console ↗"
+
+-- | A note for readers who know another language.
+aside :: Text -> Html () -> Html ()
+aside from body =
+    div_ [class_ "bg-muted-50 rounded p-3 text-sm text-gray-700 mt-2 mb-2"] $ do
+        span_ [class_ "font-medium"] (toHtml (from <> ": "))
+        body
+
+quickStartView :: Html ()
+quickStartView = div_ [class_ "prose-column"] $ do
+    h2_ [class_ "text-xl font-medium text-gray-900"] "Quick start"
+    para "This page walks through one small program, slowly, a line at a time. You do not need to have programmed before. Every piece has a link that opens it in the console, so you can run it, see the answer, change a number and run it again. Nothing you do here can break anything: the data is made up, and `just reset-data` puts it back."
+    para "The program is a day's bidding report. By the end you will have worked out, for one day of ad auctions: how often we won, what we spent, how many wins a lower bid would have kept, and how to pick things at random in proportion to a score."
+
+    part "First, what an auction is"
+    para "When a web page or an app with space for an ad loads, the space is sold in an auction that takes a fraction of a second. An exchange runs the auction. Buyers like us each send a bid: a price we are willing to pay. The highest bid wins and pays what it bid. Prices are quoted for a thousand showings of an ad, so a bid of 4.00 means four dollars for a thousand."
+    para "The table called `auctions` has a million rows. Each row is one auction we bid in. These are the columns this page uses:"
+    table_ [class_ "text-sm mt-2"]
+        $ tbody_
+        $ forM_
+            [ ("date", "the day of the auction")
+            , ("exchange", "which exchange ran it")
+            , ("bid", "what we offered, in dollars for a thousand showings")
+            , ("minwin", "the least bid that would have won that auction")
+            , ("won", "yes or no: did we win")
+            , ("paid", "what we paid if we won; empty if we lost")
+            ]
+        $ \(name, meaning) -> tr_ $ do
+            td_ [class_ "mono pr-3 py-1 text-gray-900"] name
+            td_ [class_ "py-1 text-gray-700"] meaning
+
+    part "Why this is worth learning here"
+    para "Most of the numbers the business runs on are simple arithmetic over millions of rows like these: what share of auctions we win, what we spend, what a click costs, whether a lower bid would still have won. Asking one of these questions usually means writing a query in one tool, drawing the chart in another, and waiting for a job when the question is a what-if."
+    para "Here the question is one line, the answer comes back in about a second with a chart beside it, and you can change the question and ask again straight away. A what-if is a function you call with a different number. That shortens the distance between having an idea about bidding and seeing whether the numbers support it. This is a proof of concept on made-up data, so treat that as the aim it is built to test, not as a measured result."
+
+    part "The whole program"
+    para "Here is all of it. Do not try to read it yet; the rest of the page takes it one line at a time."
+    pre_ [class_ "mono text-sm bg-white rounded-lg shadow p-4 mt-2"] (toHtml (T.intercalate "\n" quickStartProgram))
+    a_ [href_ (consoleLink (T.intercalate "\n" quickStartProgram)), class_ "text-xs text-accent-600 hover:text-accent-700 hover:underline"] "Open the whole program in the console ↗"
+    para "Three things to notice. Each line is one instruction. A line beginning with `/` and a space is a note for people and is ignored. And most lines have the shape `name: something`, which means: work out the something and keep it under that name."
+
+    part "Line 1: keep one day of the table"
+    para "`select from auctions where date=2026.01.05` reads: from the auctions table, select the rows where the date is the 5th of January 2026. Putting `day:` in front keeps the result under the name `day`, so later lines can say `day` instead of repeating all that."
+    para "Try the first link. `count` says how many rows there are; you should see 200000, a fifth of the table, because the table holds five days."
+    snippet 0
+    snippet 1
+    para "One useful detail: a plain comparison like `date=2026.01.05` is done by the database while it reads the file, so the other four days are never loaded. Putting `explain` in front of a select shows who does what, without running it."
+    snippet 2
+    aside "If you know SQL" "where takes clauses separated by commas, and all of them must hold: a comma means AND. Writing select from with no column names gives every column."
+
+    part "Line 2: make your own word"
+    para "Curly brackets make a function: a recipe that takes something in and gives something back. Inside the brackets, `x` stands for whatever it is given. `rate: {(sum x)%count x}` keeps a recipe under the name `rate`."
+    para "What the recipe does: `won` is a list of yes-or-no values, written 1 and 0. `sum` adds them up, which counts the yeses. `count` says how many values there are. `%` divides. So `rate` gives the share that are yes. Try it on four values, three of them yes; you should see 0.75."
+    snippet 3
+    para "The one rule that surprises everybody: an expression is worked out from right to left, and there is no multiplication-before-addition rule to remember. In `(sum x)%count x` the count on the right happens first. Run the next link, then click Steps under the result. It lists each piece in the order it was worked out, with its value."
+    snippet 4
+    aside "If you know Python" "{(sum x)%count x} is lambda x: sum(x)/len(x). There are no loops to write, because sum, count and % already work on a whole list at once."
+
+    part "Line 3: the report"
+    para "A select can work out several things for each group. `by exchange` makes one group for each exchange. For each group this line works out three columns and names them: `wins` is how many auctions we won, `winrate` uses the word you just made, and `spend` adds up what we paid."
+    snippet 5
+    para "About `spend`: prices are for a thousand showings, so adding up `paid` and dividing by 1000 gives dollars. Auctions we lost have nothing in `paid`, and `sum` skips empty values."
+    para "You now have the daily report most buying teams look at first, from three lines."
+    aside "If you know SQL" "by is GROUP BY, and name: expression is expression AS name. A yes-or-no column such as won can be a where clause by itself."
+
+    part "Line 4: a what-if, as a function you can call again"
+    para "Here is a question worth money: of the auctions we won, how many would we still have won if we had bid a little less? Bidding less saves money on every win, but loses some auctions."
+    para "`shade` is a function that takes two things, and this time they have names: `{[t;cut] …}` takes a table `t` and a fraction `cut`. For each auction we won, `minwin<=(1-cut)*bid` asks: is the least winning bid still no more than our reduced bid? The average of those yes-or-no answers is the share of wins we would keep."
+    para "Call it with the table and a fraction in square brackets, separated by a semicolon. Try a 10% cut, then a 25% cut, and compare the two charts."
+    snippet 6
+    snippet 7
+    para "This is the point of writing it as a function. The what-if is one short line you can read and check, and trying another number takes a second instead of another job run."
+
+    part "Line 5: a function with more than one step"
+    para "A buyer often has several candidates and a score for each, and picks among them at random so that better scores are picked more often, without the best one taking everything. `pick` does that. It needs two steps, and semicolons separate steps inside a function."
+    para "Step one turns scores into running shares. For scores 1, 3 and 9 the total is 13, so the shares are 1/13, then (1+3)/13, then 13/13. Think of a line from 0 to 1 cut into three pieces, where a bigger score gets a longer piece."
+    snippet 8
+    para "Step two throws darts at that line. `rand[4;n]` gives n random numbers between 0 and 1. For each one, the function counts how many shares it is above, and that count says which piece it landed in. Then it counts how many darts landed in each piece. With scores 1, 3 and 9 you should see roughly 1, 3 and 9 parts in 13."
+    snippet 9
+    snippet 10
+    para "The 4 inside `rand` is called the seed. The same seed always gives the same random numbers, so anyone can rerun this and get exactly the same answer. That matters when you are comparing two versions of a rule: any difference comes from the rule, not from luck. Change the 4 to see another run."
+    aside "Skip for now" "The small function inside pick uses c, a name that belongs to pick. A function can see the names of the function that called it. That is all you need to know to read this one."
+
+    part "What you just did"
+    ul_ [class_ "text-sm text-gray-700 mt-2 ml-6 list-disc"] $ do
+        li_ "Cut a million rows down to a day, and saw the database do the cutting."
+        li_ "Made a word of your own and used it inside a report."
+        li_ "Turned a pricing question into a function and asked it twice with different numbers."
+        li_ "Simulated a random rule in a way that can be repeated exactly."
+
+    part "How this helps the mathematical work"
+    ul_ [class_ "text-sm text-gray-700 mt-2 ml-6 list-disc"] $ do
+        li_ "Question, answer and chart are in one place, so checking an idea takes minutes."
+        li_ "A rule is a line or two you can read aloud and review, which makes it easier to agree on what it does before it is built into the bidder."
+        li_ "A simulation with a seed is evidence someone else can rerun."
+        li_ "The same lines saved in a file run from a terminal with goodward run, so a check that proved useful can become a daily one."
+
+    part "Where next"
+    para "Learn teaches the same ideas one small puzzle at a time; the chapter called An ad exchange day continues from here, and the chapters on ciphers and on Pythagoras show the same few words doing quite different work. The Console page has a list of examples to run. Tables shows what is stored."
+  where
+    para :: Text -> Html ()
+    para = p_ [class_ "text-sm text-gray-700 mt-2"] . rich
+    part :: Text -> Html ()
+    part = h3_ [class_ "text-lg font-light text-gray-500 mt-6"] . toHtml
+    -- text with `code` between backticks
+    rich :: Text -> Html ()
+    rich t = sequence_ [if odd i then code_ [class_ "mono text-gray-900"] (toHtml piece) else toHtml piece | (i, piece) <- zip [0 :: Int ..] (T.splitOn "`" t)]

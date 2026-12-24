@@ -1,0 +1,272 @@
+module WebSpec (spec, withWebApp, postForm, bodyOf, getHx) where
+
+import Array.Error
+import Array.Sample
+import Array.Store.Api
+import Array.Store.DuckDB
+import Array.Value
+import Control.Concurrent.Async (mapConcurrently_)
+import Control.Monad (forM_)
+import Data.ByteString (ByteString)
+import Data.ByteString.Lazy qualified as BL
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Helpers (sampleTable)
+import Network.HTTP.Types (methodGet, methodPost)
+import Network.Wai (Application)
+import Test.Hspec
+import Test.Hspec.Wai
+import Web.Pages (examples, quickStartProgram, quickStartSnippets)
+import Web.Server
+
+-- | The application over an in-memory database holding the five-row table @t@.
+webApp :: IO (App, Application)
+webApp = do
+    h <- openStore ":memory:"
+    _ <- storeSave (duckStore h) "t" sampleTable
+    app <- mkApp h
+    pure (app, application app)
+
+-- | The application over the generated sample tables and the fixture titles.
+sampleApp :: IO (App, Application)
+sampleApp = do
+    h <- openStore ":memory:"
+    ensureSampleData h
+    _ <- importMovies h "test/fixtures"
+    app <- mkApp h
+    pure (app, application app)
+
+withWebApp :: SpecWith (App, Application) -> Spec
+withWebApp = withState webApp
+
+postForm :: ByteString -> [(Text, Text)] -> WaiSession st SResponse
+postForm path fields =
+    request methodPost path [("Content-Type", "application/x-www-form-urlencoded"), ("HX-Request", "true")] (BL.fromStrict (TE.encodeUtf8 body))
+  where
+    body = T.intercalate "&" [k <> "=" <> escape v | (k, v) <- fields]
+    escape = T.concatMap (\c -> if c `elem` (['a' .. 'z'] <> ['A' .. 'Z'] <> ['0' .. '9']) then T.singleton c else T.pack (concatMap pct (BL.unpack (BL.fromStrict (TE.encodeUtf8 (T.singleton c))))))
+    pct w = '%' : hex (w `div` 16) : [hex (w `mod` 16)]
+    hex n = "0123456789ABCDEF" !! fromIntegral n
+
+getHx :: ByteString -> WaiSession st SResponse
+getHx path = request methodGet path [("HX-Request", "true")] ""
+
+bodyOf :: SResponse -> Text
+bodyOf = TE.decodeUtf8 . BL.toStrict . simpleBody
+
+has, lacks :: Text -> SResponse -> WaiExpectation st
+has needle r = liftIO (bodyOf r `shouldSatisfy` T.isInfixOf needle)
+lacks needle r = liftIO (bodyOf r `shouldSatisfy` (not . T.isInfixOf needle))
+
+eval' :: Text -> WaiSession st SResponse
+eval' src = postForm "/eval" [("expr", src)]
+
+spec :: Spec
+spec = do
+    withWebApp $ do
+        it "sends the root to the console" $
+            get "/" `shouldRespondWith` 302{matchHeaders = ["Location" <:> "/console"]}
+
+        it "serves a whole page on a direct visit, with every CDN asset pinned" $ do
+            r <- get "/console"
+            liftIO (simpleStatus r `shouldBe` toEnum 200)
+            has "<html" r
+            mapM_ (`has` r) ["litewind-2.0.1.css", "htmx.org@2.0.4", "alpinejs@3.14.9", "echarts@6.1.0"]
+            liftIO (T.count "integrity=\"sha384-" (bodyOf r) `shouldBe` 4)
+
+        it "serves only the view when htmx asks" $ getHx "/console" >>= lacks "<html"
+
+        it "sets the security headers" $
+            get "/console" `shouldRespondWith` 200{matchHeaders = ["X-Frame-Options" <:> "DENY", "X-Content-Type-Options" <:> "nosniff", "Cache-Control" <:> "no-store"]}
+
+        it "serves its own assets" $ do
+            get "/assets/app.js" `shouldRespondWith` 200
+            get "/assets/app.css" `shouldRespondWith` 200
+            get "/assets/theme.css" `shouldRespondWith` 200
+
+        it "evaluates an expression and says how long it took" $ do
+            r <- eval' "1+til 3"
+            has "1 2 3" r
+            has " ms" r
+
+        it "shows a table with a chart for a grouped result" $ do
+            r <- eval' "select sum size by sym from t"
+            mapM_ (`has` r) ["<th", "sym", "size", "chart-data", "renderChart"]
+
+        it "shows a parse error as a card, not a failure" $ do
+            r <- eval' "2 +* "
+            liftIO (simpleStatus r `shouldBe` toEnum 200)
+            has "parse" r
+
+        it "does nothing with blank input" $ do
+            _ <- eval' "1+1"
+            r <- eval' "   "
+            liftIO (simpleStatus r `shouldBe` toEnum 200)
+            lacks "parse" r
+            liftIO (bodyOf r `shouldBe` "")
+            h <- getHx "/console"
+            liftIO (T.count "data-expr=\"1+1\"" (bodyOf h) `shouldBe` 1)
+
+        it "escapes markup in results, history and chart labels" $ do
+            r <- eval' "\"<script>alert(1)</script>\""
+            has "&lt;script&gt;" r
+            lacks "<script>alert" r
+            c <- eval' "(\"<b>\";\"<i>\")!1 2"
+            lacks "<b>" c
+            has "\\u003cb>" c
+
+        it "shows the first 200 of a long result" $ eval' "til 300" >>= has "showing 200 of 300"
+
+        it "keeps the session between requests" $ do
+            _ <- eval' "x: 5"
+            eval' "x+1" >>= has ">6<"
+
+        it "leaves the session unchanged after a failure" $ do
+            _ <- eval' "y: 1+\"a\""
+            eval' "y" >>= has "not defined"
+
+        it "refuses a post that did not come from the page itself" $
+            request methodPost "/eval" [("Content-Type", "application/x-www-form-urlencoded")] "expr=drop+t" `shouldRespondWith` 403
+
+        it "refuses a request addressed to another host name" $ do
+            request methodGet "/console" [("Host", "evil.example")] "" `shouldRespondWith` 403
+            request methodGet "/console" [("Host", "127.0.0.1:8080")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "localhost:8080")] "" `shouldRespondWith` 200
+
+        it "serves the whole page when the browser restores history" $
+            request methodGet "/console" [("HX-Request", "true"), ("HX-History-Restore-Request", "true")] "" >>= has "<html"
+
+        it "puts the caret under the line the parse error is on" $ do
+            r <- eval' ")1\n2"
+            has ")1\n^" r
+            lacks "2\n^" r
+
+        it "keeps the examples on the page, outside the panel a result replaces" $ do
+            r <- getHx "/console"
+            mapM_ (`has` r) ["id=\"examples\"", "Simulated auctions", "rand[7;500]"]
+            let (_, afterResult) = T.breakOn "id=\"result\"" (bodyOf r)
+                resultPanel = T.take 400 afterResult
+            liftIO (resultPanel `shouldSatisfy` (not . T.isInfixOf "data-expr"))
+            has "Ciphers" r
+            has "Harmony" r
+            -- the examples sit in the side column, ahead of the history, so a long result cannot push them away
+            let (beforeHistory, _) = T.breakOn "id=\"history\"" (bodyOf r)
+            liftIO (beforeHistory `shouldSatisfy` T.isInfixOf "id=\"examples\"")
+            liftIO (afterResult `shouldSatisfy` T.isInfixOf "id=\"examples\"")
+
+        it "runs several lines as a script, defining names and then using them" $
+            eval' "sq: {x*x}\ncube: {[n] n*sq n}\ncube 3" >>= has ">27<"
+
+        it "keeps none of a script's names if one of its lines fails" $ do
+            r <- eval' "q1: 1\nq1+nosuch"
+            has "not defined" r
+            eval' "q1" >>= has "not defined"
+
+        it "shows the steps of an expression, folded away under the result" $ do
+            r <- eval' "2*3+4"
+            mapM_ (`has` r) ["Steps, right to left (2)", "3 + 4", "2 * 3 + 4"]
+            eval' "5" >>= lacks "Steps, right to left"
+
+        it "draws a value the way it was asked to be looked at" $ do
+            eval' "grid ((1 2);(3 4))" >>= has "\"kind\":\"heat\""
+            eval' "waves ((1 2 3);(3 2 1))" >>= has "\"kind\":\"waves\""
+            c <- eval' "circle (\"a\";\"b\")!0 0.5"
+            mapM_ (`has` c) ["\"kind\":\"circle\"", "\"labels\":[\"a\",\"b\"]"]
+            eval' "ruler 0.5 0.75" >>= has "\"kind\":\"ruler\""
+            -- the value shown is the value itself, not the note about how to draw it
+            eval' "grid ((1 2);(3 4))" >>= lacks "view"
+
+        it "pre-fills the console from the address" $
+            get "/console?expr=select%20from%20t" >>= has "select from t</textarea>"
+
+    describe "tables and the game" $ withState sampleApp $ do
+        it "lists stored tables with their size and columns, and not the program's own" $ do
+            _ <- postForm "/learn/1/check" [("expr", "1")]
+            r <- getHx "/tables"
+            mapM_ (`has` r) ["trades", "1,000,000 rows", "price", "float", "auctions", "titles", "Query it"]
+            lacks "_progress" r
+
+        it "shows the chapters and which puzzles are open" $ do
+            r <- getHx "/learn"
+            mapM_ (`has` r) ["Arrays", "A trading day", "An ad exchange day", "The movie database", "Open", "Locked"]
+
+        it "keeps a puzzle shut until the one before it is solved" $ do
+            get "/learn/2" `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/learn"]}
+            wrong <- postForm "/learn/1/check" [("expr", "1 2 3+1")]
+            mapM_ (`has` wrong) ["You got", "Target", "2 3 4", "11 12 13"]
+            get "/learn/2" `shouldRespondWith` 303
+            solved <- postForm "/learn/1/check" [("expr", "11 12 13")]
+            has "Solved." solved
+            has "/learn/2" solved
+            get "/learn/2" `shouldRespondWith` 200
+
+        it "shows a puzzle with its target and gives a hint on request" $ do
+            r <- getHx "/learn/11"
+            mapM_ (`has` r) ["Volume by symbol", "Target", "ALFA"]
+            postForm "/learn/11/hint" [] >>= has "select"
+
+        it "offers an answer after three misses, and escapes what was typed" $ do
+            _ <- postForm "/learn/19/check" [("expr", "1")]
+            _ <- postForm "/learn/19/check" [("expr", "\"<b>\"")]
+            second <- postForm "/learn/19/check" [("expr", "\"<b>\"")]
+            has "Show an answer" second
+            lacks "<b>" second
+            first <- postForm "/learn/11/check" [("expr", "nosuch")]
+            has "not defined" first
+            lacks "Show an answer" first
+
+        it "says what to run when a chapter's data is missing" $ do
+            _ <- postForm "/eval" [("expr", "drop titles")]
+            _ <- postForm "/eval" [("expr", "drop trades")]
+            r <- getHx "/learn"
+            mapM_ (`has` r) ["just fetch-movies", "just reset-data"]
+            get "/learn/11" `shouldRespondWith` 303
+            get "/learn/27" `shouldRespondWith` 303
+
+        it "runs every example on the console page without an error" $ do
+            app <- getState
+            liftIO $ forM_ (concatMap snd examples) $ \(_, src) -> do
+                (r, _) <- evalLocked app src
+                case r of
+                    Right _ -> pure ()
+                    Left e -> expectationFailure (T.unpack (src <> " failed: " <> renderError e))
+
+        it "has a quick start page that takes one program apart, every piece opening in the console" $ do
+            r <- getHx "/start"
+            mapM_ (`has` r) ["Quick start", "a day&#39;s bidding report", "Open in the console", "If you know SQL", "/console?expr="]
+            get "/start" >>= has "<html"
+
+        it "runs the quick start's program and every piece of it" $ do
+            app <- getState
+            liftIO $ forM_ ((drop 1 quickStartProgram, "report") : [(needs, line) | (needs, line) <- quickStartSnippets]) $ \(needs, line) -> do
+                (r, _) <- evalLocked app (T.intercalate "\n" (needs <> [line]))
+                case r of
+                    Right _ -> pure ()
+                    Left e -> expectationFailure (T.unpack (line <> " failed: " <> renderError e))
+
+        it "answers an unknown puzzle with not found" $ get "/learn/999" `shouldRespondWith` 404
+
+    describe "one evaluation at a time" $ do
+        it "runs concurrent requests one after another" $ do
+            (app, _) <- webApp
+            _ <- evalLocked app "n: 0"
+            mapConcurrently_ (\_ -> evalLocked app "n: n+1") [1 .. 20 :: Int]
+            (r, _) <- evalLocked app "n"
+            fmap renderValue r `shouldBe` Right "20"
+
+        it "stops a slow evaluation and carries on" $ do
+            (app0, _) <- webApp
+            let app = app0{appTimeout = 0.05}
+            (slow, _) <- evalLocked app "{x+y}/til 3000000"
+            either errKind (const ParseErr) slow `shouldBe` LimitErr
+            (next, _) <- evalLocked app "1+1"
+            fmap renderValue next `shouldBe` Right "2"
+
+        it "stops a single slow primitive, not only a slow loop" $ do
+            (app0, _) <- webApp
+            let app = app0{appTimeout = 0.05}
+            (slow, _) <- evalLocked app "^|til 20000000"
+            either errKind (const ParseErr) slow `shouldBe` LimitErr
+            (next, _) <- evalLocked app "1+1"
+            fmap renderValue next `shouldBe` Right "2"

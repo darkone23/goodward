@@ -1,0 +1,250 @@
+# What this file is
+#
+# This file defines the language. Each line `expression => expected` says
+# that the two sides must give the same value, by the language's own match
+# rule (same shape, equal contents). `expression => !kind` says the
+# expression must fail with an error of that kind. A line with no `=>` is
+# run for its effect, usually to give something a name. A line starting
+# with `#` begins a new section with a fresh session; other `#` lines and
+# blank lines are ignored.
+#
+# An implementation is this language if `goodward check` passes on
+# this file. Names and shapes are borrowed from k and q as remembered;
+# nothing here was checked against their documentation, and where they
+# differ, this file is what counts.
+
+# Reading order
+2*3+4 => 14
+(2*3)+4 => 10
+1 2 3+10 => 11 12 13
+7%2 => 3.5
+-1 2 => (0-1),2
+abs -3 2 => 3 2
+3-1 => 2
+
+# Glyphs alone and between
+#1 2 3 => 3
+2#1 2 3 => 1 2
+-2#1 2 3 => 2 3
+5#1 2 => 1 2 1 2 1
+!4 => 0 1 2 3
+(1 2!3 4)@2 => 4
+-(1 2) => -1 -2
+@7 8 9 => 7
+7 8 9@1 => 8
+7 8 9@2 0 => 9 7
+null 7 8 9@5 => 1b
+#,5 => 1
+1 2,3 => 1 2 3
+_2.7 => 2
+1_7 8 9 => 8 9
+&0101b => 1 3
+3&5 => 3
+|1 2 3 => 3 2 1
+3|5 => 5
+<5 1 4 => 1 2 0
+>5 1 4 2 => 0 2 3 1
+1 5<3 => 10b
+=1 1 2 1 => 1 2!(0 1 3;,2)
+1 2 3=2 => 010b
+~101b => 010b
+1 2 3~1 2 3 => 1b
+?1 1 2 => 1 2
+1 2 3?2 => 1
+1 2 3?9 => 3
+^3 1 2 => 1 2 3
++1 2 => !nyi
+1^2 => !nyi
+
+# Words are names for glyphs
+x: 5 1 4 2
+(til 4)~!4 => 1b
+(count x)~#x => 1b
+(first x)~@x => 1b
+(reverse x)~|x => 1b
+(asc x)~^x => 1b
+(desc x)~|^x => 1b
+(distinct x)~?x => 1b
+(sum x)~+/x => 1b
+(max x)~|/x => 1b
+(min x)~&/x => 1b
+(sums x)~+\x => 1b
+(avg x)~(+/x)%#x => 1b
+
+# Adverbs
++/1+til 100 => 5050
++\1+til 5 => 1 3 6 10 15
+{x*x}'1 2 3 => 1 4 9
+count'group 1 1 2 1 => 1 2!3 1
+10+/1 2 3 => 16
+{x+y}/1 2 3 => 6
+{x+y}/[10;1 2 3] => 16
+{x+y}\[10;1 2 3] => 11 13 16
+
+# Functions
+{x+y}[1;2] => 3
+{[a;b] a+b}[1;2] => 3
+{a: x*2; a+1} 5 => 11
+{[v] m: avg v; d: v-m; sqrt avg d*d} 2 4 4 4 5 5 7 9 => 2.0
+f: {tmp: x*2; tmp}
+f 3 => 6
+tmp => !name
+{x+y}[1] => !rank
+a: 1; a+1 => 2
+sum: 1 2 3 => !name
+
+# Repeating a function
+{x*2}/[5;1] => 32
+{x*2}\[3;1] => 1 2 4 8
+{x*2}/[{x<100};1] => 128
+{(x+2%x)%2}/ 1.0 => sqrt 2
+{x+1}/ 0 => !limit
+?[1b;10;20] => 10
+?[101b;1 2 3;10 20 30] => 1 20 3
+avg {m: avg x; ?[2>m*m; m,x@1; (x@0),m]}/[40;1 2.0] => sqrt 2
+
+# Nulls
+0N<5 => 0b
+0N=0N => 0b
+0N<>5 => 0b
+avg 1 0N 3 => 2.0
+sum 1 0N 3 => 4
+max 1 0N 3 => 3
+null 1+0N => 1b
+null avg til 0 => 1b
+null first til 0 => 1b
+sum til 0 => 0
+null 1%0 => 1b
+null 1 div 0 => 1b
+
+# Words on numbers
+deltas 1 4 9 => 1 3 5
+null prev 1 2 3 => 100b
+2 9 in 1 2 3 => 10b
+(0#1 2) in 1 2 => 0#0b
+1987 div 10 => 198
+7 mod 3 => 1
+med 3 1 2 => 2.0
+sqrt 9 16 => 3 4.0
+2 xexp 10 => 1024.0
+2 xlog 8 => 3.0
+2026.01.05+1 => 2026.01.06
+2026.01.09-2026.01.05 => 4
+deltas 2026.01.05 2026.01.07 => 0N 2
+count rand 5 => 5
+rand[7;3]~rand[7;3] => 1b
+rand[7;3]~rand[8;3] => 0b
+
+# Text
+"," vs "a,b,c" => ("a";"b";"c")
+"-" sv ("a";"b";"c") => "a-b-c"
+"" vs "abc" => ("a";"b";"c")
+ord "" vs "AZ" => 65 90
+"" sv chr 72 105 => "Hi"
+upper "Hello" => "HELLO"
+"Horror,Drama" like "*Drama*" => 1b
+"" sv chr 65+(3+(ord "" vs "HELLO")-65) mod 26 => "KHOOR"
+
+# Tables and queries
+t: flip ("sym";"price";"size")!("A" "B" "A" "B" "A";10 20 30 40 50.0;1 2 3 4 5)
+count t => 5
+cols t => ("sym";"price";"size")
+t@"size" => 1 2 3 4 5
+select sum size by sym from t => flip ("sym";"size")!("A" "B";9 6)
+select vwap: (sum price*size)%sum size by sym from t => flip ("sym";"vwap")!("A" "B";(350%9),200%6)
+count select from t where size>2, sym="A" => 2
+(select sum size from t)@"size" => ,15
+cols select max price, min price from t => ("price";"price1")
+count select from t where size>99 => 0
+cols select sum size by sym from t where size>99 => ("sym";"size")
+select price by sym from t => !rank
+select nosuch from t => !name
+(update notional: price*size from t)@"notional" => 10 40 90 160 250.0
+(update size: 0 from t where sym="B")@"size" => 1 0 3 0 5
+sum t@"size" => 15
+("size" xdesc t)@"sym" => ("A";"B";"A";"B";"A")
+r: flip ("sym";"w")!("A" "C";10 30)
+null (t lj r)@"w" => 01010b
+
+# Errors
+1 2 3+1 2 => !length
+1+"a" => !type
+nosuch+1 => !name
+til 100000000 => !limit
+2 +*  => !parse
+
+# Statistics
+1 1 2 wavg 10 20 30 => 22.5
+1 1 wavg 10 0N => 10.0
+1 2 3 cor 2 4 6 => 1.0
+1 2 3 cor 3 2 1 => -1.0
+null 1 2 3 cor 5 5 5 => 1b
+0 10 20 30 bin 5 10 25 99 => 0 1 2 3
+0 10 bin -5 => -1
+0 10 20 bin 10 => 1
+2 mavg 1 2 3 4 => 1 1.5 2.5 3.5
+2 msum 1 2 3 4 => 1 3 5 7
+2 mmax 1 3 2 0 => 1 3 3 2
+2 mmin 1 3 2 0 => 1 1 2 0
+3 mavg 6 => 6.0
+5 7 9 lsq (1 1 1;1 2 3) => 3 2.0
+2 4 6 lsq 1 2 3 => ,2.0
+null 1 2 lsq (1 1;1 1) => 11b
+1 2 3 cor 1 2 => !length
+
+# Functions that remember
+adder: {[n] {x+n}}
+add5: adder 5
+add5 10 => 15
+n: 100
+add5 10 => 15
+line: {[x] {[th] (x*th@0)+th@1}}
+(line 7.3) 1.0 0.0 => 7.3
+(line 2 1 4 3.0) 1.0 0.5 => 2.5 1.5 4.5 3.5
+counter: {[start] step: 2; {start+step*x}}
+(counter 10) 3 => 16
+
+# Shapes of nested lists
+shape 5 => 0#0
+shape 1 2 3 => ,3
+shape ((1 2 3);(4 5 6)) => 2 3
+rank ((1 2 3);(4 5 6)) => 2
+rank 5 => 0
+((1 2 3);(4 5 6))+1 => ((2 3 4);(5 6 7))
+((1 2);(3 4))*((10 10);(100 100)) => ((10 20);(300 400))
+
+# Slopes and learning
+grad[{x*x};3.0] => 6.0
+grad[{sum x*x};1 2 3.0] => 2 4 6.0
+grad[{(x@0)*x@1};2 5.0] => 5 2.0
+grad[{(sum x@0)+3*x@1};(1 2.0;7.0)] => (1 1.0;3.0)
+grad[{x};"a"] => !type
+line: {[x] {[th] (x*th@0)+th@1}}
+lx: 2 1 4 3.0
+ly: 1.8 1.2 4.2 3.3
+l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}
+obj: (l2 line)[lx;ly]
+obj 0 0.0 => 33.21
+grad[obj;0 0.0] => -63 -21.0
+fit: {x-0.01*grad[obj;x]}/[1000;0 0.0]
+0.01>abs (fit@0)-1.05 => 1b
+0.01>abs fit@1 => 1b
+(obj fit)<0.2 => 1b
+
+# A worked routine: isotonic regression
+# Fit the closest never-falling line of steps to points that should rise but
+# wobble, by pooling neighbours that are out of order (pool adjacent violators).
+pav: {[y;w] n: count y; means: {[g] e: (where g<>next g),n-1; (deltas (sums y*w)@e)%deltas (sums w)@e}; merge: {[g] m: means g; v: where (1_m)<-1_m; ?[0=count v;{g};{g-g>first v}] 0}; g: merge/ til n; (means g)@g}
+pav[1 3 2 4.0;1 1 1 1.0] => 1 2.5 2.5 4
+pav[3 2 1.0;1 1 1.0] => 2 2 2.0
+pav[1 2 3.0;1 1 1.0] => 1 2 3.0
+pav[1 3 2.0;1 1 3.0] => 1 2.25 2.25
+pav[0.1 0.3 0.2 0.6 0.5 0.9;10 10 10 10 10 10.0] => 0.1 0.25 0.25 0.55 0.55 0.9
+
+# Ways of looking
+# These words do not change a value; they say how the page should draw it.
+(grid ((1 2);(3 4)))@"view" => "grid"
+(grid ((1 2);(3 4)))@"data" => ((1 2);(3 4))
+(circle 0 0.25 0.5)@"view" => "circle"
+(waves ((1 2);(3 4)))@"view" => "waves"
+(ruler 0.5 0.75)@"data" => 0.5 0.75

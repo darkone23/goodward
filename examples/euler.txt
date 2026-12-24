@@ -1,0 +1,77 @@
+# Project Euler, problems 1 to 15
+#
+# Fifteen small problems from projecteuler.net, each solved in a few lines,
+# with the published answer after `=>`. Run them with
+#     goodward check --times examples/euler.txt
+# to see that every answer is right and how long each took. The problems are
+# described here in our own words; the originals are at projecteuler.net.
+# Problems 8, 11 and 13 come with a large block of digits that is not copied
+# here: each is written as a function and checked on a small made-up case,
+# ready for the real digits.
+
+# 1. Add up the numbers below 1000 that 3 or 5 divides
+x: til 1000
+sum x@&(0=x mod 3)|0=x mod 5 => 233168
+
+# 2. Add up the even Fibonacci numbers below four million
+f: {x,sum -2#x}/[{4000000>last x};1 2]
+sum f@&(0=f mod 2)&f<4000000 => 4613732
+
+# 3. The largest prime that divides 600851475143
+first {?[0=(x@0) mod x@1;((x@0) div x@1),x@1;(x@0),1+x@1]}/[{(x@0)>=(x@1)*x@1};600851475143 2] => 6857
+
+# 4. The largest number that reads the same both ways and is a product of two 3-digit numbers
+p: ,/{x*100+til 900}'100+til 900
+p: p@&p>=100000
+d: {(p div x) mod 10}'1 10 100 1000 10000 100000
+max p@&((d@0)=d@5)&((d@1)=d@4)&(d@2)=d@3 => 906609
+
+# 5. The smallest number that every number from 1 to 20 divides
+gcd: {[a;b] first {(x@1),(x@0) mod x@1}/[{0<x@1};a,b]}
+{[a;b] (a*b) div gcd[a;b]}/1+til 20 => 232792560
+
+# 6. The square of the sum of 1 to 100, less the sum of their squares
+{((sum x)*sum x)-sum x*x} 1+til 100 => 25164150
+
+# 7. The 10001st prime
+primes: {[n] st: {[st] p: first st@1; ((st@0),p;(st@1)@&0<(st@1) mod p)}/[{[st] n>=(first st@1)*first st@1};(0#0;2+til n-1)]; (st@0),st@1}
+(primes 120000)@10000 => 104743
+
+# 8. The greatest product of 13 digits in a row in a long number (bring the number)
+best: {[s;k] d: (ord "" vs s)-48; max (*/{(x _ d),x#0}'til k)}
+best["3675356291";3] => 210
+
+# 9. The one whole-number right triangle whose sides add up to 1000: multiply its sides
+a: 1+til 499
+b: (500000-1000*a)%1000-a
+k: first where (b=_b)&b>a
+(a@k)*(b@k)*1000-(a@k)+b@k => 31875000
+
+# 10. Add up the primes below two million
+primes: {[n] st: {[st] p: first st@1; ((st@0),p;(st@1)@&0<(st@1) mod p)}/[{[st] n>=(first st@1)*first st@1};(0#0;2+til n-1)]; (st@0),st@1}
+sum primes 2000000 => 142913828922
+
+# 11. The greatest product of four numbers in a line in a grid, any direction (bring the grid)
+along: {[f;k;s;ok] i: where ok; max (*/{f@i+x*s}'til k)}
+inline: {[g;k] n: count first g; m: count g; f: ,/g; i: til count f; r: i div n; c: i mod n; max (along[f;k;1;c<=n-k];along[f;k;n;r<=m-k];along[f;k;n+1;(c<=n-k)&r<=m-k];along[f;k;n-1;(c>=k-1)&r<=m-k])}
+inline[((1 2 3 4);(5 6 7 8);(9 10 11 12);(13 14 15 16));2] => 240
+inline[((1 9 1);(1 1 9);(1 1 1));2] => 81
+
+# 12. The first triangle number with more than 500 divisors
+nd: {[n] r: 1+til floor sqrt n; (2*sum 0=n mod r)-n=(last r)*last r}
+tri: {(x*x+1) div 2}
+nd 28 => 6
+tri {x+1}/[{500>=nd tri x};1] => 76576500
+
+# 13. The first ten digits of the sum of a hundred 50-digit numbers (bring the numbers)
+first10: {[xs] _(sum xs)%10 xexp (_10 xlog sum xs)-9}
+first10 1.5e30 2.5e30 => 4000000000
+
+# 14. The start below one million whose halve-or-triple-and-add-one chain is longest
+# Every start is stepped at once, and starts that reach 1 drop out; the last one left
+# is the answer. Only the upper half is tried: a start below 500000 always loses to its double.
+chain: {[st] n: st@0; odd: n mod 2; n: ((1-odd)*n div 2)+odd*1+3*n; keep: where n>1; (n@keep;(st@1)@keep;first st@1)}
+last chain/[{0<count x@0};(500000+til 500000;500000+til 500000;0)] => 837799
+
+# 15. The number of routes along the edges of a 20 by 20 grid, corner to corner
+_0.5+*/(21+til 20)%1+til 20 => 137846528820

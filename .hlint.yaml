@@ -1,0 +1,4 @@
+# `rs !! 0` is kept beside `rs !! 1`, `rs !! 2`: head would trip GHC's partial-function warning.
+- ignore: {name: "Use head"}
+- ignore: {name: "Move brackets to avoid $"}
+- ignore: {name: "Use guards"}

@@ -1,0 +1,40 @@
+# Build output
+dist-newstyle/
+cabal.project.local
+cabal.project.local~
+.ghc.environment.*
+*.hi
+*.o
+*.dyn_hi
+*.dyn_o
+*.prof
+*.hp
+*.eventlog
+
+# Nix: the packaged binary is a symlink into the store
+result
+result-*
+
+# devenv and direnv state (devenv.lock and flake.lock ARE committed: they pin the toolchain)
+.devenv/
+.devenv.flake.nix
+.direnv/
+
+# Data made or fetched on this machine: the database file, movie downloads,
+# and the prompt's history. Regenerate with `just run` / `just fetch-movies`.
+data/
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp/
+
+# Editor and language-server caches
+.hie/
+.hiedb
+.vscode/
+.idea/
+*.swp
+*~
+
+# macOS
+.DS_Store
+
