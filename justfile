@@ -11,9 +11,13 @@ build:
 test *args:
     cabal test --test-show-details=direct --ghc-options=-Werror {{args}}
 
-# Serve the console on 127.0.0.1:8080
+# Serve the console on the loopback address (HOST picks the interface)
 run:
     cabal run goodward -- serve
+
+# Serve the console on the tailnet (HOST=ts finds the Tailscale address)
+serve-ts:
+    HOST=ts cabal run goodward -- serve
 
 # Check the language against its definition
 check:

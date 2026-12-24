@@ -57,7 +57,8 @@ the work: `docs/handoff.md`.
 
 ```
 devenv shell          # GHC, cabal, HLS, fourmolu, hlint, just, DuckDB
-just run              # the web console at http://127.0.0.1:8080  (PORT changes the port)
+just run              # the web console at http://127.0.0.1:8080  (PORT changes the port, HOST the interface)
+just serve-ts         # the same, on the tailnet (HOST=ts finds the Tailscale address)
 just repl             # a prompt at the terminal
 just test             # the test suite; warnings fail the build
 just package          # result/bin/goodward
@@ -71,6 +72,16 @@ just verify           # fmt, lint, tests and every check, in one command
 The first `just run` generates the sample tables into `data/goodward.duckdb`
 (set `GOODWARD_DATA` to keep it elsewhere). The server listens on the
 loopback address only.
+
+On a Tailscale network, `just serve-ts` serves the console to the other
+machines of the tailnet: `HOST=ts` binds the machine's Tailscale address,
+found by asking the `tailscale` CLI, and the console answers as
+`http://<tailscale-ip>:8080` and as the machine's `…ts.net` name. It still
+answers only requests addressed to this machine — loopback names,
+Tailscale's `100.64.0.0/10` and `fd7a:115c:a1e0::/48` addresses, and
+`*.ts.net` names — so a stranger's address gets nothing. `HOST=0.0.0.0`
+binds every interface, the LAN included; `tailscale serve` in front of a
+loopback console works too, its host name ending in `ts.net`.
 
 ## At the terminal
 
@@ -358,9 +369,10 @@ prints them; the rest are medians from `goodward time`.
 - In the web console an evaluation is stopped after 10 seconds. The prompt and scripts have no limit; Ctrl-C stops a statement.
 - A scan may bring a limited amount into the evaluator (64,000,000 cells,
   a text cell counting as eight); narrow it with a `where` DuckDB can apply.
-- The web console answers only requests addressed to `127.0.0.1` or
-  `localhost`, and only posts sent by its own page (they carry the
-  `HX-Request` header). With curl, add `-H 'HX-Request: true'`.
+- The web console answers only requests addressed to this machine — its
+  loopback names, Tailscale's `100.64.0.0/10` and `fd7a:115c:a1e0::/48`
+  addresses, and `*.ts.net` names — and only posts sent by its own page
+  (they carry the `HX-Request` header). With curl, add `-H 'HX-Request: true'`.
 - Grouping evaluates each group separately, so keys with very many distinct
   values are slow. `docs/design.md` lists the next steps for the planner.
 - The packaged binary is a Nix build and needs the Nix store it was built in.

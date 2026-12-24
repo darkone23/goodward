@@ -84,6 +84,7 @@ executable goodward
     , goodward
     , filepath
     , haskeline
+    , process
     , warp
 
 test-suite spec

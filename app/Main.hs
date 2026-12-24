@@ -11,6 +11,7 @@ import Control.Monad.IO.Class (liftIO)
 import Data.List (sort)
 import Data.Map.Strict qualified as M
 import Data.Maybe (fromMaybe)
+import Data.String (fromString)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Data.Time.Clock (diffUTCTime, getCurrentTime)
@@ -23,6 +24,7 @@ import System.Exit (exitFailure)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hFlush, hIsTerminalDevice, hPutStrLn, stderr, stdin, stdout)
 import System.IO.Error (ioeGetErrorString)
+import System.Process (readProcess)
 import Web.Server (application, guarded, mkApp)
 
 pad :: Int -> String -> String
@@ -37,7 +39,7 @@ usage =
         , "  goodward run FILE...         run script files in one session; - reads standard input"
         , "  goodward -e EXPR             evaluate one expression and print it"
         , "  goodward check [--times] [--data] FILE  check a file of `expression => expected` lines; --times shows how long each took; --data uses the stored tables"
-        , "  goodward serve               serve the web console on 127.0.0.1 (PORT, default 8080)"
+        , "  goodward serve               serve the web console (PORT, default 8080; HOST the address, ts for the tailnet)"
         , "  goodward import-movies DIR   import downloaded movie files as table `titles`"
         , "  goodward import-images DIR   import Fashion-MNIST IDX files as tables `fashion` and `fashion_test`"
         , "  goodward reset-data          regenerate the sample tables"
@@ -199,12 +201,65 @@ replHelp =
         , "  \\q             leave (so does Ctrl-D); Ctrl-C stops a running statement"
         ]
 
--- | Serve the console on the loopback address only.
+{- | Serve the console on the loopback address, unless HOST says otherwise:
+@HOST=ts@ is the machine's Tailscale address.
+-}
 serve :: IO ()
 serve = withStore $ \h -> do
     ensureSampleData h
-    port <- maybe 8080 read <$> lookupEnv "PORT"
+    port <- readPort
+    host <- pickHost
     app <- mkApp h
-    putStrLn ("goodward on http://127.0.0.1:" <> show port)
+    putStrLn ("goodward on http://" <> host <> ":" <> show port)
     hFlush stdout
-    runSettings (setHost "127.0.0.1" (setPort port defaultSettings)) (application app)
+    runSettings (setHost (fromString host) (setPort port defaultSettings)) (application app)
+
+{- | The port to serve on: PORT, or 8080. A PORT that is not a port number
+is said so, not a bare read error.
+-}
+readPort :: IO Int
+readPort =
+    lookupEnv "PORT" >>= \case
+        Nothing -> pure 8080
+        Just s -> case reads s :: [(Integer, String)] of
+            [(n, "")] | 1 <= n && n <= 65535 -> pure (fromIntegral n)
+            _ -> do
+                hPutStrLn stderr ("PORT should be a port number from 1 to 65535, not " <> show s)
+                exitFailure
+
+{- | The address to bind: HOST, or the loopback address. @HOST=ts@ binds the
+machine's Tailscale address, so the console is reachable on the tailnet
+and nowhere else.
+-}
+pickHost :: IO String
+pickHost =
+    lookupEnv "HOST" >>= \case
+        Nothing -> pure "127.0.0.1"
+        Just "ts" ->
+            resolveTailscale >>= \case
+                Just ip -> pure ip
+                Nothing -> do
+                    hPutStrLn stderr "HOST=ts, but no Tailscale address was found on any interface. Is Tailscale running?"
+                    exitFailure
+        Just h -> pure h
+
+{- | The machine's Tailscale address, from the @tailscale@ CLI: it knows the
+address even when no interface name is portable to ask for. Tailscale hands
+out addresses in 100.64.0.0/10, its own piece of the shared range.
+-}
+resolveTailscale :: IO (Maybe String)
+resolveTailscale = do
+    r <- try (readProcess "tailscale" ["ip", "-4"] "")
+    pure $ case r of
+        Right out -> case map T.strip (T.lines (T.pack out)) of
+            (ip : _) | isQuad ip -> Just (T.unpack ip)
+            _ -> Nothing
+        Left (_ :: IOException) -> Nothing
+  where
+    -- four numbers separated by dots, each 0 to 255
+    isQuad t = case T.splitOn "." t of
+        [a, b, c, d] -> all octet [a, b, c, d]
+        _ -> False
+    octet p = case reads (T.unpack p) :: [(Integer, String)] of
+        [(n, "")] -> 0 <= n && n <= 255
+        _ -> False
