@@ -32,6 +32,7 @@ import Data.Map.Strict qualified as M
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Time.Clock (NominalDiffTime, addUTCTime, diffUTCTime, getCurrentTime)
 import Data.Version (showVersion)
 import Lucid (Html, renderBS)
@@ -335,24 +336,67 @@ application app = securityHeaders (ownPageOnly (serve (Proxy :: Proxy API) (serv
 
 {- | Answer only this machine's own page.
 
-Listening on the loopback address does not stop another site, open in
+Listening on one address does not stop another site, open in
 the same browser, from sending a form here. So: a request must be
-addressed to this machine by name, and anything that changes state must
-carry the header htmx adds, which another site cannot send without
-permission this server never gives.
+addressed to this machine by name — its loopback names, its Tailscale
+address or name — and anything that changes state must carry the header
+htmx adds, which another site cannot send without permission this server
+never gives.
 -}
 ownPageOnly :: Middleware
 ownPageOnly inner req reply
-    | not hostIsLocal = refuse "this console answers only as 127.0.0.1 or localhost"
+    | not hostAllowed = refuse "this console answers only to this machine's own names"
     | requestMethod req == methodPost && lookup "HX-Request" headers /= Just "true" = refuse "this request did not come from the console page"
     | otherwise = inner req' reply
   where
     headers = requestHeaders req
-    hostIsLocal = case lookup "Host" headers of
+    hostAllowed = case lookup "Host" headers of
         Nothing -> True -- not a browser; browsers always say which host they mean
-        Just h -> BC.takeWhile (/= ':') h `elem` ["127.0.0.1", "localhost"] || "[::1]" `BC.isPrefixOf` h
+        Just h -> hostAllowedName (hostName h)
     refuse msg = reply (responseLBS status403 [("Content-Type", "text/plain; charset=utf-8")] msg)
     -- when the browser restores a page from history it needs the whole page
     req'
         | isJust (lookup "HX-History-Restore-Request" headers) = req{requestHeaders = filter ((/= "HX-Request") . fst) headers}
         | otherwise = req
+
+{- | The host of a Host header, without its port: the text between the
+brackets of a literal, or everything before the first colon.
+-}
+hostName :: ByteString -> ByteString
+hostName h
+    | Just r <- BC.stripPrefix "[" h = BC.takeWhile (/= ']') r
+    | otherwise = BC.takeWhile (/= ':') h
+
+{- | The names this console answers as: the loopback names, an address in
+Tailscale's own ranges (100.64.0.0/10, and its IPv6 fd7a:115c:a1e0::/48),
+and the machine's name under ts.net. Those can only mean this machine's
+own network, so a request addressed to one of them is no stranger's.
+-}
+hostAllowedName :: ByteString -> Bool
+hostAllowedName h
+    | h `elem` ["127.0.0.1", "localhost", "::1"] = True
+    | Just bare <- BC.stripSuffix "." h = hostAllowedName bare
+    | ".ts.net" `BC.isSuffixOf` h = True
+    | isTailscaleIp4 h = True
+    | isTailscaleIp6 h = True
+    | otherwise = False
+
+-- | Four numbers separated by dots, the first 100 and the second 64 to 127.
+isTailscaleIp4 :: ByteString -> Bool
+isTailscaleIp4 h = case BC.split '.' h of
+    [a, b, c, d] -> case mapM BC.readInt [a, b, c, d] of
+        Just [(o1, ""), (o2, ""), (o3, ""), (o4, "")] ->
+            o1 == 100 && 64 <= o2 && o2 <= 127 && inByte o3 && inByte o4
+        _ -> False
+    _ -> False
+  where
+    inByte n = 0 <= n && n <= 255
+
+-- | The ULA prefix Tailscale assigns, then a colon or the end of the text.
+isTailscaleIp6 :: ByteString -> Bool
+isTailscaleIp6 h = case TE.decodeUtf8' h of
+    Right t ->
+        let lower = T.toLower t
+            prefix = "fd7a:115c:a1e0"
+         in lower == prefix || T.isPrefixOf (prefix <> ":") lower
+    Left _ -> False -- not text a browser would send as a host name

@@ -133,10 +133,19 @@ spec = do
         it "refuses a post that did not come from the page itself" $
             request methodPost "/eval" [("Content-Type", "application/x-www-form-urlencoded")] "expr=drop+t" `shouldRespondWith` 403
 
-        it "refuses a request addressed to another host name" $ do
-            request methodGet "/console" [("Host", "evil.example")] "" `shouldRespondWith` 403
+        it "answers requests addressed to this machine: loopback, the tailnet, ts.net" $ do
             request methodGet "/console" [("Host", "127.0.0.1:8080")] "" `shouldRespondWith` 200
             request methodGet "/console" [("Host", "localhost:8080")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "100.64.0.1:8080")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "100.127.255.254")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "box.tail1234.ts.net")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "box.tail1234.ts.net.")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "[fd7a:115c:a1e0:1::9]:8080")] "" `shouldRespondWith` 200
+            request methodGet "/console" [("Host", "evil.example")] "" `shouldRespondWith` 403
+            request methodGet "/console" [("Host", "100.63.0.1")] "" `shouldRespondWith` 403
+            request methodGet "/console" [("Host", "100.128.0.1")] "" `shouldRespondWith` 403
+            request methodGet "/console" [("Host", "evil.ts.net.example.com")] "" `shouldRespondWith` 403
+            request methodGet "/console" [("Host", "1..2.3")] "" `shouldRespondWith` 403
 
         it "serves the whole page when the browser restores history" $
             request methodGet "/console" [("HX-Request", "true"), ("HX-History-Restore-Request", "true")] "" >>= has "<html"
