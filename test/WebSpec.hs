@@ -81,6 +81,8 @@ companionFiles =
     , "mlp.txt"
     , "iris.txt"
     , "exact.txt"
+    , "gann.txt"
+    , "boas.txt"
     ]
 
 {- | The headers a check file carries: its title (@# …@) and its notes'

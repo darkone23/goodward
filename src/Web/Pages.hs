@@ -152,6 +152,22 @@ examples =
             ]
         )
     ,
+        ( "Boas"
+        ,
+            [ ("A geometric series: the sum of 1/2^k to k=29 is 2", "+/2 xexp neg til 30")
+            , ("The exponential as its power series", "fac: {*/1+til x}\nsum {1%fac x}'til 12")
+            , ("The sine series equals sin 1", "fac: {*/1+til x}\nsink: {[k] ((-1 xexp k)*1%fac (2*k)+1)}\nsum {sink x}'til 10")
+            , ("The hyperbolics the book's series lean on", "sinh 1.0\ncosh 1.0\ntanh 0.5")
+            , ("Partial derivatives at once, exactly: df/dx, df/dy of x^2 y + y^3 at (2,3)", "f2: {[p] a: first p; b: p@1; (a*a*b)+(b*b*b)}\ngrad[f2;2 3.0]")
+            , ("Quadrature: the trapezoid rule on x^2, and Simpson's rule", "trap: {[f;a;b;n] h: (b-a)%n; x: a+h*til n+1; y: f'x; h*((sum y)-((0.5*first y)+(0.5*last y)))}\ntrap[{x*x};0.0;1.0;1000]")
+            , ("Dot product and cross product", "dot: {sum x*y}\ndot[1 2 3.0;4 5 6.0]\ncross: {[a;b] (((a@1)*b@2)-(a@2)*b@1;((a@2)*b@0)-(a@0)*b@2;((a@0)*b@1)-(a@1)*b@0)}\ncross[1 0 0.0;0 1 0.0]")
+            , ("An ODE step: Euler and RK4 on y' = y to x = 1", "estep: {[ff;hh;st] x: st@0; y: st@1; (x+hh;y+hh*ff[x;y])}\neuler: {[f;x0;y0;h;n] g: {estep[f;h;x]}; g/[n;(x0;y0)]}\nryn: {[x;y] y}\neuler[ryn;0.0;1.0;0.1;10]")
+            , ("A Legendre polynomial from its formula: P2(1) = 1", "leg2: {((3*x*x)-1)%2}\nleg2 1.0")
+            , ("Bessel J0 as a power series", "fac: {*/1+til x}\nj0: {[z] k: til 20; +/{[n] ((-1 xexp n)*((z%2) xexp 2*n))%(fac n)*fac n}'k}\nj0 1.0")
+            , ("Probability: pi by Monte Carlo, a hundred thousand points", "4*avg 1>+/{x*x}'(rand[1;100000];rand[2;100000])")
+            ]
+        )
+    ,
         ( "Turtle"
         ,
             [ ("A square: four right turns", "turtle 4#90")

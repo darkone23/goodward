@@ -199,6 +199,13 @@ against random entries with the same number of days in the market, compared
 across five seeds. No new words were added for it; the console keeps a
 group of examples called Gann.
 
+`examples/boas.txt` is a partial companion to Mary Boas's *Mathematical
+Methods in the Physical Sciences*: series and expansions (chapter 2),
+partial derivatives through `grad` (4), quadrature (5), vectors (6), Euler
+and RK4 for ODEs (8), special functions from power series — Legendre,
+Bessel J0 (12–13) — and probability by Monte Carlo (15). Chapter 1 (complex
+numbers) is parked pending a design conversation; the file says so.
+
 `examples/iris.txt` is the capstone of *The Little Learner*'s thirteenth
 chapter: the 150 flowers, a 4-8-3 stack of relu blocks, the l2 loss
 written unscaled so the book's small learning rate bites, the gradient
