@@ -258,7 +258,7 @@ the console.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
 `div mod in like null`, `flip cols meta xasc xdesc lj value trans`, `tables`, `load`,
-`sin cos sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
+`sin cos tan asin acos atan sinh cosh tanh sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
 `mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed),
 `dropout` (zero each item with probability p, the rest scaled to keep the average, from a
 seed), and for text `vs sv ord chr upper lower`.

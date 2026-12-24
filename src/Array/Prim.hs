@@ -1287,6 +1287,13 @@ prims =
           ("rand", Prim (m1 (randValue 1)) (d2 seeded))
         , ("sin", maths "sin" sin)
         , ("cos", maths "cos" cos)
+        , ("tan", maths "tan" tan)
+        , ("tanh", maths "tanh" tanh)
+        , ("asin", maths "asin" asin)
+        , ("acos", maths "acos" acos)
+        , ("atan", maths "atan" atan)
+        , ("sinh", maths "sinh" sinh)
+        , ("cosh", maths "cosh" cosh)
         , ("sqrt", maths "sqrt" sqrt)
         , ("exp", maths "exp" exp)
         , ("log", maths "log" log)
@@ -1449,6 +1456,18 @@ sinV = lift1 "sin" (mathCol sin)
 cosV :: Value -> R Value
 cosV = lift1 "cos" (mathCol cos)
 
+tanV :: Value -> R Value
+tanV = lift1 "tan" (mathCol tan)
+
+tanhV :: Value -> R Value
+tanhV = lift1 "tanh" (mathCol tanh)
+
+sinhV :: Value -> R Value
+sinhV = lift1 "sinh" (mathCol sinh)
+
+coshV :: Value -> R Value
+coshV = lift1 "cosh" (mathCol cosh)
+
 -- | The sign of a value, as -1, 0 and 1; 0 at zero.
 signV :: Value -> R Value
 signV v = do
@@ -1526,6 +1545,33 @@ diff1 verb x = case verb of
     "log" -> just [SDiv x]
     "sin" -> Just . (\s -> [SMul s]) <$> cosV x
     "cos" -> Just . (\s -> [SMul s]) <$> (negV =<< sinV x)
+    "tan" -> do
+        -- d/dx tan x = 1 + tan^2 x
+        t <- tanV x
+        sq <- mulV t t
+        Just . (\s -> [SMul s]) <$> lift2 "+" (arith "+" (+) (+)) (VFloat 1.0) sq
+    "tanh" -> do
+        -- d/dx tanh x = 1 - tanh^2 x
+        t <- tanhV x
+        sq <- mulV t t
+        Just . (\s -> [SMul s]) <$> lift2 "-" (arith "-" (-) (-)) (VFloat 1.0) sq
+    "sinh" -> Just . (\s -> [SMul s]) <$> coshV x
+    "cosh" -> Just . (\s -> [SMul s]) <$> sinhV x
+    "asin" -> do
+        -- d/dx asin x = 1 / sqrt(1 - x^2)
+        sq <- mulV x x
+        d <- lift1 "sqrt" (mathCol sqrt) =<< lift2 "-" (arith "-" (-) (-)) (VFloat 1.0) sq
+        Just . (\s -> [SDiv s]) <$> mulV (VFloat 1.0) d
+    "acos" -> do
+        -- d/dx acos x = -1 / sqrt(1 - x^2)
+        sq <- mulV x x
+        d <- lift1 "sqrt" (mathCol sqrt) =<< lift2 "-" (arith "-" (-) (-)) (VFloat 1.0) sq
+        Just . (\s -> [SDiv s, SNeg]) <$> mulV (VFloat 1.0) d
+    "atan" -> do
+        -- d/dx atan x = 1 / (1 + x^2)
+        sq <- mulV x x
+        d <- lift2 "+" (arith "+" (+) (+)) (VFloat 1.0) sq
+        Just . (\s -> [SDiv s]) <$> mulV (VFloat 1.0) d
     "abs" -> Just . (\s -> [SMul s]) <$> signV x
     _ -> Right Nothing
   where

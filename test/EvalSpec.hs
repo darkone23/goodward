@@ -207,6 +207,20 @@ spec = do
             "log 1" `shouldEvalTo` "0.0"
             "abs -3 2" `shouldEvalTo` "3 2"
             "null sqrt -1" `shouldEvalTo` "1b"
+        it "the trig words map over a vector item by item" $ do
+            "tanh 0 0.5 1.0" `shouldEvalTo` "0 0.46211715726000974 0.7615941559557649"
+            "tan 0 0.7853981633974483" `shouldEvalTo` "0 1.0"
+            "asin 0 0.5" `shouldEvalTo` "0 0.5235987755982989"
+            "acos 1.0" `shouldEvalTo` "0.0"
+            "atan 0 1.0" `shouldEvalTo` "0 0.7853981633974483"
+            "sinh 0 1.0" `shouldEvalTo` "0 1.1752011936438014"
+            "cosh 0 1.0" `shouldEvalTo` "1 1.5430806348152437"
+            "null acos 2.0" `shouldEvalTo` "1b"
+        it "the trig words carry the chain exactly" $ do
+            "0.0000001>abs (grad[{tanh x};0.5])-1-tanh[0.5]*tanh[0.5]" `shouldEvalTo` "1b"
+            "0.0000001>abs (grad[{sinh x};1.0])-cosh 1.0" `shouldEvalTo` "1b"
+            "0.0000001>abs (grad[{atan x};1.0])-0.5" `shouldEvalTo` "1b"
+            "0.0000001>abs (grad[{asin x};0.5])-(1%sqrt 0.75)" `shouldEvalTo` "1b"
 
     describe "text" $ do
         it "vs splits and sv joins, as in q" $ do

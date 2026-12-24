@@ -364,7 +364,7 @@ probeItems v = case v of
 items: the arithmetic and the comparisons, which lift item by item.
 -}
 pointwise1, pointwise2 :: S.Set Text
-pointwise1 = S.fromList ["-", "%", "_", "~", "neg", "abs", "floor", "exp", "log", "sqrt", "sin", "cos", "not"]
+pointwise1 = S.fromList ["-", "%", "_", "~", "neg", "abs", "floor", "exp", "log", "sqrt", "sin", "cos", "tan", "tanh", "asin", "acos", "atan", "sinh", "cosh", "not"]
 pointwise2 =
     S.fromList ["+", "-", "*", "%", "min", "max", "&", "|", "=", "<", ">", "~", "div", "mod", "in", "like", "xexp", "xlog"]
 
