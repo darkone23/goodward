@@ -22,6 +22,7 @@ data ErrKind
     | NyiErr
     | LimitErr
     | StoreErr
+    | SysErr
     deriving (Eq, Show)
 
 data EvalError = EvalError
@@ -42,6 +43,7 @@ kindName = \case
     NyiErr -> "nyi"
     LimitErr -> "limit"
     StoreErr -> "store"
+    SysErr -> "unexpected"
 
 err :: ErrKind -> Text -> EvalError
 err k m = EvalError k m Nothing

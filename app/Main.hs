@@ -1,11 +1,11 @@
 module Main (main) where
 
-import Array.Error (ErrKind (..), EvalError (..), SqlError (..), renderError)
+import Array.Error (ErrKind (..), EvalError (..), SqlError (..), err, renderError)
 import Array.Lang
 import Array.Sample
 import Array.Script
 import Array.Store.DuckDB
-import Control.Exception (IOException, finally, try)
+import Control.Exception (IOException, displayException, finally, try)
 import Control.Monad (replicateM, unless, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.List (sort)
@@ -23,7 +23,7 @@ import System.Exit (exitFailure)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hFlush, hIsTerminalDevice, hPutStrLn, stderr, stdin, stdout)
 import System.IO.Error (ioeGetErrorString)
-import Web.Server (application, mkApp)
+import Web.Server (application, guarded, mkApp)
 
 pad :: Int -> String -> String
 pad n t = replicate (n - length t) ' ' <> t
@@ -147,9 +147,10 @@ repl = withStore $ \h -> do
         say = outputStrLn . T.unpack
         run env src =
             handleInterrupt (say "stopped" >> pure env) $
-                liftIO (runStatement store env src) >>= \case
-                    Left e -> say (renderError e) >> pure env
-                    Right (shown, env') -> mapM_ (say . displayValue 30) shown >> pure env'
+                liftIO (guarded (runStatement store env src)) >>= \case
+                    Right (Left e) -> say (renderError e) >> pure env
+                    Right (Right (shown, env')) -> mapM_ (say . displayValue 30) shown >> pure env'
+                    Left e -> say (renderError (err SysErr (T.pack (displayException e)))) >> pure env
         loop env =
             handleInterrupt (pure (Just "")) (getInputLine (if atTerminal then "> " else "")) >>= \case
                 Nothing -> pure ()

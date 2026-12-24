@@ -6,6 +6,7 @@ import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Value
 import Control.Concurrent.Async (mapConcurrently_)
+import Control.Exception (AsyncException (..), evaluate, throwIO)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
@@ -200,6 +201,17 @@ spec = do
         it "offers to play the steps" $ eval' "2*3+4" >>= has "play-steps"
 
         it "draws a turtle's path" $ eval' "turtle 4#90" >>= has "\"kind\":\"turtle\""
+
+    describe "guarded" $
+        it "keeps an unexpected exception as a reported failure" $ do
+            guarded (pure (1 :: Int)) >>= \case
+                Right 1 -> pure ()
+                _ -> expectationFailure "the happy path was not Right 1"
+            guarded (evaluate (error "boom")) >>= \case
+                Left _ -> pure ()
+                Right _ -> expectationFailure "the exception was swallowed"
+            guarded (throwIO UserInterrupt) `shouldThrow` (== UserInterrupt)
+            guarded (throwIO ThreadKilled) `shouldThrow` (== ThreadKilled)
 
     describe "tables and the game" $ withState sampleApp $ do
         it "lists stored tables with their size and columns, and not the program's own" $ do

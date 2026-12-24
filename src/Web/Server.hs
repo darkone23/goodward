@@ -7,6 +7,7 @@ module Web.Server (
     Session (..),
     mkApp,
     application,
+    guarded,
     evalLocked,
     evalScript,
     evalPreview,
@@ -22,7 +23,7 @@ import Array.Store.DuckDB
 import Array.Value
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar
-import Control.Exception (bracket, evaluate)
+import Control.Exception (AsyncException (..), Exception (fromException), SomeException, bracket, displayException, evaluate, throwIO, try)
 import Control.Monad.IO.Class (liftIO)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
@@ -88,6 +89,21 @@ limitedFor app secs act =
   where
     micros = ceiling (realToFrac secs * 1000000 :: Double) :: Int
 
+{- | Run an action and report an unexpected exception instead of raising it.
+A thread being stopped — Ctrl-C at the prompt, warp closing a request
+thread — is rethrown, so the caller's own interrupt handling keeps
+working; anything else (a stack overflow from runaway recursion, say)
+comes back as a value.
+-}
+guarded :: IO a -> IO (Either SomeException a)
+guarded act = try act >>= either rethrow (pure . Right)
+  where
+    rethrow e
+        | stops e = throwIO e
+        | otherwise = pure (Left e)
+    stops e = maybe False stopping (fromException e)
+    stopping ae = ae == ThreadKilled || ae == UserInterrupt
+
 -- | How long the console may take to answer while it is being typed.
 previewSeconds :: NominalDiffTime
 previewSeconds = 2
@@ -140,13 +156,18 @@ evalRun commit app src = modifyMVar (appSession app) $ \session -> do
             runText (appStore app) deadline env stmt >>= \case
                 Left e -> pure (Left (stmt, e), env)
                 Right (_, env') -> go env' rest
-    r <- limitedFor app secs (go (sEnv session) (statements src))
+    -- An unexpected exception — a stack overflow from runaway recursion,
+    -- say — is reported as a statement failure; the session stays as it was.
+    outcome <- guarded (limitedFor app secs (go (sEnv session) (statements src)))
+    let r = case outcome of
+            Right mr -> fromMaybe (tooSlow, sEnv session) mr
+            Left e -> (Left ("", err SysErr (T.pack (displayException e))), sEnv session)
     t1 <- getCurrentTime
     let ms = realToFrac (diffUTCTime t1 t0) * 1000
         history = take 50 (src : filter (/= src) (sHistory session))
         late = diffUTCTime t1 t0 > secs
         failed stmt e = (if commit then session{sHistory = history} else session, Outcome (Left (stmt, e)) [] ms)
-    pure $ case fromMaybe (tooSlow, sEnv session) r of
+    pure $ case r of
         (Left (stmt, e), _)
             | late && errKind e == StoreErr -> failed stmt (err LimitErr ("took longer than " <> saySeconds secs))
             | otherwise -> failed stmt e
