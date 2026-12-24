@@ -229,9 +229,11 @@ seed), and for text `vs sv ord chr upper lower`.
 
 Functions remember: a function made inside another keeps that function's
 names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.
-`grad[f;point]` estimates the slope of f for each number of the point, and
-`shape` and `rank` describe lists of lists. With these, gradient descent is
-one line: `{x-0.01*grad[obj;x]}/[1000;0 0.0]`.
+`grad[f;point]` gives the slope of f for each number of the point — exact
+where the chain of arithmetic holds (one pass, whatever the parameter
+count), measured by nudging wherever it does not, and the same call
+either way. `shape` and `rank` describe lists of lists. With these,
+gradient descent is one line: `{x-0.01*grad[obj;x]}/[1000;0 0.0]`.
 
 Ways of looking: five words say how the web page should draw a value,
 without changing it. `waves` draws each list of a list as its own wave, one

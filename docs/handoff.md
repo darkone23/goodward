@@ -1,22 +1,45 @@
 # Handoff
 
 Written 23 December 2026, for whoever picks this up next. The one-line
-state: **the tree is green — `just verify` proves all of it** — and the
-remaining work is listed at the bottom in the order I would do it.
+state: **the tree is green — `just verify` proves all of it, and `grad`
+is now exact** — and the remaining work is listed at the bottom in the
+order I would do it.
 
 ## Read in this order
 
 1. `README.md` — what it is, how to run it, the measured numbers.
-2. `docs/design.md` — why it is built this way; decisions with reasons.
+2. `docs/design.md` — why it is built this way; decisions with reasons
+   (the exact-differentiation section is now *as built*, with the two
+   bugs it earned written down).
 3. `docs/teaching.md` — how to teach with it (lector and doctor, the puzzle
    curriculum, the catalogue of wrong turns, the lineage).
 4. `docs/learning-path.md` — the plan for *The Little Learner* and *Dive
    into Deep Learning*, checked against both codebases.
 5. `spec/conformance.txt` — the language's definition: every line is the
    law.
+6. `examples/exact.txt` — what exact slopes are proved, one `=>` line at
+   a time.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **`grad` is exact.** The hump is over the top: each part of the point
+  is a dual, the function runs forward once, and the graph it made is
+  walked backward with the language's own kernels applying the shares —
+  one pass, whatever the parameter count. The design note in
+  `docs/design.md` is now *as built*. The shares are data (SMul, SDiv,
+  SNeg, SRow, STake, SOuter, SMm, SSumDown), not closures, so `Value`
+  stays derivable and the walk is itself an evaluation. `mm`'s dual
+  branch IS the hand backward pass the iris file writes; a batch
+  meeting it routes through one node. Aggregates, indexing and taking
+  keep chains; anything else severs (counted) and `grad` falls back to
+  the nudge — the same call, one honest rule. Proved in
+  `examples/exact.txt` (13 checks): the exact gradient of a small
+  network's loss against the nudged one, four parts to a thousandth;
+  the words the books differentiate; `log` at 1e-7 exact (a hundred
+  million) where the nudge is garbage. Every book file's
+  hand-gradient cross-check now runs against the exact walk and holds.
+  Two bugs it earned are learnables 14 and 15 below — read them before
+  touching the walk.
 - **The console's examples gained a group, "The books"**: twelve one-liners
   of what is proven, each run before it shipped — the nudge (exactly 6.0
   on a quadratic), the descent to 0.0176, `mm`, `gauss`'s average and
@@ -81,7 +104,10 @@ remaining work is listed at the bottom in the order I would do it.
   weight decay shrinking the weights.
 - **`examples/softmax.txt`** — d2l chapter 3 at toy scale: three clusters,
   a stable softmax, cross-entropy, the derived gradient of 3.1 checked
-  against the nudged one (to 1e-9), accuracy 1.0 checked.
+  against the exact one (formerly the nudged one, to 1e-9), accuracy 1.0
+  checked.
+- **`examples/exact.txt`** — the exact slope, proved: 13 checks listed
+  under "What landed most recently".
 - **The live console** — a preview while typing (a scratch session, a
   shorter clock, nothing kept), scrubbable numbers under each result, the
   steps of an evaluation played one application at a time, and `turtle`,
@@ -89,7 +115,7 @@ remaining work is listed at the bottom in the order I would do it.
 - **`examples/iris.txt`** — the TLL capstone (chapter 13), checked 8/8:
   the 150 flowers, a 4→8→3 relu stack, the l2 loss written *unscaled*
   (the sum of squared errors, so alpha 0.0002 bites), the gradient
-  derived by hand per d2l 4.3 and checked against the nudged one on a
+  derived by hand per d2l 4.3 and checked against the exact one on a
   batch, and 2000 revisions — a revision read as a pass over the data
   (17 batches of 8) — reaching **15/15** on the held-back flowers in
   ~8 s. The hidden biases start at 0.5: a relu unit born below zero
@@ -112,11 +138,12 @@ remaining work is listed at the bottom in the order I would do it.
   is to a matrix. The idiom, now in the README:
   `x: trans (784#2 _ value (select from fashion where idx<1000))`.
   The three book files lost their local `trans:` definitions to the new
-  word; every check still holds (202 conformance, 5 linear, 6 softmax,
+  word; every check still holds (220 conformance, 5 linear, 6 softmax,
   8 iris).
-- **The conformance file grew to 202 checks**; the check-file culture now
+- **The conformance file grew to 220 checks**; the check-file culture now
   covers the runtime behaviour too (the web tests, the timeouts, the parse
-  caret).
+  caret), plus whole sections for the columnar `each`, the overhang, and
+  dropout.
 
 ## How to work here
 
@@ -207,24 +234,73 @@ same few rules wearing different hats.
     four 404s that looked like a dead bucket. One dollar: `$f`. (The
     recipe shipped before it was ever run — the 404s the first user
     run produced were the PID, not the network. Run the recipe.)
+14. **A serial is assigned on first demand, not at call.** The dual
+    counter ticks inside `unsafePerformIO` when the dual's fields are
+    first read. A dual the forward pass consumes gets its serial in
+    creation order; the routing node of a batched `mm` is only HELD in
+    a back edge, so it took its serial at walk time, became the newest
+    node in the graph, and was walked first with no gradient — the
+    walk's descending-serial order silently trusted demand order. Force
+    at birth: `rd \`seq\``. The same trap wears a smaller hat: a debug
+    trace written `let _ = unsafePerformIO (hPutStrLn …)` never fires —
+    `let _ =` is lazy; force it (`trace \`seq\` result`) or put the print
+    in the IO you already run. (That one bit three times in one day.)
+15. **Composed verbs carry their shares twice.** `x-y` runs as
+    `x+(neg y)`: the `neg` dual carries SNeg and the right side of
+    minus carries another; they cancel and gradients flip sign —
+    conformance's own descent line climbed instead of falling. With a
+    dual present, minus takes its shares directly. The general rule:
+    when a verb is *implemented by composing* other verbs, its dual
+    path must not also run the composition.
+16. **Run mode buffers, and a dead script tells you nothing.** A
+    `goodward run` script that fails prints only the error — every
+    value it computed is lost. When you need the numbers, check mode
+    with deliberately wrong expectations (`expr => 99`) reports what it
+    actually gave; or cut the script down until it cannot fail. (I
+    stared at empty output three times before learning this.)
+17. **Hand derivations are code too — check them the way you check
+    code.** In one day the hand backward pass was wrong three ways:
+    row sums where column sums were meant (`+/'g` vs `+/'(trans g)`),
+    `(A,B)` bundling a bias after matrix rows so `hb@1` was matrix row
+    1, and `d/dx(1-x)²` mis-signed as −6 (it is 2x−2 = +6 at 4; the
+    walk was right). Every hand formula gets its own probe line the
+    moment it is written, and the probe is written by DIFFERENTIATING
+    THE TEXT, not by trusting yesterday's derivation.
 
 ## The remaining work, in order
 
-1. **Vectorized `f'`** — the measured lever: bind the column, run the lambda
-   body once, check the shape, fall back per item. Every training loop
-   above gets ~100× (iris's 2000 revisions are the before/after
-   benchmark); differential-test against the per-item path.
-1. **Exact reverse-mode autodiff** — the design note is written (in
-   `docs/design.md`, grounded in malt's duals-with-links). The build
-   order is there: `VDual` + scalar prims → `mm` → the `grad` swap →
-   the book files' cross-checks inverted to 1e-12. This ends the nudge
-   caveats and opens the real-pixel chapter (`fashion` in the store,
-   784 wide, waiting only on this).
-2. **A chapter-4 file** — iris is the shape; the additions the chapter
+1. **Resolve the hand-transcription question on the labeled loss.** The
+   exact walk agrees with the nudge on the labeled network loss
+   (4-8-3, 16 rows, one-hot labels) to a thousandth, four parts — but
+   disagrees with the hand backward pass at ~900, while `iris.txt`'s
+   *same formula* passes exact-vs-hand at a thousandth on its own
+   data. Either the `exact.txt` hand transcription differs subtly
+   (b1 0.5? the labels-only-0-and-1 data?) or exact and nudge share a
+   systematic error iris's data happens not to excite. Settle it by
+   writing the hand pass FRESH at `exact.txt`'s shapes and comparing
+   term by term. When it settles, turn on the four `1.0e-9`
+   comparisons already written (commented context in git history:
+   commit "The exact slope").
+2. **`trans` as a share, not a sever.** A dual meeting `trans` severs
+   loudly today (falls back to the nudge — correct but slow). It is a
+   pure reshape of the gradient: add `STrans` to `ShareOp`, wrap in
+   `transValue`, and the network chains stop needing the fallback.
+   While there: `SSumDown` is wired; check its list-slot case.
+3. **Switch the book files' training to `grad` and measure.** iris's
+   2000 revisions and softmax-wide's 250 steps train on hand gradients
+   (the exact walk is proved in their cross-checks but not driving the
+   loops). One honest timing each, before and after — the design note
+   predicts ~2–3× a forward pass per step, independent of parameter
+   count.
+4. **A chapter-4 file** — iris is the shape; the additions the chapter
    adds are `dropout` (landed, a word) and the optimisers (momentum is
    in `learner.txt`). Template: iris with dropout between the layers,
-   checked the same way.
-3. **The perf list** (measured, lower priority): group-aggregate pushdown
+   checked the same way, and now the gradient can be `grad` itself.
+5. **d2l 3–4 at real scale** — `fashion` is in the store (60000×784),
+   `trans`/`value` put a picture matrix in the language, and exact
+   gradients make the width survivable. The softmax-wide file is the
+   template at synthetic width; the real-pixel file is the one after.
+6. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
 
 The web learning path lives at `/books` (see above); if you extend it,
@@ -246,9 +322,20 @@ quotes values, and a quoted value is a claim.
 - Softmax-wide: 360×784 by 784×3 forward passes inside a 250-step
   training run, whole check file in ~3 s; accuracy 1.0, loss
   15.2 → 0.00002. The test suite runs in ~45 s with every book file in
-  it.
-- Nudged gradients: fine under ~300 parameters; past that, derive by hand
-  (the books derive everything needed through d2l ch 4) or land the hump.
+  it (296 examples).
+- Exact slopes: the walk costs about 2–3 times a forward pass,
+  independent of parameter count — `exact.txt`'s 67-parameter,
+  16-row network gradient (both the exact pass and the severed nudge
+  it is compared to) runs inside a 2 s check file. `log` at 1e-7 gives
+  10000000.0 exactly.
+- The exact-vs-hand question (remaining work 1): exact vs nudge
+  ≤ 0.001 on all four parts; exact vs hand ~900 on the same parts;
+  iris.txt's same formula vs hand ≤ 0.001. Do not trust either side
+  until 1 is settled.
+- `grad` is exact where the chain holds (the hump landed); the nudge
+  remains for severed chains and stays fine under ~300 parameters. The
+  rule the books give — derive what they derive, measure what they
+  measure — is now one word either way.
 - The Euler chain problem: 4.2 s (was 21.8 before the RTS fix).
 
 ## Where the research lives

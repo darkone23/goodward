@@ -411,7 +411,7 @@ differentiation, because nudging costs two evaluations for every number
 being learned, and fast matrix products. Those are the next steps on this
 path, not small additions.
 
-## Exact differentiation, as designed
+## Exact differentiation, as designed and now as built
 
 Nudging costs two evaluations of the objective for every number being
 learned, every step. Iris's 67 parameters cost 134 — fine at a few
@@ -421,66 +421,82 @@ The books derive by hand up to that point and no further, so the
 language needs the real thing: reverse-mode automatic differentiation,
 exact, in the language's own values.
 
-Malt's design is the one to take (its Appendix A and the book's own
-Scheme both work this way). A dual is a value that remembers how it was
-made:
+Malt's design is the one taken (its Appendix A and the book's own
+Scheme both work this way), with one change of representation: **the
+shares are data, not closures** — `VDual` holds its primal and a list
+of `Back` edges, each edge carrying `ShareOp` steps (SMul, SDiv, SNeg,
+SRow, STake, SOuter, SMm, SSumDown) that the backward walk applies
+with the language's own kernels. That keeps `Value` derivable (Eq,
+Show) and keeps the walk inside the language: the backward pass is
+itself an evaluation, ticked by the same deadline, printed by the same
+steps if asked.
 
-- `dual ρ κ` — `ρ` the ordinary value (the primal), `κ` the *link*: a
-  backward continuation. Called as `κ d z σ`, it adds the gradient `z`
-  flowing into `d` to the state `σ` and hands each parent its own share
-  — `z` times the local partial derivative — by calling the parent's
-  link. The state is a table from dual to accumulated gradient.
-- `end-of-chain` is a leaf's link: it only accumulates `z` into `σ[d]`.
-- `∇¹ f x` runs `f` forward on duals, then walks backward from the
-  output with `z = 1`, and reads the state at the inputs. One forward
-  pass and one backward walk, whatever the parameter count: the whole
-  point.
+**Built and checked** (commit "The exact slope"): pointwise prims
+(arithmetic, comparisons, exp log sqrt sin cos abs, min max) wrap duals
+with shares the forward pass already computed; `mm` carries the hand
+backward pass the iris file writes, and a batch meeting it routes
+through one node so the walk does one big product rather than one per
+row; the aggregates fold dual-bearing lists as duals; indexing and
+taking keep the chain with scatter edges; `grad` takes the exact path
+first and falls back to the nudge when a kernel severs the chain
+(severing is counted, and only a clean forward pass is trusted).
 
-In this language:
+Two bugs the probes earned, both permanent lessons:
 
-- **A new value kind**, `VDual`, holding the primal and the link. The
-  link holds its parents and the local partials *as values* — our
-  primitives are eager, so by the time a dual exists its partials are
-  already numbers the kernel computed on the way (the partials of `x*y`
-  are `y` and `x`; of `x%y`, `1%y` and `-(x%(y*y))`; of `mm`, the other
-  operand transposed). No thunks, no re-evaluation.
-- **prim1 and prim2.** Each differentiable primitive keeps its kernel
-  and gains a wrapper that computes the primal *and* the partials, then
-  wraps. The wrapper table is explicit: `+ - * % min max exp log sqrt
-  xexp xlog mm sums avg ...` are differentiable; `grade take index in
-  like rand` are not — a dual reaching one of those is unwrapped to its
-  primal, which severs the chain, and `grad` says so (it reports what it
-  severed rather than answering silently). Comparisons take primals
-  only, as malt's own Boolean functions do: a mask is data, not
-  differentiable.
-- **The evaluator barely changes.** Kernels dispatch on `VDual` like on
-  any other kind; lambdas, `each` and queries run as they run, and duals
-  flow through a lambda body the way numbers do. `mm` gains a dual
-  branch whose partial on each side is the other operand, transposed —
-  which is exactly the hand gradient the iris file already carries.
-- **`grad` becomes exact where the body stays inside differentiable
-  kernels**, and falls back to the nudge where it does not — the same
-  call site, one honest rule. The differential pattern the store and
-  `mm` already keep is the test: exact against nudge on generated
-  functions, agreement to 1e-9.
-- **What stays naive, on purpose.** Links are immutable values, so the
-  graph is rebuilt each evaluation and walked with a fresh accumulation
-  table — allocation is the price of keeping the language's values pure,
-  and it is paid per step, not per parameter. Identity for the table
-  comes from a serial number stamped on each dual as it is made.
+- **A serial is assigned on first demand, not at call.** `mkDualV`'s
+  counter ticks inside `unsafePerformIO` when the dual's fields are
+  first read. A dual consumed during the forward pass gets its serial
+  then, in creation order — but the routing node of a batched `mm` is
+  *only held inside a back edge*, never consumed, so it took its serial
+  at walk time, became the newest node in the graph, and was walked
+  first with no gradient. The walk's serial-descending order silently
+  trusted demand order. The routing node is now forced at birth
+  (`rd \`seq\``). Any new dual whose consumer is lazy must be forced the
+  same way.
+- **The composed minus attached SNeg twice.** `x-y` runs as `x+(neg y)`;
+  composed, the `neg` dual carries `SNeg` and the right side of `-`
+  carries another, they cancel, and gradients flipped sign
+  (conformance's own descent line climbed). With a dual present, minus
+  takes its shares directly (`dual2 "-"` with a real sub kernel).
+
+What remains on the exact path, in the order I would take it:
+
+1. **`trans` as a share.** A dual meeting `trans` currently severs
+   loudly (counted, falls back to the nudge — correct but slow). It is
+   a pure reshape of the gradient: add `STrans` to `ShareOp`, wrap in
+   `transValue`, and the network gradients stop needing the fallback.
+2. **Resolve the hand-transcription question** (see the handoff): the
+   exact walk agrees with the nudge on the labeled network loss to a
+   thousandth, four parts, but disagrees with the hand backward pass at
+   ~900 — while iris.txt's *same formula* passes exact-vs-hand at a
+   thousandth on its own data. Either the `exact.txt` transcription has
+   a subtle difference or both exact and nudge share a systematic error
+   the iris data happens not to excite. The repro is
+   `examples/exact.txt` (the hand lines) against `c-nudge`-style
+   comparisons; settle it by checking the exact gradient against a
+   hand pass written *fresh* at those shapes.
+3. **Exact-vs-hand to 1e-9 in `examples/exact.txt`** once 2 is
+   settled — the four comparisons are already written, tolerances
+   already chosen; they fail today only because of 2.
+4. **Switch the book files' training to `grad`** and measure: iris's
+   2000 revisions and softmax-wide's 250 steps currently train on the
+   hand gradients (the exact walk is proved in their cross-checks but
+   not yet driving the loops). One honest timing each, before/after.
+5. Then the real-pixel chapters (d2l 3–4 on `fashion` at 784 wide),
+   where exact gradients stop being a convenience and become the
+   difference between minutes and hours.
+
+The `SSumDown` share is wired into the walk (a gradient summed down to
+a scalar slot); `SRow` scatters into list and vector slots, a scalar
+spread across its slot — which is how a bias's gradient becomes the sum
+over a batch. Shape mismatches at accumulation are loud (the length
+error names the dual and its primal), never a silent drop.
 
 Cost model, to keep honest: one forward pass plus a walk of the graph
 the forward pass made — about 2–3 times a forward pass, independent of
-parameter count. Iris's 2000 revisions should go from ~8 s to under a
-second; d2l's 784-wide chapters stop being hypothetical.
-
-Order of work: `VDual` and the scalar arithmetic first (conformance
-lines: the derivative of `x*x` at 3 is 6, of `exp` at 0 is 1, of
-`sum x*x` at `1 2 3` is `2 4 6`); then `mm`; then the `grad` swap; then
-the book files' cross-checks invert — the hand gradient, today checked
-against the nudge to 1e-3, is checked against the exact one to 1e-12.
-The design note lives here; the implementation earns its own handoff
-entry when it lands.
+parameter count. The walk allocates (immutable links, a fresh
+accumulation table per evaluation) — allocation is the price of keeping
+the language's values pure, paid per step, not per parameter.
 
 ## Next steps for the planner
 

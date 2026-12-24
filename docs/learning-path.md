@@ -194,7 +194,7 @@ joins the prelude only with a conformance line and a test.
 |---|---|---|---|
 | 1.1–1.3, 1.6 | fully | — | — |
 | 1.4 calculus | fully (finite differences are the book's own tool) | — | — |
-| 1.5 autograd | replicate numerically | — | implement it |
+| 1.5 autograd | **exact, landed** (`grad` walks the graph the forward pass made; the nudge remains for severed chains) | — | — |
 | 2.1–2.7 | fully, via `examples/linear.txt` | — | — |
 | 3.1 derivation | fully | — | — |
 | 3.2–3.4 softmax | toy scale (`examples/softmax.txt`) and **at width** (`examples/softmax-wide.txt`: 784 features, 2352 parameters, the gradient checked at a tame width and used wide) | the real pictures (`fashion` in the store) | — |
