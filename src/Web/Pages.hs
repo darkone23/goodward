@@ -18,6 +18,8 @@ module Web.Pages (
     quickStartSnippets,
     booksView,
     booksSnippets,
+    chapterMap,
+    MapEntry (..),
 ) where
 
 import Array.Error (EvalError)
@@ -646,6 +648,239 @@ quickStartView = div_ [class_ "prose-column"] $ do
     rich :: Text -> Html ()
     rich t = sequence_ [if odd i then code_ [class_ "mono text-gray-900"] (toHtml piece) else toHtml piece | (i, piece) <- zip [0 :: Int ..] (T.splitOn "`" t)]
 
+{- | One chapter of a book, as the parallel text: the book's chapter, the
+file section that carries it, the lines that must be defined first, the line
+itself (which opens in the console), and the value its own `=>` line
+checks.
+-}
+data MapEntry = MapEntry
+    { meChapter :: Text
+    -- ^ the book's chapter, e.g. "3. The loss"
+    , meFile :: Text
+    -- ^ the companion file and section, e.g. "learner.txt §3"
+    , meNeeds :: [Text]
+    -- ^ definitions to run first, exactly as the file defines them
+    , meLine :: Text
+    -- ^ the line the console opens on
+    , meExpected :: Text
+    -- ^ the value the file's own `=>` line gives, as text
+    }
+
+{- | The chapter map: which companion file section carries each chapter of
+each book, and a line from it that can be run in the console. The book's
+chapter is the first field; the entry's file and section is checked against
+the file's own headers and checks in WebSpec.
+-}
+chapterMap :: [(Text, [MapEntry])]
+chapterMap =
+    [ ("The Little Learner", littleLearnerMap)
+    , ("Dive into Deep Learning", d2lMap)
+    ]
+
+littleLearnerMap :: [MapEntry]
+littleLearnerMap =
+    [ MapEntry "1. A line" "learner.txt §1" ["line: {[x] {[th] (x*th@0)+th@1}}"] "(line 7.3) 1.0 0.0" "7.3"
+    , MapEntry "2. Lists of lists" "learner.txt §2" [] "shape ((1 2 3);(4 5 6))" "2 3"
+    , MapEntry
+        "3. The loss"
+        "learner.txt §3"
+        [ "line: {[x] {[th] (x*th@0)+th@1}}"
+        , "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "lx: 2 1 4 3.0"
+        , "ly: 1.8 1.2 4.2 3.3"
+        , "obj: (l2 line)[lx;ly]"
+        ]
+        "obj 0 0.0"
+        "33.21"
+    , MapEntry
+        "4. The slope"
+        "learner.txt §4"
+        [ "line: {[x] {[th] (x*th@0)+th@1}}"
+        , "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "lx: 2 1 4 3.0"
+        , "ly: 1.8 1.2 4.2 3.3"
+        , "obj: (l2 line)[lx;ly]"
+        ]
+        "grad[obj;0 0.0]"
+        "-63 -21.0"
+    , MapEntry
+        "5. Walking downhill"
+        "learner.txt §5"
+        [ "line: {[x] {[th] (x*th@0)+th@1}}"
+        , "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "lx: 2 1 4 3.0"
+        , "ly: 1.8 1.2 4.2 3.3"
+        , "obj: (l2 line)[lx;ly]"
+        , "revise: {[f;revs;th] f/[revs;th]}"
+        , "descend: {[obj;th;alpha;revs] revise[{x-alpha*grad[obj;x]};revs;th]}"
+        , "fit: descend[obj;0 0.0;0.01;1000]"
+        ]
+        "0.01>abs (fit@0)-1.05"
+        "1b"
+    , MapEntry
+        "6. Curves"
+        "learner.txt §6"
+        [ "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "revise: {[f;revs;th] f/[revs;th]}"
+        , "descend: {[obj;th;alpha;revs] revise[{x-alpha*grad[obj;x]};revs;th]}"
+        , "quad: {[x] {[th] ((th@0)*x*x)+((th@1)*x)+th@2}}"
+        , "qx: -1 0 1 2 3.0"
+        , "qy: 2.55 2.1 4.35 10.2 18.25"
+        , "qfit: descend[(l2 quad)[qx;qy];0 0 0.0;0.001;1000]"
+        ]
+        "0.01>max abs qfit-1.479 0.993 2.055"
+        "1b"
+    , MapEntry
+        "7. Planes"
+        "learner.txt §7"
+        [ "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "revise: {[f;revs;th] f/[revs;th]}"
+        , "descend: {[obj;th;alpha;revs] revise[{x-alpha*grad[obj;x]};revs;th]}"
+        , "dot: {sum x*y}"
+        , "plane: {[t] {[th] ({dot[x;th@0]}'t)+th@1}}"
+        , "px: ((1 2.05);(1 3.0);(2 2.0);(2 3.91);(3 6.13);(4 8.09))"
+        , "py: 13.99 15.99 18 22.4 30.2 37.94"
+        , "pobj: (l2 plane)[px;py]"
+        , "pfit: descend[pobj;(0 0.0;0.0);0.001;1000]"
+        ]
+        "(pobj pfit)<0.6"
+        "1b"
+    , MapEntry
+        "8. Batches"
+        "learner.txt §8"
+        [ "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "dot: {sum x*y}"
+        , "plane: {[t] {[th] ({dot[x;th@0]}'t)+th@1}}"
+        , "px: ((1 2.05);(1 3.0);(2 2.0);(2 3.91);(3 6.13);(4 8.09))"
+        , "py: 13.99 15.99 18 22.4 30.2 37.94"
+        , "pobj: (l2 plane)[px;py]"
+        , "batchDescend: {[target;xs;ys;th;alpha;revs;size] n: count ys; one: {[st] i: floor n*rand[st@1;size]; ((st@0)-alpha*grad[(l2 target)[xs@i;ys@i];st@0];1+st@1)}; (one/[revs;(th;0)])@0}"
+        , "bfit: batchDescend[plane;px;py;(0 0.0;0.0);0.001;4000;4]"
+        ]
+        "(pobj bfit)<0.5"
+        "1b"
+    , MapEntry
+        "9. Momentum"
+        "learner.txt §9"
+        [ "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "revise: {[f;revs;th] f/[revs;th]}"
+        , "descend: {[obj;th;alpha;revs] revise[{x-alpha*grad[obj;x]};revs;th]}"
+        , "dot: {sum x*y}"
+        , "plane: {[t] {[th] ({dot[x;th@0]}'t)+th@1}}"
+        , "px: ((1 2.05);(1 3.0);(2 2.0);(2 3.91);(3 6.13);(4 8.09))"
+        , "py: 13.99 15.99 18 22.4 30.2 37.94"
+        , "pobj: (l2 plane)[px;py]"
+        , "pfit: descend[pobj;(0 0.0;0.0);0.001;1000]"
+        , "velocityDescend: {[obj;th;alpha;mu;revs] one: {[st] v: (mu*st@1)-alpha*grad[obj;st@0]; ((st@0)+v;v)}; (one/[revs;(th;0.0*th)])@0}"
+        , "vfit: velocityDescend[pobj;(0 0.0;0.0);0.001;0.9;300]"
+        ]
+        "(pobj vfit)<pobj pfit"
+        "1b"
+    , MapEntry
+        "10. RMSProp"
+        "learner.txt §10"
+        [ "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "dot: {sum x*y}"
+        , "plane: {[t] {[th] ({dot[x;th@0]}'t)+th@1}}"
+        , "px: ((1 2.05);(1 3.0);(2 2.0);(2 3.91);(3 6.13);(4 8.09))"
+        , "py: 13.99 15.99 18 22.4 30.2 37.94"
+        , "pobj: (l2 plane)[px;py]"
+        , "rmsDescend: {[obj;th;alpha;beta;revs] one: {[st] g: grad[obj;st@0]; r: (beta*st@1)+(1-beta)*g*g; ((st@0)-(alpha*g)%1.0e-8+sqrt r;r)}; (one/[revs;(th;0.0*th)])@0}"
+        , "rfit: rmsDescend[pobj;(0 0.0;0.0);0.01;0.9;1500]"
+        ]
+        "(pobj rfit)<0.5"
+        "1b"
+    , MapEntry
+        "11. Adam"
+        "learner.txt §11"
+        [ "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "dot: {sum x*y}"
+        , "plane: {[t] {[th] ({dot[x;th@0]}'t)+th@1}}"
+        , "px: ((1 2.05);(1 3.0);(2 2.0);(2 3.91);(3 6.13);(4 8.09))"
+        , "py: 13.99 15.99 18 22.4 30.2 37.94"
+        , "pobj: (l2 plane)[px;py]"
+        , "adamDescend: {[obj;th;alpha;mu;beta;revs] one: {[st] g: grad[obj;st@0]; v: (mu*st@1)+(1-mu)*g; r: (beta*st@2)+(1-beta)*g*g; t: 1+st@3; vh: v%1-mu xexp t; rh: r%1-beta xexp t; ((st@0)-(alpha*vh)%1.0e-8+sqrt rh;v;r;t)}; (one/[revs;(th;0.0*th;0.0*th;0)])@0}"
+        , "afit: adamDescend[pobj;(0 0.0;0.0);0.01;0.85;0.9;1500]"
+        ]
+        "(pobj afit)<0.5"
+        "1b"
+    , MapEntry
+        "12. A first network"
+        "learner.txt §12"
+        [ "l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}"
+        , "revise: {[f;revs;th] f/[revs;th]}"
+        , "descend: {[obj;th;alpha;revs] revise[{x-alpha*grad[obj;x]};revs;th]}"
+        , "relu: {0|x}"
+        , "net: {[xs] {[th] h: {relu (xs*x)+y}'[th@0;th@1]; (+/{x*y}'[th@2;h])+th@3}}"
+        , "ax: -2 -1.5 -1 -0.5 0 0.5 1 1.5 2.0"
+        , "ay: abs ax"
+        , "nobj: (l2 net)[ax;ay]"
+        , "start: (1 -1 0.5;0 0 0.1;0.5 0.5 0.1;0.0)"
+        , "nfit: descend[nobj;start;0.01;500]"
+        ]
+        "(nobj nfit)<0.001"
+        "1b"
+    , MapEntry "13. Choosing among several" "learner.txt §13" ["argmax: {first idesc x}"] "argmax 0.1 0.7 0.2" "1"
+    ]
+
+{- | Dive into Deep Learning's chapters, as the companion files carry them:
+one file per chapter or section, the line below that the file checks.
+-}
+d2lMap :: [MapEntry]
+d2lMap =
+    [ MapEntry "1.4 Calculus" "exact.txt §The words the books differentiate" [] "grad[{x*x};3]" "6.0"
+    , MapEntry "1.5 Autograd" "exact.txt §The exact slope" [] "grad[{log x};0.001]" "1000.0"
+    , MapEntry
+        "2. Linear regression"
+        "linear.txt §The book's own cross-check"
+        [ "xs: 0.1*til 50"
+        , "ys: 3+(2*xs)+(gauss 50)"
+        , "line: {[x] {[th] (x*th@0)+th@1}}"
+        , "loss: {[th] avg {x*x} ys-(line xs) th}"
+        , "slope: {[th] g: ys-(line xs) th; (-2%count xs)*((sum g*xs), sum g)}"
+        ]
+        "0.0001>max abs (slope 2 1.0)-grad[loss;2 1.0]"
+        "1b"
+    , MapEntry
+        "3.1 Softmax regression"
+        "softmax.txt §The book's own cross-check"
+        [ "oh: {(til 3)=x}"
+        , "sm: {[z] e: exp z-max z; e%sum e}"
+        , "g: gauss 360"
+        , "ra: trans ((2 60) reshape ((-3+0.5*(g@til 60)),(3+0.5*(g@60+til 60))))"
+        , "rb: trans ((2 60) reshape ((3+0.5*(g@120+til 60)),(-3+0.5*(g@180+til 60))))"
+        , "rc: trans ((2 60) reshape ((0.5*(g@240+til 60)),(0.5*(g@300+til 60))))"
+        , "rows: ra,rb,rc"
+        , "t: (60#0),(60#1),(60#2)"
+        , "W: (2 3) reshape gauss 6"
+        , "b: 3#0.0"
+        , "lossat: {[wb;xx;oo] pp: sm'{x+wb@1}'(xx mm wb@0); -1*avg log 1.0e-12+{x@y}'[pp;oo]}"
+        , "ce: {[wb] lossat[wb;rows;t]}"
+        , "dhand: {[wb] w: wb@0; bb: wb@1; pp: sm'{x+bb}'(rows mm w); d: pp-(oh't); (((1%count t)*(trans rows) mm d);{avg x}'(trans d))}"
+        , "nab: grad[ce;(W;b)]"
+        , "dparts: dhand (W;b)"
+        , "flat: ,/,/(nab@0)-dparts@0"
+        ]
+        "0.001>max abs flat"
+        "1b"
+    , MapEntry
+        "4. Multilayer perceptrons"
+        "mlp.txt §The data"
+        [ "re: {0|x}"
+        , "sm: {[z] e: exp z-max z; e%sum e}"
+        , "g: gauss 720"
+        , "xs: (360 2) reshape g"
+        , "a: {x@0}'xs"
+        , "bb: {x@1}'xs"
+        , "rad: (a*a)+bb*bb"
+        , "t: ?[0.5>rad;2;?[0<a*bb;0;1]]"
+        ]
+        "count t"
+        "360"
+    , MapEntry "9. Optimisation" "learner.txt §9" [] "relu -2 0 3" "0 0 3"
+    , MapEntry "The exact slope" "exact.txt §The words the books differentiate" [] "grad[{(1-x)*(1-x)};4]" "6.0"
+    ]
+
 {- | The program pieces the books page links into the console. Each piece
 is (what must be defined before it, the line itself), and each has been
 run for the value the page quotes.
@@ -662,15 +897,22 @@ booksSnippets =
     , (["w: (4 8) reshape gauss 32"], "w mm (8#1.0)")
     ]
 
-{- | The books page: the path through The Little Learner and Dive into
-Deep Learning, the four checked files that carry it, the shape of the
-work (nudge first, derive where the books do), and the capstone.
+{- | The books page: the invitation first, then the chapter map (each book
+chapter beside the companion-file line that carries it, ready to open in
+the console), then the path through The Little Learner and Dive into Deep
+Learning, the shape of the work (nudge first, derive where the books do),
+and the capstone.
 -}
 booksView :: Html ()
 booksView = div_ [class_ "prose-column"] $ do
     h2_ [class_ "text-xl font-medium text-gray-900"] "The books"
-    para "Two books are worked through in this language, chapter by chapter, and every claim each chapter makes is written as a checked line in a file. This page is the map: what the books are, which files carry them, how the work is shaped, and how far it has gone."
-    para "The first book is *The Little Learner* (Riccardo and Felleisen), which teaches machine learning through tensors and their derivatives in the style of *The Little Schemer*. The second is *Dive into Deep Learning* (Zhang, Lipton, Li and Smola), the practical one: regression, softmax classification, and small multilayer networks, with the mathematics derived in the text."
+    para "The books stay the primary text. This page is the companion beside them: find your chapter, run the line the companion file checks beside the book, and change a number to see what happens. Everything you run here is real."
+    para "Two books are worked through in this language, chapter by chapter, and every claim each chapter makes is written as a checked line in a file: *The Little Learner* (Riccardo and Felleisen), which teaches machine learning through tensors and their derivatives in the style of *The Little Schemer*, and *Dive into Deep Learning* (Zhang, Lipton, Li and Smola), the practical one - regression, softmax classification, and small multilayer networks, with the mathematics derived in the text."
+
+    part "The chapter map"
+    forM_ chapterMap $ \(book, entries) -> do
+        h4_ [class_ "text-base font-medium text-gray-700 mt-4"] (toHtml book)
+        forM_ entries $ \entry -> mapRow entry
 
     part "How the path works"
     para "Each companion file lives in `examples/` and runs under `goodward check`, the same culture the language's own definition keeps: a line of the form `expression => expected` either holds or the check fails, and anything trained states what should come out and how closely. The files are `examples/learner.txt` (the first book, one step a chapter), `examples/linear.txt` (d2l chapter 2), `examples/softmax.txt` (d2l chapter 3 at toy scale), `examples/softmax-wide.txt` (the same chapter at 784 features, the width of Fashion-MNIST) and `examples/iris.txt` (the first book's capstone, chapter 13)."
@@ -717,6 +959,17 @@ booksView = div_ [class_ "prose-column"] $ do
     para = p_ [class_ "text-sm text-gray-700 mt-2"] . rich
     part :: Text -> Html ()
     part = h3_ [class_ "text-lg font-light text-gray-500 mt-6"] . toHtml
+    -- one chapter-map row: the chapter, the line, what it gives, and a link
+    mapRow :: MapEntry -> Html ()
+    mapRow entry =
+        div_ [class_ "snippet mt-2 mb-2"] $ do
+            div_ [class_ "flex items-baseline gap-2 flex-wrap"] $ do
+                span_ [class_ "text-sm font-medium text-gray-900"] (toHtml (meChapter entry))
+                span_ [class_ "text-xs text-gray-500"] (toHtml (meFile entry))
+            pre_ [class_ "mono text-sm"] (toHtml (meLine entry))
+            div_ [class_ "flex items-baseline gap-3"] $ do
+                span_ [class_ "text-xs text-gray-500"] (toHtml ("gives " <> meExpected entry))
+                a_ [href_ (consoleLink (T.intercalate "\n" (meNeeds entry <> [meLine entry]))), class_ "text-xs text-accent-600 hover:text-accent-700 hover:underline"] "Open in the console ↗"
     -- a piece of the books page, with a link that opens it in the console
     snippetB :: Int -> Html ()
     snippetB i =

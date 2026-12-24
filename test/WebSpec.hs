@@ -10,15 +10,17 @@ import Control.Exception (AsyncException (..), evaluate, throwIO)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Helpers (sampleTable)
+import Data.Text.IO qualified as TIO
+import Helpers (runWith, sampleTable)
 import Network.HTTP.Types (methodGet, methodPost)
 import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
-import Web.Pages (booksSnippets, examples, quickStartProgram, quickStartSnippets)
+import Web.Pages (MapEntry (..), booksSnippets, chapterMap, examples, quickStartProgram, quickStartSnippets)
 import Web.Server
 
 -- | The application over an in-memory database holding the five-row table @t@.
@@ -66,6 +68,29 @@ bodyOf = TE.decodeUtf8 . BL.toStrict . simpleBody
 has, lacks :: Text -> SResponse -> WaiExpectation st
 has needle r = liftIO (bodyOf r `shouldSatisfy` T.isInfixOf needle)
 lacks needle r = liftIO (bodyOf r `shouldSatisfy` (not . T.isInfixOf needle))
+
+{- | The companion files the chapter map walks. Every one of them is a check
+file run by ScriptSpec too.
+-}
+companionFiles :: [Text]
+companionFiles =
+    [ "learner.txt"
+    , "linear.txt"
+    , "softmax.txt"
+    , "softmax-wide.txt"
+    , "mlp.txt"
+    , "iris.txt"
+    , "exact.txt"
+    ]
+
+{- | The headers a check file carries: its title (@# …@) and its notes'
+first lines (@/ …@). Each is a section name the map may point at.
+-}
+headersOf :: Text -> [Text]
+headersOf body =
+    [T.strip (T.drop 2 line) | line <- T.lines body, isHeader (T.stripStart line)]
+  where
+    isHeader l = "# " `T.isPrefixOf` l || "/ " `T.isPrefixOf` l
 
 eval' :: Text -> WaiSession st SResponse
 eval' src = postForm "/eval" [("expr", src)]
@@ -334,6 +359,8 @@ spec = do
         it "has a books page that walks the learning path, every piece opening in the console" $ do
             r <- getHx "/books"
             mapM_ (`has` r) ["The books", "The Little Learner", "Dive into Deep Learning", "Open in the console", "Three readings", "/console?expr="]
+            -- the chapter map comes first, with the book's chapter beside the companion line
+            mapM_ (`has` r) ["The chapter map", "1. A line", "learner.txt §1", "3. The loss", "33.21", "2. Linear regression", "linear.txt"]
             get "/books" >>= has "<html"
 
         it "runs the books page's snippets" $ do
@@ -343,6 +370,34 @@ spec = do
                 case r of
                     Right _ -> pure ()
                     Left e -> expectationFailure (T.unpack (line <> " failed: " <> renderError e))
+
+        it "maps every chapter to a line the companion file checks, and runs it" $ do
+            app <- getState
+            files <- liftIO $ mapM (\f -> (,) f <$> TIO.readFile (T.unpack ("examples/" <> f))) companionFiles
+            liftIO $ forM_ (concatMap snd chapterMap) $ \entry -> do
+                let (file, want) = (T.takeWhile (/= ' ') (meFile entry), meExpected entry)
+                    src = T.intercalate "\n" (meNeeds entry <> [meLine entry])
+                case lookup file files of
+                    Nothing -> expectationFailure (T.unpack ("no companion file " <> file))
+                    Just body -> do
+                        body `shouldSatisfy` T.isInfixOf ("=> " <> want)
+                        -- the section the map names is a header the file itself carries
+                        let section = T.strip (T.dropWhile (/= '§') (meFile entry))
+                            hs = headersOf body
+                            loc = T.drop 1 section
+                        case (T.stripPrefix "§" section, T.all isDigit (T.takeWhile (/= '.') loc)) of
+                            (Just _, True) -> hs `shouldSatisfy` any (T.isPrefixOf (T.takeWhile (/= '.') loc <> "."))
+                            (Just _, False) -> hs `shouldSatisfy` any (loc `T.isInfixOf`)
+                            _ -> expectationFailure "no section in the file field"
+                (r, _) <- evalLocked app src
+                case r of
+                    Left e -> expectationFailure (T.unpack (src <> " failed: " <> renderError e))
+                    Right v -> do
+                        -- the line gives the value the file's own `=>` line states, by value and shape
+                        want' <- runWith (appStore app) (meNeeds entry <> [meExpected entry])
+                        case want' of
+                            Left e -> expectationFailure (T.unpack ("expected " <> meExpected entry <> " failed: " <> renderError e))
+                            Right w -> matchValue v w `shouldBe` True
 
         it "answers an unknown puzzle with not found" $ get "/learn/999" `shouldRespondWith` 404
 
