@@ -80,6 +80,7 @@ isAtom = \case
     VList _ -> False
     VDict _ _ -> False
     VTable _ -> False
+    VDual d -> isAtom (dPrimal d)
     _ -> True
 
 colLen :: Column -> Int
@@ -225,6 +226,7 @@ countValue = \case
     VList v -> V.length v
     VDict k _ -> countValue k
     VTable t -> tableRows t
+    VDual d -> countValue (dPrimal d)
     _ -> 1
 
 {- | Same shape and equal contents. An integer equals a float of the same
@@ -235,6 +237,9 @@ matchValue :: Value -> Value -> Bool
 matchValue a b = case (a, b) of
     (VFun _, _) -> False
     (_, VFun _) -> False
+    (VDual d1, VDual d2) -> matchValue (dPrimal d1) (dPrimal d2)
+    (VDual _, _) -> False
+    (_, VDual _) -> False
     (VTable (Table xs), VTable (Table ys)) ->
         map fst xs == map fst ys && and (zipWith (\(_, x) (_, y) -> matchValue (VVec x) (VVec y)) xs ys)
     (VTable _, _) -> False
@@ -292,6 +297,7 @@ typeName = \case
     VDict _ _ -> "dictionary"
     VTable _ -> "table"
     VFun _ -> "function"
+    VDual _ -> "dual"
 
 -- | One atom as the language writes it.
 renderAtom :: Value -> Text
@@ -342,6 +348,7 @@ renderValue = \case
     VDict k v -> "(" <> renderValue k <> ")!(" <> renderValue v <> ")"
     VTable t -> renderTable t
     VFun f -> renderFun f
+    VDual d -> renderValue (dPrimal d)
     v -> renderAtom v
 
 renderFun :: Fun -> Text

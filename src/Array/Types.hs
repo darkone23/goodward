@@ -5,6 +5,9 @@ module Array.Types (
     Column (..),
     Table (..),
     Value (..),
+    Dual (..),
+    Back (..),
+    ShareOp (..),
     Fun (..),
     ColType (..),
     Adverb (..),
@@ -51,6 +54,57 @@ data Value
       VDict Value Value
     | VTable !Table
     | VFun !Fun
+    | {- | a dual: a value that remembers how it was made, for exact
+      slopes. The primal is the ordinary value; the backs say, for each
+      dual it was made from, how a gradient flowing into this one
+      reaches that one (see 'ShareOp').
+      -}
+      VDual !Dual
+    deriving (Eq, Show)
+
+{- | A dual: its serial (its place in the order duals were made, which is
+also a topological order for the backward walk), its ordinary value,
+and the edges back to the duals it was made from.
+-}
+data Dual = Dual
+    { dSerial :: !Int
+    , dPrimal :: Value
+    , dBacks :: [Back]
+    }
+    deriving (Eq, Show)
+
+{- | One edge of the graph: the parent dual (nothing, for a constant),
+and how a gradient reaching this dual is turned into the parent's share.
+-}
+data Back = Back
+    { backTo :: Maybe Dual
+    , backOps :: [ShareOp]
+    }
+    deriving (Eq, Show)
+
+{- | One step of a share, applied to a gradient z. The steps run in order.
+All are eager transforms with values the forward pass already computed;
+the backward walk applies them with the language's own kernels.
+-}
+data ShareOp
+    = -- | z times a value
+      SMul !Value
+    | -- | z divided by a value
+      SDiv !Value
+    | -- | z negated
+      SNeg
+    | {- | z reduced to the shape of a value: summed whole, summed by
+      column, or taken as it is, as the two shapes say
+      -}
+      SSumDown !Value
+    | -- | z scattered into a zeros shape of a value, at one row
+      SRow !Int !Value
+    | -- | the outer product of z with a value, a matrix
+      SOuter !Value
+    | {- | a matrix product of z with a value; @True@ puts the value on
+      the left, @False@ on the right
+      -}
+      SMm !Value !Bool
     deriving (Eq, Show)
 
 data Fun
