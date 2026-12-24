@@ -81,6 +81,26 @@ count'group 1 1 2 1 => 1 2!3 1
 {x+y}/[10;1 2 3] => 16
 {x+y}\[10;1 2 3] => 11 13 16
 
+# Each over a column: the body runs once over the whole column when it
+# works on columns (the fast path), and falls back to the item at a
+# time when it does not. The results are the same either way.
+{2*x}'(1 2 3 4 5) => 2 4 6 8 10
+{0|x}'(1 2 -3 4 -5) => (1 2 0 4 0)
+{x,x}'(1 2 3 4) => ((1 1);(2 2);(3 3);(4 4))
+{(x@0)+x}'(1 2 3 4 5) => (2 4 6 8 10)
+{+/x}'((1 2 3);(4 5 6)) => (6 15)
+((10 20);(30 40);(50 60);(70 80))@(1 0 1 0) => ((30 40);(10 20);(30 40);(10 20))
+{x@y}'[((10 20);(30 40);(50 60);(70 80));(1 0 1 0)] => (20 30 60 70)
+
+# The overhang: a column meets rows of exactly its width when the counts
+# differ, as in q. Equal counts still pair item by item, a row against a
+# scalar, and widths that do not nest keep the length error.
+(1 2 3;4 5 6)+(10 20 30) => ((11 22 33);(14 25 36))
+(10 20 30)+(1 2 3;4 5 6) => ((11 22 33);(14 25 36))
+(1 2 3;4 5 6)+(10 20 30 40) => !length
+(1 2;3 4)+(10 20 30 40) => !length
+(1 2;3 4)+(10 20) => ((11 12);(23 24))
+
 # Functions
 {x+y}[1;2] => 3
 {[a;b] a+b}[1;2] => 3
@@ -155,6 +175,11 @@ t: flip ("sym";"price";"size")!("A" "B" "A" "B" "A";10 20 30 40 50.0;1 2 3 4 5)
 count t => 5
 cols t => ("sym";"price";"size")
 t@"size" => 1 2 3 4 5
+count value t => 3
+value (select sym,size from t) => (("A" "B" "A" "B" "A");1 2 3 4 5)
+trans ((1 2 3);(4 5 6)) => ((1 4);(2 5);(3 6))
+count trans (1 _ value t) => 5
+trans ((1 2);(3 4 5)) => !length
 select sum size by sym from t => flip ("sym";"size")!("A" "B";9 6)
 select vwap: (sum price*size)%sum size by sym from t => flip ("sym";"vwap")!("A" "B";(350%9),200%6)
 count select from t where size>2, sym="A" => 2

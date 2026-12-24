@@ -197,6 +197,7 @@ type API =
         :<|> "eval" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "start" :> View
+        :<|> "books" :> View
         :<|> "tables" :> View
         :<|> "learn" :> View
         :<|> "learn" :> Capture "id" Int :> View
@@ -213,13 +214,14 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
         session <- liftIO (readMVar (appSession app))
         pure (viewOr "/console" fromHtmx (consoleView (fromMaybe "" prefill) (sHistory session)))
     start fromHtmx = pure (viewOr "/start" fromHtmx quickStartView)
+    books fromHtmx = pure (viewOr "/books" fromHtmx booksView)
     evalRoute form = do
         let src = either (const "") (fromMaybe "") (lookupMaybe "expr" form)
         if T.null (T.strip src)

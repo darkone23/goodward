@@ -9,15 +9,21 @@ module Array.Sample (
     ensureSampleData,
     resetSampleData,
     importMovies,
+    importImages,
     sampleTables,
 ) where
 
+import Array.Error (renderError)
 import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Value
-import Control.Monad (forM_, unless, void)
+import Control.Exception (catchJust, throwIO)
+import Control.Monad (forM_, guard, unless, void)
 import Control.Monad.ST (runST)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.Int (Int32, Int64)
+import Data.Maybe (maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector qualified as V
@@ -25,6 +31,7 @@ import Data.Vector.Unboxed qualified as U
 import Data.Vector.Unboxed.Mutable qualified as UM
 import Data.Word (Word64)
 import System.FilePath ((</>))
+import System.IO.Error (isDoesNotExistError)
 import System.Random.SplitMix (SMGen, mkSMGen, nextWord64, splitSMGen)
 
 rows, perDay :: Int
@@ -187,3 +194,92 @@ importMovies h dir = do
         \ORDER BY b.tconst"
         [PText (T.pack (dir </> "title.basics.tsv.gz")), PText (T.pack (dir </> "title.ratings.tsv.gz"))]
     storeCount (duckStore h) "titles" []
+
+-- Fashion-MNIST -----------------------------------------------------------------
+
+{- | Import Fashion-MNIST's IDX files from a directory as the tables
+@fashion@ (the 60000 training pictures) and, when the test pair is there
+too, @fashion_test@ (10000). One row a picture: @idx@, @label@, and one
+column a pixel (@p0@ ... @p783@, a gray level 0 to 255). The files come
+from @just fetch-fashion@, which unpacks the gzips IDX keeps out of the
+way of. Gives each table's rows.
+-}
+importImages :: StoreHandle -> FilePath -> IO [(Text, Int)]
+importImages h dir = do
+    n <- importPair h dir "train-images-idx3-ubyte" "train-labels-idx1-ubyte" "fashion"
+    t10k <- importPairIfPresent h dir "t10k-images-idx3-ubyte" "t10k-labels-idx1-ubyte" "fashion_test"
+    pure (("fashion", n) : maybeToList t10k)
+
+importPair :: StoreHandle -> FilePath -> String -> String -> Text -> IO Int
+importPair h dir images labels name = do
+    r <- importPairIfPresent h dir images labels name
+    case r of
+        Just (_, n) -> pure n
+        Nothing ->
+            throwIO . userError $
+                "the IDX files are not in " <> dir <> "; `just fetch-fashion` fetches and unpacks them"
+
+importPairIfPresent :: StoreHandle -> FilePath -> String -> String -> Text -> IO (Maybe (Text, Int))
+importPairIfPresent h dir images labels name = do
+    pixels <- tryFile (dir </> images)
+    lbls <- tryFile (dir </> labels)
+    case (pixels, lbls) of
+        (Just px, Just lb) -> do
+            (n, hgt, wdt, body) <- idxImages px
+            (m, lb') <- idxLabels lb
+            unless
+                (m == n)
+                (throwIO . userError $ images <> " holds " <> show n <> " pictures but " <> labels <> " holds " <> show m <> " labels")
+            table <- case mkTable (pictureCols n hgt wdt body lb') of
+                Right t -> pure t
+                Left e -> throwIO . userError . T.unpack $ renderError e
+            saved <- storeSave (duckStore h) name table
+            case saved of
+                Right () -> pure (Just (name, n))
+                Left e -> throwIO . userError . T.unpack $ renderError e
+        _ -> pure Nothing
+
+tryFile :: FilePath -> IO (Maybe ByteString)
+tryFile p = catchJust (guard . isDoesNotExistError) (Just <$> BS.readFile p) (\_ -> pure Nothing)
+
+{- | The table's columns: @idx@, @label@, then one column a pixel,
+row-major as the file lays them.
+-}
+pictureCols :: Int -> Int -> Int -> ByteString -> ByteString -> [(Text, Column)]
+pictureCols n hgt wdt pixels labels =
+    ("idx", CInt (U.enumFromN 0 (fromIntegral n)))
+        : ("label", CInt (U.fromList [fromIntegral (BS.index labels i) | i <- [0 .. n - 1]]))
+        : [("p" <> T.pack (show j), CInt (U.generate n (\i -> fromIntegral (BS.index pixels ((i * w) + j))))) | j <- [0 .. w - 1]]
+  where
+    w = hgt * wdt
+
+idxImages :: ByteString -> IO (Int, Int, Int, ByteString)
+idxImages b = do
+    unless (magic 2051 b) (wrong "images" 2051)
+    let n = word32be b 4
+        hgt = word32be b 8
+        wdt = word32be b 12
+        body = BS.drop 16 b
+    unless
+        (BS.length body == n * hgt * wdt)
+        (throwIO . userError $ "the images file holds " <> show (BS.length body) <> " bytes, not " <> show (n * hgt * wdt))
+    pure (n, hgt, wdt, body)
+
+idxLabels :: ByteString -> IO (Int, ByteString)
+idxLabels b = do
+    unless (magic 2049 b) (wrong "labels" 2049)
+    let n = word32be b 4
+        lb = BS.drop 8 b
+    unless
+        (BS.length lb == n)
+        (throwIO . userError $ "the labels file holds " <> show (BS.length lb) <> " labels, not " <> show n)
+    pure (n, lb)
+
+magic :: Int -> ByteString -> Bool
+magic k b = word32be b 0 == k
+
+word32be :: ByteString -> Int -> Int
+word32be b o = foldl (\a i -> a * 256 + fromIntegral (BS.index b (o + i))) 0 [0 .. 3]
+
+wrong :: String -> Int -> IO a
+wrong what k = throwIO . userError $ "the " <> what <> " file is not IDX: its first number is not " <> show k

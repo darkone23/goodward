@@ -34,6 +34,7 @@ import Control.Monad.ST (runST)
 import Data.HashMap.Strict qualified as HM
 import Data.Hashable (Hashable)
 import Data.Int (Int32, Int64)
+import Data.List (transpose)
 import Data.Map.Strict qualified as M
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -118,6 +119,12 @@ lift2 verb k x y = case (x, y) of
         _ -> case (x, y) of
             (VList _, _) | scalar y -> mkList <$> mapM (\e -> lift2 verb k e y) (items x)
             (_, VList _) | scalar x -> mkList <$> mapM (lift2 verb k x) (items y)
+            -- the overhang: a column meets rows whose width is its length. As
+            -- in q, equal counts pair item by item (a row against a scalar),
+            -- and only when the counts differ does the column reach every row
+            -- whole; widths that do not nest still fail with the length error
+            (VList _, _) | overhang y x -> mkList <$> mapM (\e -> lift2 verb k e y) (items x)
+            (_, VList _) | overhang x y -> mkList <$> mapM (lift2 verb k x) (items y)
             (VList _, _) | listy y -> pairwise
             (_, VList _) | listy x -> pairwise
             _ -> bad TypeErr verb (typeName x <> " against " <> typeName y)
@@ -125,6 +132,21 @@ lift2 verb k x y = case (x, y) of
     scalar v = case shape v of Just (Atom _) -> True; _ -> False
     listy = \case VList _ -> True; VVec _ -> True; _ -> False
     mismatch a b = bad LengthErr verb (T.pack (show a) <> " against " <> T.pack (show b))
+    -- a column, against rows of exactly its length, when the counts differ
+    overhang col rowsVal = case col of
+        VVec c
+            | countValue rowsVal /= colLen c ->
+                case uniformRowWidth rowsVal of
+                    Just w -> w == colLen c
+                    Nothing -> False
+            | otherwise -> False
+        _ -> False
+    uniformRowWidth v = case items v of
+        [] -> Nothing
+        (r : rs) -> case r of
+            VVec rc | all ((== colLen rc) . rowWidth) rs -> Just (colLen rc)
+            _ -> Nothing
+    rowWidth = \case VVec c -> colLen c; _ -> -1
     pairwise =
         let xs = items x; ys = items y
          in if length xs == length ys then mkList <$> zipWithM (lift2 verb k) xs ys else mismatch (length xs) (length ys)
@@ -626,6 +648,23 @@ flipValue = \case
         v | Just (Atom c) <- shape v -> Right (stretch n c)
         v -> bad TypeErr "flip" ("a column cannot be a " <> typeName v)
 
+{- | @trans x@: the transpose of a list of equal-length rows, given as
+its columns — what flip is to a dictionary of columns, trans is to a
+matrix of rows. @trans ((1 2 3);(4 5 6))@ is ((1 4);(2 5);(3 6)).
+-}
+transValue :: Value -> R Value
+transValue x = case x of
+    VList rows
+        | null rows -> Right (VList V.empty)
+        | otherwise -> do
+            let wss = map items (V.toList rows)
+            w <- case wss of
+                (ws : _) -> pure (length ws)
+                [] -> bad LengthErr "trans" "the rows must all be the same length"
+            unless (all ((== w) . length) wss) (bad LengthErr "trans" "the rows must all be the same length")
+            Right (mkList (map mkList (transpose wss)))
+    v -> bad TypeErr "trans" ("needs a list of rows of the same length, not a " <> typeName v)
+
 colsValue :: Value -> R Value
 colsValue = \case
     VTable t -> Right (VVec (CText (V.fromList (tableCols t))))
@@ -1038,6 +1077,8 @@ textCol verb f = \case
 valueOf :: Value -> R Value
 valueOf = \case
     VDict _ v -> Right v
+    -- a table is its columns: the values of the dictionary it is
+    VTable (Table cs) -> Right (VList (V.fromList (map (VVec . snd) cs)))
     v -> bad TypeErr "value" ("needs a dictionary, not a " <> typeName v)
 
 -- The table -----------------------------------------------------------------
@@ -1097,6 +1138,7 @@ prims =
         , ("prev", Prim (m1 (shifted (-1))) Nothing)
         , ("next", Prim (m1 (shifted 1)) Nothing)
         , ("flip", Prim (m1 flipValue) Nothing)
+        , ("trans", Prim (m1 transValue) Nothing)
         , ("cols", Prim (m1 colsValue) Nothing)
         , ("meta", Prim (m1 metaValue) Nothing)
         , ("xasc", Prim Nothing (d2 (sortTable "xasc" True)))

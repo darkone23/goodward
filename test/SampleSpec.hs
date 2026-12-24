@@ -5,9 +5,14 @@ import Array.Sample
 import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Value
+import Control.Exception (try)
+import Data.ByteString qualified as BS
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Word (Word8)
+import System.Directory (createDirectoryIfMissing)
 import System.FilePath ((</>))
+import System.IO.Error (ioeGetErrorString)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -72,3 +77,39 @@ spec = beforeAll_ (pure ()) $ do
         "null (select year from titles)@\"year\"" `q` "00001b"
         "(select title from titles where kind=\"movie\", year=1950)@\"title\"" `q` ",\"Night Train to Nowhere\""
         "count select id from titles where kind=\"movie\", year=1999" `q` "2"
+
+    it "imports Fashion-MNIST IDX files, one column a pixel" $ withSystemTempDirectory "goodward" $ \dir -> do
+        h <- openStore (dir </> "f.duckdb")
+        let imgDir = dir </> "idx"
+            be32 :: Int -> [Word8]
+            be32 n = [fromIntegral ((n `div` 2 ^ s) `mod` 256) | s <- [24, 16, 8, 0 :: Int]]
+        createDirectoryIfMissing True imgDir
+        BS.writeFile (imgDir </> "train-images-idx3-ubyte") (BS.pack (be32 2051 <> be32 2 <> be32 2 <> be32 2 <> [10, 20, 30, 40, 0, 5, 250, 128]))
+        BS.writeFile (imgDir </> "train-labels-idx1-ubyte") (BS.pack (be32 2049 <> be32 2 <> [1, 7]))
+        BS.writeFile (imgDir </> "t10k-images-idx3-ubyte") (BS.pack (be32 2051 <> be32 1 <> be32 2 <> be32 2 <> [7, 8, 9, 10]))
+        BS.writeFile (imgDir </> "t10k-labels-idx1-ubyte") (BS.pack (be32 2049 <> be32 1 <> [3]))
+        ns <- importImages h imgDir
+        ns `shouldBe` [("fashion", 2), ("fashion_test", 1)]
+        let q = gives h
+        "count fashion" `q` "2"
+        "count fashion_test" `q` "1"
+        "count cols fashion" `q` "6"
+        "(select label from fashion)@\"label\"" `q` "1 7"
+        "trans (4#2 _ value (select from fashion))" `q` "((10 20 30 40);(0 5 250 128))"
+        "first (select p1 from fashion)@\"p1\"" `q` "20"
+        "first 1 _ value (select from fashion)" `q` "1 7"
+        closeStore h
+
+    it "refuses IDX files whose counts disagree, naming the files" $ withSystemTempDirectory "goodward" $ \dir -> do
+        h <- openStore (dir </> "f.duckdb")
+        let imgDir = dir </> "idx"
+            be32 :: Int -> [Word8]
+            be32 n = [fromIntegral ((n `div` 2 ^ s) `mod` 256) | s <- [24, 16, 8, 0 :: Int]]
+        createDirectoryIfMissing True imgDir
+        BS.writeFile (imgDir </> "train-images-idx3-ubyte") (BS.pack (be32 2051 <> be32 2 <> be32 2 <> be32 2 <> [10, 20, 30, 40, 0, 5, 250, 128]))
+        BS.writeFile (imgDir </> "train-labels-idx1-ubyte") (BS.pack (be32 2049 <> be32 3 <> [1, 7, 2]))
+        r <- try (importImages h imgDir)
+        case r of
+            Left e -> ioeGetErrorString e `shouldContain` "labels"
+            Right _ -> expectationFailure "importing files whose counts disagree should fail"
+        closeStore h

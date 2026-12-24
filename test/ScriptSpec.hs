@@ -76,6 +76,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldSatisfy` (> 5)
+        it "the iris capstone trains to the book's accuracy" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/iris.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldSatisfy` (> 5)
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"

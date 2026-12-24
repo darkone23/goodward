@@ -22,6 +22,7 @@ import System.Environment (getArgs, lookupEnv)
 import System.Exit (exitFailure)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hFlush, hIsTerminalDevice, hPutStrLn, stderr, stdin, stdout)
+import System.IO.Error (ioeGetErrorString)
 import Web.Server (application, mkApp)
 
 pad :: Int -> String -> String
@@ -38,6 +39,7 @@ usage =
         , "  goodward check [--times] FILE  check a file of `expression => expected` lines; --times shows how long each took"
         , "  goodward serve               serve the web console on 127.0.0.1 (PORT, default 8080)"
         , "  goodward import-movies DIR   import downloaded movie files as table `titles`"
+        , "  goodward import-images DIR   import Fashion-MNIST IDX files as tables `fashion` and `fashion_test`"
         , "  goodward reset-data          regenerate the sample tables"
         , "  goodward time EXPR           evaluate EXPR and print the median milliseconds"
         , ""
@@ -70,6 +72,11 @@ dispatch =
         ["import-movies", dir] -> withStore $ \h -> do
             n <- importMovies h dir
             putStrLn ("imported " <> show n <> " titles")
+        ["import-images", dir] -> withStore $ \h -> do
+            r <- try (importImages h dir)
+            case r of
+                Left e -> hPutStrLn stderr (ioeGetErrorString e) >> exitFailure
+                Right ns -> mapM_ (\(name, n) -> putStrLn ("imported " <> show n <> " pictures into " <> T.unpack name)) ns
         ["time", src] -> withStore $ \h -> do
             ensureSampleData h
             let once = do

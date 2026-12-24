@@ -17,6 +17,32 @@ remaining work is listed at the bottom in the order I would do it.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The columnar fast path for `each`, and the q-style overhang.** A body
+  whose parameters sit only inside pointwise verbs (the arithmetic and
+  the comparisons) now runs ONCE over the whole column; the check is
+  static (`fastSafe`), and anything that indexes, counts, takes or
+  sorts its parameter falls back to the item at a time. A sampling
+  guard (first and last must agree) was tried first and a property test
+  killed it — first and last can agree while the middle disagrees. The
+  overhang lands q's rule: a column meets rows of exactly its width
+  when the counts differ; equal counts still pair item by item, a row
+  against a scalar (an 8-wide batch meeting an 8-wide bias is that
+  trap — the lambda remains the bias there); non-nesting widths keep
+  the length error. Conformance: 214 checks (two new sections); two
+  hedgehog laws pin fast==direct and the soundness fallback.
+- **Real Fashion-MNIST, validated end to end.** `just fetch-fashion`
+  fetches the IDX files (byte counts match the spec exactly); the
+  import of 60000 + 10000 takes seconds (64 MB store); labels arrive
+  6000 to a class; 100 pictures extract and pass through a 784×10
+  scores layer in under a second; the full 60000×784 extraction,
+  transpose and 60000×784 by 784×10 product run end to end in ~15 s.
+- **The instructionals audited against the interpreter.** Every number
+  quoted on `/start` and `/books` was run: the quick start's 200000,
+  0.75 and the pick proportions (689/233/78 against 77/231/692) hold.
+  Three books-page claims were wrong and are fixed: the gradient line
+  stands at 0.36 0.36 after 50 steps (not "close to 0 0"); "a thousand"
+  gauss numbers are ten thousand; the importer "waits" — it landed.
+  The no-broadcasting prose everywhere now states the actual rule.
 - **The runtime flags** `-N1 -A64m`: one evaluation at a time, so parallel
   garbage collection only cost time — about fifteen times on queries that
   read text columns. The flagship query now runs in ~150 ms (target: 500).
@@ -40,7 +66,35 @@ remaining work is listed at the bottom in the order I would do it.
   shorter clock, nothing kept), scrubbable numbers under each result, the
   steps of an evaluation played one application at a time, and `turtle`,
   Logo's turtle as a fifth way of looking.
-- **The conformance file grew to 197 lines**; the check-file culture now
+- **`examples/iris.txt`** — the TLL capstone (chapter 13), checked 8/8:
+  the 150 flowers, a 4→8→3 relu stack, the l2 loss written *unscaled*
+  (the sum of squared errors, so alpha 0.0002 bites), the gradient
+  derived by hand per d2l 4.3 and checked against the nudged one on a
+  batch, and 2000 revisions — a revision read as a pass over the data
+  (17 batches of 8) — reaching **15/15** on the held-back flowers in
+  ~8 s. The hidden biases start at 0.5: a relu unit born below zero
+  passes nothing on and never learns to. Data is embedded as one
+  600-number line (a check file runs one statement a line — no
+  indented continuations).
+- **The books page** — `/books` in the console (nav: Books): the path
+  through TLL and d2l as the web experience of `docs/learning-path.md`.
+  Every code piece on it is one click from the console, every snippet
+  is run in a WebSpec test before it ships, and the page teaches the
+  shapes the files use (the bias through a lambda, `{x+b}'(x mm w)`,
+  nudge then derive).
+- **`import-images`** — `goodward import-images DIR` reads Fashion-MNIST's
+  IDX files into the store (`fashion`, 60000; `fashion_test`, 10000),
+  one row a picture: `idx`, `label`, `p0` … `p783` (a gray level 0–255).
+  `just fetch-fashion` downloads and unpacks them (MIT licence). Two new
+  language words make the extraction one line: `value` on a table gives
+  its columns (k's rule: a table *is* its columns), and **`trans`** turns
+  a list of rows into its columns — what flip is to a dictionary, trans
+  is to a matrix. The idiom, now in the README:
+  `x: trans (784#2 _ value (select from fashion where idx<1000))`.
+  The three book files lost their local `trans:` definitions to the new
+  word; every check still holds (202 conformance, 5 linear, 6 softmax,
+  8 iris).
+- **The conformance file grew to 202 checks**; the check-file culture now
   covers the runtime behaviour too (the web tests, the timeouts, the parse
   caret).
 
@@ -74,6 +128,18 @@ same few rules wearing different hats.
      `count (,/x)`.
    - In a list written with commas, parenthesize anything that is not a
      plain number: `(4%3)` inside `2,4%3,5` or the `4` distributes.
+    - After a *word* (itself a lambda value), a comma is dyadic join:
+      `max abs ,/x` joins the VALUE `abs` with the raze of x. Bind the
+      raze first: `flat: ,/x` then `max abs flat` (this bit during
+      iris's gradient cross-check, one hour after being written down
+      for `count ,/x`).
+    - Broadcasting follows q: a column meets rows of exactly its width
+      when the counts differ (`(1 2 3;4 5 6)+(10 20 30)`); when the
+      counts are equal the pairs go item by item - a row against a
+      scalar - which is NOT what a bias means. An 8-row batch of 8-wide
+      rows plus an 8-wide bias is that trap: add a bias through a
+      lambda, `{x+b}'rows`. Widths that do not nest keep the length
+      error.
 2. **`(A,B)` joins; `(A;B)` makes a list.** The reshape-based data assembly
    needs `((2 60) reshape (x-block,y-block))` transposed — the block order
    is row-major, so a flat `[x(60), y(60)]` reshaped (60 2) pairs
@@ -88,9 +154,12 @@ same few rules wearing different hats.
    negate with `exp neg x`. And `1e-12` is not a literal — floats need the
    dot: `1.0e-12`.
 6. **Check files: a `#` line is a chapter gate, not a comment.** Definitions
-   do not cross it; write running notes with `/ `. And in RUN mode (`goodward
-   run`) `#` lines are code — a check file's header will not parse as a
-   script.
+   do not cross it; write running notes with `/ `. A check file also runs
+   **one statement a line** — the indented continuation of a script does
+   not exist there (the 150×4 iris data had to become one 600-number
+   line). And in RUN mode (`goodward run`) `#` lines are code — a check
+   file's header will not parse as a script, and `expr => want` lines do
+   not parse either.
 7. **`#` takes a count on the left; `@` gathers.** `60#x` takes 60; the
    index list goes through `@`: `x@60+til 60`.
 8. **Stale-binary discipline.** If a build fails, the old binary still runs
@@ -104,27 +173,34 @@ same few rules wearing different hats.
 10. **mm's inner dimension is the RIGHT side's ROW COUNT** (`A m×n mm B n×p`
     — check `n` against B's row count, not B's row length). My first
     conformance lines passed because they were square.
+11. **Two probes are not a proof.** The first `each` fast path kept the
+    whole-column answer when the first and last items agreed; a property
+    test found a body where first and last agree and the middle does
+    not. A guard that admits a case needs a reason, not a sample: the
+    shipped rule is static (what the body may syntactically do to its
+    parameter), and the property stays in the suite.
+12. **In RUN mode (`goodward run`) a `#` line is code** — it bit twice
+    from the same sentence (see 6). Notes in scripts start with `/ `.
 
 ## The remaining work, in order
 
-1. **`examples/iris.txt`** — the TLL capstone (chapter 13): 4→8→3 relu
-   blocks, l2 loss, 67 parameters, the book's hypers (revs 2000, alpha
-   0.0002, batch 8), accuracy ≥ 0.9 checked. Nudge-gradients are fine at
-   67 parameters (seconds per run). The data is 150×4 — embed or `load`.
-2. **Vectorize `f'`** — the measured lever: bind the column, run the lambda
+1. **Vectorized `f'`** — the measured lever: bind the column, run the lambda
    body once, check the shape, fall back per item. Every training loop
-   above gets ~100×; differential-test against the per-item path.
-3. **`import-images`** beside `import-movies` — Fashion-MNIST IDX files
-   into the store, which d2l chapters 3–4 need at real scale.
-4. **Exact reverse-mode autodiff** — malt's Appendix A is the design:
-   duals with links, `prim1`/`prim2` wrapping each kernel, a backward walk
-   accumulating at leaves. Write the design note in `docs/design.md`
-   first; it ends the nudge caveats and opens d2l 1.5 and ch 9's
-   diagnostics.
-5. **d2l chapters 3–4 at reduced scale** once `mm` lands — the softmax file
-   is the template.
-6. **The perf list** (measured, lower priority): group-aggregate pushdown
+   above gets ~100× (iris's 2000 revisions are the before/after
+   benchmark); differential-test against the per-item path.
+2. **Exact reverse-mode autodiff** — the design note is written (in
+   `docs/design.md`, grounded in malt's duals-with-links). The build
+   order is there: `VDual` + scalar prims → `mm` → the `grad` swap →
+   the book files' cross-checks inverted to 1e-12.
+3. **d2l chapters 3–4 at reduced scale** — the softmax and iris files are
+   the templates; Fashion-MNIST is in the store now (`import-images`
+   landed), so the data side is ready too.
+4. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
+
+The web learning path lives at `/books` (see above); if you extend it,
+every snippet there must be run in WebSpec before it ships — the page
+quotes values, and a quoted value is a claim.
 
 ## Numbers to keep honest
 
@@ -132,6 +208,12 @@ same few rules wearing different hats.
 - `mm`: 784×128×10 in ~175 ms; 1024-cube in ~4.4 s — the hand-written
   in-language product was ~0.1 s at 100×100, so the native word is the
   difference between "expressible" and "usable".
+- Iris: 2000 revisions (17 batches of 8) — the check file (training plus
+  the nudge cross-check) went from 8.1 s to 4.1 s user under the fast
+  `each`; softmax's whole check file: 190 ms. 15/15 on the held-back
+  flowers; hand gradient against the nudge to 0.001. The unscaled l2
+  and the revision-as-pass reading are what make the book's alpha bite;
+  with the mean-form loss the same hypers stall at 13/15.
 - Nudged gradients: fine under ~300 parameters; past that, derive by hand
   (the books derive everything needed through d2l ch 4) or land the hump.
 - The Euler chain problem: 4.2 s (was 21.8 before the RTS fix).

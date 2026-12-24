@@ -411,6 +411,77 @@ differentiation, because nudging costs two evaluations for every number
 being learned, and fast matrix products. Those are the next steps on this
 path, not small additions.
 
+## Exact differentiation, as designed
+
+Nudging costs two evaluations of the objective for every number being
+learned, every step. Iris's 67 parameters cost 134 — fine at a few
+seconds a run. The chapters after d2l's fourth have a hundred thousand
+parameters; two hundred thousand forward passes a step is not a step.
+The books derive by hand up to that point and no further, so the
+language needs the real thing: reverse-mode automatic differentiation,
+exact, in the language's own values.
+
+Malt's design is the one to take (its Appendix A and the book's own
+Scheme both work this way). A dual is a value that remembers how it was
+made:
+
+- `dual ρ κ` — `ρ` the ordinary value (the primal), `κ` the *link*: a
+  backward continuation. Called as `κ d z σ`, it adds the gradient `z`
+  flowing into `d` to the state `σ` and hands each parent its own share
+  — `z` times the local partial derivative — by calling the parent's
+  link. The state is a table from dual to accumulated gradient.
+- `end-of-chain` is a leaf's link: it only accumulates `z` into `σ[d]`.
+- `∇¹ f x` runs `f` forward on duals, then walks backward from the
+  output with `z = 1`, and reads the state at the inputs. One forward
+  pass and one backward walk, whatever the parameter count: the whole
+  point.
+
+In this language:
+
+- **A new value kind**, `VDual`, holding the primal and the link. The
+  link holds its parents and the local partials *as values* — our
+  primitives are eager, so by the time a dual exists its partials are
+  already numbers the kernel computed on the way (the partials of `x*y`
+  are `y` and `x`; of `x%y`, `1%y` and `-(x%(y*y))`; of `mm`, the other
+  operand transposed). No thunks, no re-evaluation.
+- **prim1 and prim2.** Each differentiable primitive keeps its kernel
+  and gains a wrapper that computes the primal *and* the partials, then
+  wraps. The wrapper table is explicit: `+ - * % min max exp log sqrt
+  xexp xlog mm sums avg ...` are differentiable; `grade take index in
+  like rand` are not — a dual reaching one of those is unwrapped to its
+  primal, which severs the chain, and `grad` says so (it reports what it
+  severed rather than answering silently). Comparisons take primals
+  only, as malt's own Boolean functions do: a mask is data, not
+  differentiable.
+- **The evaluator barely changes.** Kernels dispatch on `VDual` like on
+  any other kind; lambdas, `each` and queries run as they run, and duals
+  flow through a lambda body the way numbers do. `mm` gains a dual
+  branch whose partial on each side is the other operand, transposed —
+  which is exactly the hand gradient the iris file already carries.
+- **`grad` becomes exact where the body stays inside differentiable
+  kernels**, and falls back to the nudge where it does not — the same
+  call site, one honest rule. The differential pattern the store and
+  `mm` already keep is the test: exact against nudge on generated
+  functions, agreement to 1e-9.
+- **What stays naive, on purpose.** Links are immutable values, so the
+  graph is rebuilt each evaluation and walked with a fresh accumulation
+  table — allocation is the price of keeping the language's values pure,
+  and it is paid per step, not per parameter. Identity for the table
+  comes from a serial number stamped on each dual as it is made.
+
+Cost model, to keep honest: one forward pass plus a walk of the graph
+the forward pass made — about 2–3 times a forward pass, independent of
+parameter count. Iris's 2000 revisions should go from ~8 s to under a
+second; d2l's 784-wide chapters stop being hypothetical.
+
+Order of work: `VDual` and the scalar arithmetic first (conformance
+lines: the derivative of `x*x` at 3 is 6, of `exp` at 0 is 1, of
+`sum x*x` at `1 2 3` is `2 4 6`); then `mm`; then the `grad` swap; then
+the book files' cross-checks invert — the hand gradient, today checked
+against the nudge to 1e-3, is checked against the exact one to 1e-12.
+The design note lives here; the implementation earns its own handoff
+entry when it lands.
+
 ## Next steps for the planner
 
 Kept naive on purpose. Two cheap steps up, taken from the array-database

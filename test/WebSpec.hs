@@ -17,7 +17,7 @@ import Network.HTTP.Types (methodGet, methodPost)
 import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
-import Web.Pages (examples, quickStartProgram, quickStartSnippets)
+import Web.Pages (booksSnippets, examples, quickStartProgram, quickStartSnippets)
 import Web.Server
 
 -- | The application over an in-memory database holding the five-row table @t@.
@@ -261,6 +261,19 @@ spec = do
         it "runs the quick start's program and every piece of it" $ do
             app <- getState
             liftIO $ forM_ ((drop 1 quickStartProgram, "report") : [(needs, line) | (needs, line) <- quickStartSnippets]) $ \(needs, line) -> do
+                (r, _) <- evalLocked app (T.intercalate "\n" (needs <> [line]))
+                case r of
+                    Right _ -> pure ()
+                    Left e -> expectationFailure (T.unpack (line <> " failed: " <> renderError e))
+
+        it "has a books page that walks the learning path, every piece opening in the console" $ do
+            r <- getHx "/books"
+            mapM_ (`has` r) ["The books", "The Little Learner", "Dive into Deep Learning", "Open in the console", "Three readings", "/console?expr="]
+            get "/books" >>= has "<html"
+
+        it "runs the books page's snippets" $ do
+            app <- getState
+            liftIO $ forM_ booksSnippets $ \(needs, line) -> do
                 (r, _) <- evalLocked app (T.intercalate "\n" (needs <> [line]))
                 case r of
                     Right _ -> pure ()

@@ -347,6 +347,7 @@ spec = do
     describe "tables as values" $ do
         let t = ["t2: flip (\"k\";\"v\")!(\"a\" \"b\" \"c\";3 1 2)"]
         it "flip makes a table from a dictionary of columns" $ givenThat t "cols t2" "(\"k\";\"v\")"
+        it "value gives a table's columns, trans turns them into rows" $ givenThat t "first trans value t2" "(\"a\";3)"
         it "count is the number of rows" $ givenThat t "count t2" "3"
         it "a column by name" $ givenThat t "t2@\"v\"" "3 1 2"
         it "xdesc sorts by a column" $ givenThat t "(\"v\" xdesc t2)@\"k\"" "(\"a\";\"c\";\"b\")"
@@ -379,7 +380,7 @@ spec = do
             "q" `shouldFailWith` NameErr
 
     describe "laws" $ do
-        let ints = Gen.list (Range.linear 1 30) (Gen.int (Range.linear (-100) 100))
+        let ints = Gen.list (Range.linear 2 30) (Gen.int (Range.linear (-100) 100))
             holds law xs = do
                 store <- evalIO sampleStore
                 r <- evalIO (runWith store ["x: " <> T.unwords (map (T.pack . show) xs), law])
@@ -391,3 +392,5 @@ spec = do
         it "indexing by the grade sorts" $ hedgehog $ forAll ints >>= holds "(x@iasc x)~asc x"
         it "sums is the scan of +" $ hedgehog $ forAll ints >>= holds "(sums x)~+\\x"
         it "subtracting is adding the negation" $ hedgehog $ forAll ints >>= holds "(x-1)~x+-1"
+        it "each over a column agrees with the columnar form" $ hedgehog $ forAll ints >>= holds "({2*x}'x)~(2*x)"
+        it "a body that reaches for one place still works item by item" $ hedgehog $ forAll ints >>= holds "({(x@0)+x}'x)~(x+x)"

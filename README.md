@@ -62,6 +62,7 @@ just repl             # a prompt at the terminal
 just test             # the test suite; warnings fail the build
 just package          # result/bin/goodward
 just fetch-movies     # optional: download the movie database (see below)
+just fetch-fashion    # optional: download Fashion-MNIST (see below)
 just bench            # time the queries the speed target is stated for
 just examples         # check the console's examples against values known from outside
 just verify           # fmt, lint, tests and every check, in one command
@@ -136,6 +137,15 @@ made-up data, learning is far ahead when being good means clearing a bar
 the right powers is ahead when the truth is itself a product (0.95 against
 0.92). The file states both results and checks them.
 
+`examples/iris.txt` is the capstone of *The Little Learner*'s thirteenth
+chapter: the 150 flowers, a 4-8-3 stack of relu blocks, the l2 loss
+written unscaled so the book's small learning rate bites, the gradient
+derived by hand the way *Dive into Deep Learning*'s fourth chapter works
+it and checked against the nudged one, and 2000 revisions at the book's
+learning rate. All 15 flowers held back from training are named right.
+A revision is a pass over the data, the hidden biases begin above zero
+so no relu unit is born dead, and the whole file runs in a few seconds.
+
 ## The language on one screen
 
 It reads right to left with no precedence: `2*3+4` is 14.
@@ -187,10 +197,13 @@ Several lines typed into the web console run as a script, all or nothing.
 Under each result, **Steps** lists every application the expression made,
 right to left, with its value; at the prompt, `\s expr` does the same. The
 **Quick start** page in the console takes one program apart a line at a
-time, for a reader with no background.
+time, for a reader with no background. The **Books** page is the map of the
+two books this language is being worked through — *The Little Learner* and
+*Dive into Deep Learning* — with every piece of code on it one click from
+the console.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
-`div mod in like null`, `flip cols meta xasc xdesc lj value`, `tables`, `load`,
+`div mod in like null`, `flip cols meta xasc xdesc lj value trans`, `tables`, `load`,
 `sin cos sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
 `mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed), and for text `vs sv ord chr upper lower`.
 
@@ -262,10 +275,28 @@ whole numbers wraps: `9223372036854775807+1` is `0N`.
 | `trades`, `syms` | 1,000,000 and 20 | Generated. A week of trades in invented symbols. |
 | `auctions` | 1,000,000 | Generated. A week of ad auctions as a bidder sees them. |
 | `titles` | about 10 million | IMDb's public title files, fetched by `just fetch-movies`. |
+| `fashion`, `fashion_test` | 60,000 and 10,000 | Fashion-MNIST, fetched by `just fetch-fashion`. One row a picture: `idx`, `label`, and `p0` … `p783`, each a gray level 0 to 255. |
 
 `just fetch-movies` downloads two files from `datasets.imdbws.com` (a few
 hundred megabytes) into `data/downloads/`. IMDb offers them for personal,
 non-commercial use; they stay on your machine and `data/` is not committed.
+
+`just fetch-fashion` downloads Fashion-MNIST's four IDX files (about 30
+megabytes, MIT licence) and imports them. The pictures reach the language
+as a matrix of rows: `trans` turns a list of rows into its columns, so
+`value` on a table gives its columns and the pixel columns are what
+remains after the first two:
+
+```
+t: select from fashion where idx<1000
+x: trans (784#2 _ value t)      / 1000 pictures of 784 gray levels
+y: first 1 _ value t            / the label of each picture
+```
+
+A picture is 784 numbers from 0 to 255; `x % 255.0` scales them, as d2l's
+third chapter does. The direction matters here and teaches a rule: dividing
+by zero is null in this language, so `255.0 % x` fills every black pixel
+(a 0) with null, while `x % 255.0` makes it 0.
 
 ## Measured on an x86_64 Linux laptop
 

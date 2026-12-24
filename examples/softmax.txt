@@ -7,7 +7,6 @@
 # and the lesson does not wait with it.
 
 / The data: sixty of each class, two features, three classes
-trans: {[m] {[i] {x@i}'m}'til count first m}
 g: gauss 360
 ra: trans ((2 60) reshape ((-3+0.5*(g@til 60)),(3+0.5*(g@60+til 60))))
 rb: trans ((2 60) reshape ((3+0.5*(g@120+til 60)),(-3+0.5*(g@180+til 60))))
@@ -19,7 +18,6 @@ count t => 180
 
 / The model: scores = rows mm W + b, a row of three per point, and the
 / stable softmax - subtract the greatest score before the exponential
-trans: {[m] {[i] {x@i}'m}'til count first m}
 W: (2 3) reshape gauss 6
 b: 3#0.0
 sm: {[z] e: exp z-max z; e%sum e}

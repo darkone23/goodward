@@ -26,9 +26,10 @@ import Array.Error
 import Array.Parse (parseExpr)
 import Array.Prim
 import Array.Store.Api
+import Array.Syntax (exprNames)
 import Array.Value
 import Control.Exception (try)
-import Control.Monad (foldM, when, zipWithM)
+import Control.Monad (foldM, when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT, throwE)
@@ -277,11 +278,12 @@ applyFun ctx fn args = case (fn, args) of
             pure r
     (FAdverb Each f, [x]) -> case x of
         VDict k v -> VDict k <$> applyFun ctx (FAdverb Each f) [v]
-        _ -> mkList <$> mapM (\i -> applyFun ctx f [i]) (items x)
+        _ -> fastEach ctx f [x] (\i -> [nthValue x i]) (countValue x)
     (FAdverb Each f, [x, y])
-        | isAtom x -> mkList <$> mapM (\j -> applyFun ctx f [x, j]) (items y)
-        | isAtom y -> mkList <$> mapM (\i -> applyFun ctx f [i, y]) (items x)
-        | countValue x == countValue y -> mkList <$> zipWithM (\i j -> applyFun ctx f [i, j]) (items x) (items y)
+        | isAtom x -> fastEach ctx f [x, y] (\i -> [x, nthValue y i]) (countValue y)
+        | isAtom y -> fastEach ctx f [x, y] (\i -> [nthValue x i, y]) (countValue x)
+        | countValue x == countValue y ->
+            fastEach ctx f [x, y] (\i -> [nthValue x i, nthValue y i]) (countValue x)
         | otherwise -> liftR (bad LengthErr "'" (T.pack (show (countValue x)) <> " against " <> T.pack (show (countValue y))))
     -- A function of one argument under / or \\ is repeated, as in k and q:
     -- a number of times, while a test holds, or until its answer settles.
@@ -305,6 +307,89 @@ applyFun ctx fn args = case (fn, args) of
     (FAdverb a _, _) -> liftR (bad RankErr (adverbName a) "takes one or two arguments")
   where
     headOr d = \case (h : _) -> h; [] -> d
+
+-- The columnar fast path for each: bind the whole column, run the body once,
+-- and keep the answer when the body works on a column exactly as on each of
+-- its items - every use of a parameter sitting inside a pointwise verb. A
+-- body that indexes, counts, takes or sorts its parameter falls back to the
+-- item at a time, which is always right.
+
+-- | One application, or nothing: a trial that leaves the session as it was.
+attempt :: Eval Value -> Eval (Maybe Value)
+attempt act = do
+    env <- get
+    r <- liftIO (runExceptT (runStateT act env))
+    case r of
+        Right (v, env') -> put env' >> pure (Just v)
+        Left _ -> put env >> pure Nothing
+
+-- | Item i of a value, without building every item of a vector to reach it.
+nthValue :: Value -> Int -> Value
+nthValue v i = case v of
+    VVec c -> colIndex c i
+    _ -> items v !! i
+
+{- | The verbs that do to a whole column exactly what they do to each of its
+items: the arithmetic and the comparisons, which lift item by item.
+-}
+pointwise1, pointwise2 :: S.Set Text
+pointwise1 = S.fromList ["-", "%", "_", "~", "neg", "abs", "floor", "exp", "log", "sqrt", "sin", "cos", "not"]
+pointwise2 =
+    S.fromList ["+", "-", "*", "%", "min", "max", "&", "|", "=", "<", ">", "~", "div", "mod", "in", "like", "xexp", "xlog"]
+
+{- | Whether a lambda body works on the whole column exactly as on each of
+its items. Every use of a parameter must sit inside a pointwise verb;
+anything not built of those verbs may mention neither a parameter nor a
+name made from one (a constant reads the same under both readings, and
+that is all it may do).
+-}
+fastSafe :: [Text] -> Expr -> Bool
+fastSafe ps = go S.empty
+  where
+    pset = S.fromList ps
+    go _ (ELit _) = True
+    go known (EVar v) = S.member v known || notElem v ps
+    go known (EVecLit es) = all (constish known) es
+    go known (EMonad (EVar v) x) | S.member v pointwise1 = go known x
+    go known (EMonad f x) = constish known f && constish known x
+    go known (EDyad a (EVar v) b) | S.member v pointwise2 = go known a && go known b
+    go known (EDyad a f b) = constish known a && constish known f && constish known b
+    go known (ECall f as) = constish known f && all (constish known) as
+    go _ (EAdverb _ _) = False
+    go _ (ELambda _ _) = False
+    go _ (EQuery _) = False
+    go _ (EExplain _) = False
+    go _ (ESave _) = False
+    go _ (EDrop _) = False
+    go known (EAssign n e) = go known e && go (S.insert n known) (EVar n)
+    go known (ESeq es) = goSeq known es
+    goSeq _ [] = False
+    goSeq known [e] = go known e
+    goSeq known (e : rest) = case e of
+        EAssign n e' | go known e' -> goSeq (S.insert n known) rest
+        _ -> go known e && goSeq known rest
+    constish known e = all (\n -> not (S.member n pset) && not (S.member n known)) (exprNames e)
+
+{- | Whether f applied to whole columns reads the same as applied to each
+item: a pointwise primitive, or a lambda the static rule allows.
+-}
+fastForm :: Fun -> [Value] -> Bool
+fastForm f args = case (f, args) of
+    (FPrim v, [_]) -> S.member v pointwise1
+    (FPrim v, [_, _]) -> S.member v pointwise2
+    (FLambda ps body _, _) -> fastSafe ps body
+    _ -> False
+
+fastEach :: Ctx -> Fun -> [Value] -> (Int -> [Value]) -> Int -> Eval Value
+fastEach ctx f wholeArgs itemArgs n
+    | n < 4 = slow
+    | not (fastForm f wholeArgs) = slow
+    | otherwise =
+        attempt (applyFun ctx f wholeArgs) >>= \case
+            Just cand | countValue cand == n -> pure cand
+            _ -> slow
+  where
+    slow = mkList <$> mapM (applyFun ctx f . itemArgs) [0 .. n - 1]
 
 {- | The slope of a function at a point: how much its answer changes for a
 small change in each number of the point, one at a time. The point may be a

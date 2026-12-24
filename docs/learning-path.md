@@ -106,6 +106,29 @@ the capstone the environment can reach *today*; a hand-derived backward pass
 `G·(z>0)`) would cut it a hundredfold, and the book derives exactly this in
 chapter 4.3 of d2l and appendix-shaped exercises of its own.
 
+**Now built and checked** (`examples/iris.txt`, 8/8): the hand gradient is
+checked against the nudged one on a batch, and training reaches **15/15**
+on the held-back flowers in about 8 seconds. Three readings make the
+book's hypers bite, each discovered by watching the loss:
+
+- **The l2 loss is written unscaled** — the sum of the squared errors,
+  not their mean. With the mean form the same 2000 revisions stall at
+  13/15 (loss still descending at the end); the unscaled sum multiplies
+  every step by the batch size and the book's alpha lands.
+- **A revision is a pass over the data** — 17 batches of 8 drawn from
+  the carried seed, so 2000 revisions is 34,000 batch-steps.
+- **The hidden biases begin at 0.5.** A relu unit born below zero passes
+  nothing on and takes no gradient — it never learns to. Lifting the
+  bias starts every unit above zero; half of them are born dead with a
+  zero bias.
+
+A bias reaches a batch's rows through a lambda (`{x+b}'(x mm w)`): a
+column meets rows of exactly its width when the counts differ, but when
+the counts are equal the pairs go item by item - a row against a scalar
+- and an eight-row batch of eight-wide rows plus an eight-wide bias is
+exactly that trap. The lambda is the fast form, too: `each` runs its
+body once over the whole batch.
+
 The rule of thumb the numbers give: **nudged gradients are fine below a few
 hundred parameters; past that, derive by hand or wait for the hump.** The
 softmax chapter's 7,850 parameters would cost fifteen thousand forward
@@ -184,9 +207,9 @@ joins the prelude only with a conformance line and a test.
 | 9.3, 9.8–9.11 neural benchmarks | substitute the dense models | qualitative reproduction | — |
 | 6–8, 10–12 (convolutions, attention) | blocked: 2-D structure and GEMM | partial, small | partial |
 
-Fashion-MNIST itself needs a small importer (an `import-images` beside
-`import-movies`, reading the IDX files into the store) — a bounded piece of
-work, listed with the others.
+Fashion-MNIST is in the store now: `import-images` (beside
+`import-movies`) reads the IDX files, one column a pixel, and
+`trans`/`value` put a picture matrix in the language.
 
 ## Stage 5 — what stays blocked, and why that is the lesson
 
@@ -206,9 +229,14 @@ is how you see it.
    in-language product.
 4. The cheap words (`zeroes`, He init, one-hot, dropout) with conformance
    lines.
-5. `import-images` for Fashion-MNIST.
-6. Exact differentiation, after a design note in `docs/design.md` — the
-   largest single item, and the one that ends the caveats.
+5. ~~`import-images` for Fashion-MNIST~~ **landed**: `just fetch-fashion`
+   and `goodward import-images` put `fashion` (60000) and `fashion_test`
+   (10000) in the store, one column a pixel; `trans` and `value`-on-tables
+   make the extraction a line.
+6. Exact differentiation — the design note is written in
+   `docs/design.md` (malt's duals with links, the build order, the
+   differential tests); the implementation is the largest single item,
+   and the one that ends the caveats.
 7. `vectorize f'` — the measured interpreter lever (a million nudge
    evaluations a minute becomes a hundred million), which every training
    loop above silently benefits from.

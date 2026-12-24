@@ -1,0 +1,86 @@
+# Iris, the capstone of The Little Learner's thirteenth chapter
+#
+# A 4-8-3 stack of relu blocks: the four measures of a flower pass
+# through eight hidden units to three scores, one a kind. Trained by
+# minibatch gradient descent on the l2 loss - the sum of the squared
+# errors, so the book's small alpha bites - its gradient derived by
+# hand the way d2l's 4.3 works it, and checked against the nudged
+# one. The book's numbers: 2000 revisions, alpha 0.0002, batches of
+# 8, and 0.9 accuracy on 15 flowers the training never saw. A
+# revision is a pass over the data, so 2000 revisions is 2000 sweeps
+# of 17 batches, a few seconds of work.
+
+/ The data: 150 flowers in the book's order, 50 of a kind. 45 of each
+/ kind train, the last 5 of each kind are kept back for the test. A
+/ bias reaches a batch's rows through a lambda: a column meets rows of
+/ exactly its width only when the counts differ, and a batch of eight
+/ rows of eight meets an eight-wide bias as eight row-plus-scalar
+/ pairs - not what a bias means.
+x: (150 4) reshape 5.1 3.5 1.4 0.2 4.9 3.0 1.4 0.2 4.7 3.2 1.3 0.2 4.6 3.1 1.5 0.2 5.0 3.6 1.4 0.2 5.4 3.9 1.7 0.4 4.6 3.4 1.4 0.3 5.0 3.4 1.5 0.2 4.4 2.9 1.4 0.2 4.9 3.1 1.5 0.1 5.4 3.7 1.5 0.2 4.8 3.4 1.6 0.2 4.8 3.0 1.4 0.1 4.3 3.0 1.1 0.1 5.8 4.0 1.2 0.2 5.7 4.4 1.5 0.4 5.4 3.9 1.3 0.4 5.1 3.5 1.4 0.3 5.7 3.8 1.7 0.3 5.1 3.8 1.5 0.3 5.4 3.4 1.7 0.2 5.1 3.7 1.5 0.4 4.6 3.6 1.0 0.2 5.1 3.3 1.7 0.5 4.8 3.4 1.9 0.2 5.0 3.0 1.6 0.2 5.0 3.4 1.6 0.4 5.2 3.5 1.5 0.2 5.2 3.4 1.4 0.2 4.7 3.2 1.6 0.2 4.8 3.1 1.6 0.2 5.4 3.4 1.5 0.4 5.2 4.1 1.5 0.1 5.5 4.2 1.4 0.2 4.9 3.1 1.5 0.1 5.0 3.2 1.2 0.2 5.5 3.5 1.3 0.2 4.9 3.1 1.5 0.1 4.4 3.0 1.3 0.2 5.1 3.4 1.5 0.2 5.0 3.5 1.3 0.3 4.5 2.3 1.3 0.3 4.4 3.2 1.3 0.2 5.0 3.5 1.6 0.6 5.1 3.8 1.9 0.4 4.8 3.0 1.4 0.3 5.1 3.8 1.6 0.2 4.6 3.2 1.4 0.2 5.3 3.7 1.5 0.2 5.0 3.3 1.4 0.2 7.0 3.2 4.7 1.4 6.4 3.2 4.5 1.5 6.9 3.1 4.9 1.5 5.5 2.3 4.0 1.3 6.5 2.8 4.6 1.5 5.7 2.8 4.5 1.3 6.3 3.3 4.7 1.6 4.9 2.4 3.3 1.0 6.6 2.9 4.6 1.3 5.2 2.7 3.9 1.4 5.0 2.0 3.5 1.0 5.9 3.0 4.2 1.5 6.0 2.2 4.0 1.0 6.1 2.9 4.7 1.4 5.6 2.9 3.6 1.3 6.7 3.1 4.4 1.4 5.6 3.0 4.5 1.5 5.8 2.7 4.1 1.0 6.2 2.2 4.5 1.5 5.6 2.5 3.9 1.1 5.9 3.2 4.8 1.8 6.1 2.8 4.0 1.3 6.3 2.5 4.9 1.5 6.1 2.8 4.7 1.2 6.4 2.9 4.3 1.3 6.6 3.0 4.4 1.4 6.8 2.8 4.8 1.4 6.7 3.0 5.0 1.7 6.0 2.9 4.5 1.5 5.7 2.6 3.5 1.0 5.5 2.4 3.8 1.1 5.5 2.4 3.7 1.0 5.8 2.7 3.9 1.2 6.0 2.7 5.1 1.6 5.4 3.0 4.5 1.5 6.0 3.4 4.5 1.6 6.7 3.1 4.7 1.5 6.3 2.3 4.4 1.3 5.6 3.0 4.1 1.3 5.5 2.5 4.0 1.3 5.5 2.6 4.4 1.2 6.1 3.0 4.6 1.4 5.8 2.6 4.0 1.2 5.0 2.3 3.3 1.0 5.6 2.7 4.2 1.3 5.7 3.0 4.2 1.2 5.7 2.9 4.2 1.3 6.2 2.9 4.3 1.3 5.1 2.5 3.0 1.1 5.7 2.8 4.1 1.3 6.3 3.3 6.0 2.5 5.8 2.7 5.1 1.9 7.1 3.0 5.9 2.1 6.3 2.9 5.6 1.8 6.5 3.0 5.8 2.2 7.6 3.0 6.6 2.1 4.9 2.5 4.5 1.7 7.3 2.9 6.3 1.8 6.7 2.5 5.8 1.8 7.2 3.6 6.1 2.5 6.5 3.2 5.1 2.0 6.4 2.7 5.3 1.9 6.8 3.0 5.5 2.1 5.7 2.5 5.0 2.0 5.8 2.8 5.1 2.4 6.4 3.2 5.3 2.3 6.5 3.0 5.5 1.8 7.7 3.8 6.7 2.2 7.7 2.6 6.9 2.3 6.0 2.2 5.0 1.5 6.9 3.2 5.7 2.3 5.6 2.8 4.9 2.0 7.7 2.8 6.7 2.0 6.3 2.7 4.9 1.8 6.7 3.3 5.7 2.1 7.2 3.2 6.0 1.8 6.2 2.8 4.8 1.8 6.1 3.0 4.9 1.8 6.4 2.8 5.6 2.1 7.2 3.0 5.8 1.6 7.4 2.8 6.1 1.9 7.9 3.8 6.4 2.0 6.4 2.8 5.6 2.2 6.3 2.8 5.1 1.5 6.1 2.6 5.6 1.4 7.7 3.0 6.1 2.3 6.3 3.4 5.6 2.4 6.4 3.1 5.5 1.8 6.0 3.0 4.8 1.8 6.9 3.1 5.4 2.1 6.7 3.1 5.6 2.4 6.9 3.1 5.1 2.3 5.8 2.7 5.1 1.9 6.8 3.2 5.9 2.3 6.7 3.3 5.7 2.5 6.7 3.0 5.2 2.3 6.3 2.5 5.0 1.9 6.5 3.0 5.2 2.0 6.2 3.4 5.4 2.3 5.9 3.0 5.1 1.8
+t: (50#0),(50#1),(50#2)
+tri: (til 45),(50+til 45),(100+til 45)
+tei: (45+til 5),(95+til 5),(145+til 5)
+tr: x@tri
+tl: t@tri
+vr: x@tei
+vl: t@tei
+count tr => 135
+count vr => 15
+
+/ The pieces: one-hot labels, relu, and a stable softmax for reading
+oh: {(til 3)=x}
+re: {0|x}
+sm: {[z] e: exp z-max z; e%sum e}
+
+/ The loss on given rows: the squared error against the one-hot label,
+/ summed over the three scores and the rows - the l2 loss, written
+/ unscaled so the book's alpha 0.0002 is the step it is
+lossat: {[wb;xx;oo] u: {x+wb@1}'(xx mm wb@0); s: {x+wb@3}'((re'u) mm wb@2); sum {+/x*x}'(s-(oh'oo))}
+
+/ Its gradient by hand, d2l 4.3's working: through the scores first
+/ (the share is 2*(s - o)), each layer's weights take the transpose of
+/ what feeds them against that share, its bias takes the column sums,
+/ and relu passes a share on where it is above zero
+dhandat: {[wb;xx;oo] w1: wb@0; b1: wb@1; w2: wb@2; b2: wb@3; u: {x+b1}'(xx mm w1); hu: re'u; s: {x+b2}'(hu mm w2); g2: 2.0*(s-(oh'oo)); g1: ((g2 mm (trans w2))*({0<x}'u)); (((trans xx) mm g1);({+/x}'(trans g1));((trans hu) mm g2);({+/x}'(trans g2)))}
+
+/ The start: the book's shape, weights from the seeded normals, and the
+/ hidden biases lifted above zero - a relu unit born below zero passes
+/ nothing on, and never learns to
+w1: (4 8) reshape 0.5*(gauss 32)
+b1: 8#0.5
+w2: (8 3) reshape 0.5*(gauss 24)
+b2: 3#0.0
+
+/ The book's own cross-check: the hand gradient against the nudged one,
+/ on a batch of eight, the shape the training gradient has
+bi: floor (count tl)*rand[1;8]
+bx: tr@bi
+bo: tl@bi
+f0: {[wb] lossat[wb;bx;bo]}
+nab: grad[f0;(w1;b1;w2;b2)]
+d0: dhandat[(w1;b1;w2;b2);bx;bo]
+/ each raze is bound to a name first: a comma straight after the word
+/ abs would join the VALUE abs with the raze, as count ,/x does
+flat1: ,/(nab@0)-d0@0
+flat2: ,/(nab@2)-d0@2
+0.001>max abs flat1 => 1b
+0.001>max abs (nab@1)-d0@1 => 1b
+0.001>max abs flat2 => 1b
+0.001>max abs (nab@3)-d0@3 => 1b
+
+/ Minibatch gradient descent on the derived gradient, the book's
+/ hypers: alpha 0.0002, batches of 8, each step's seed carried on to
+/ the next, and 2000 revisions - a revision is a pass over the data
+alpha: 0.0002
+bs: 8
+n: count tl
+step: {[st] w1: st@0; b1: st@1; w2: st@2; b2: st@3; i: floor n*rand[st@4;bs]; xb: tr@i; ob: tl@i; u: {x+b1}'(xb mm w1); hu: re'u; s: {x+b2}'(hu mm w2); g2: 2.0*(s-(oh'ob)); g1: ((g2 mm (trans w2))*({0<x}'u)); (((w1-alpha*((trans xb) mm g1)));((b1-alpha*{+/x}'(trans g1)));((w2-alpha*((trans hu) mm g2)));((b2-alpha*{+/x}'(trans g2)));1+st@4)}
+rev: {[st] step/[17;st]}
+trained: rev/[2000;(w1;b1;w2;b2;1)]
+
+/ The classes separate: 0.9 of the 15 held-back flowers named right -
+/ the book's bar - and the loss fell on the way
+after: (trained@0;trained@1;trained@2;trained@3)
+sp: {x+after@3}'((re'{x+after@1}'(vr mm after@0)) mm after@2)
+0.9<=avg (first'idesc'sm'sp)=vl => 1b
+(lossat[(w1;b1;w2;b2);tr;tl])>lossat[after;tr;tl] => 1b

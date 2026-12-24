@@ -16,6 +16,8 @@ module Web.Pages (
     quickStartView,
     quickStartProgram,
     quickStartSnippets,
+    booksView,
+    booksSnippets,
 ) where
 
 import Array.Error (EvalError)
@@ -62,7 +64,7 @@ page version path view =
                     a_ [href_ "/console", class_ "text-lg font-medium text-gray-900"] "Goodward"
                     span_ [class_ "ml-3 inline-flex rounded px-2 text-xs bg-muted-50 text-muted-500"] "local"
                     nav_ [class_ "ml-auto flex"] $
-                        forM_ [("/console", "Console"), ("/start", "Quick start"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
+                        forM_ [("/console", "Console"), ("/start", "Quick start"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
                             a_
                                 [ href_ href
                                 , hx "get" href
@@ -623,6 +625,85 @@ quickStartView = div_ [class_ "prose-column"] $ do
     para = p_ [class_ "text-sm text-gray-700 mt-2"] . rich
     part :: Text -> Html ()
     part = h3_ [class_ "text-lg font-light text-gray-500 mt-6"] . toHtml
+    -- text with `code` between backticks
+    rich :: Text -> Html ()
+    rich t = sequence_ [if odd i then code_ [class_ "mono text-gray-900"] (toHtml piece) else toHtml piece | (i, piece) <- zip [0 :: Int ..] (T.splitOn "`" t)]
+
+{- | The program pieces the books page links into the console. Each piece
+is (what must be defined before it, the line itself), and each has been
+run for the value the page quotes.
+-}
+booksSnippets :: [([Text], Text)]
+booksSnippets =
+    [ ([], "{x-0.01*grad[{+/x*x};x]}/[50;1.0 1.0]")
+    , ([], "((2 3) reshape 1.0+til 6) mm ((3 2) reshape 1.0+til 6)")
+    , (["sm: {[z] e: exp z-max z; e%sum e}"], "sm 0.3 1.2 -0.7")
+    , ([], "0|(1.5 -2.5 3.0)")
+    , ([], "(til 3)=2")
+    , ([], "avg gauss 10000")
+    , ([], "dev gauss 10000")
+    , (["w: (4 8) reshape gauss 32"], "w mm (8#1.0)")
+    ]
+
+{- | The books page: the path through The Little Learner and Dive into
+Deep Learning, the four checked files that carry it, the shape of the
+work (nudge first, derive where the books do), and the capstone.
+-}
+booksView :: Html ()
+booksView = div_ [class_ "prose-column"] $ do
+    h2_ [class_ "text-xl font-medium text-gray-900"] "The books"
+    para "Two books are worked through in this language, chapter by chapter, and every claim each chapter makes is written as a checked line in a file. This page is the map: what the books are, which files carry them, how the work is shaped, and how far it has gone."
+    para "The first book is *The Little Learner* (Riccardo and Felleisen), which teaches machine learning through tensors and their derivatives in the style of *The Little Schemer*. The second is *Dive into Deep Learning* (Zhang, Lipton, Li and Smola), the practical one: regression, softmax classification, and small multilayer networks, with the mathematics derived in the text."
+
+    part "How the path works"
+    para "Each companion file lives in `examples/` and runs under `goodward check`, the same culture the language's own definition keeps: a line of the form `expression => expected` either holds or the check fails, and anything trained states what should come out and how closely. The files are `examples/learner.txt` (the first book, one step a chapter), `examples/linear.txt` (d2l chapter 2), `examples/softmax.txt` (d2l chapter 3) and `examples/iris.txt` (the first book's capstone, chapter 13)."
+    para "The whole path runs from one command: `just verify` checks every file, along with the test suite, the language's conformance file, and the fifteen Project Euler solutions."
+
+    part "The shape of the work: nudge first, derive where the books do"
+    para "A slope here is first *measured*, not derived: `grad[f;point]` nudges each number of the point up and down and sees how much the answer moves. The books derive instead, and the files follow both: wherever a chapter works a gradient out by hand, the file writes that hand gradient and checks it against the nudged one - to a part in a thousand for the network, to nine figures for the softmax cross-entropy. The rule of thumb the numbers have taught: nudging is fine below a few hundred parameters; past that, derive by hand, as the books do from d2l's fourth chapter on."
+    para "Try the measuring itself. The line walks downhill on the loss `x*x` from the point (1.0 1.0); every step multiplies the point by 0.98, and after 50 steps it stands at 0.36 0.36:"
+    snippetB 0
+
+    part "The words the books assume"
+    para "The array vocabulary does what the books' mathematics says in one line. A matrix product, `mm`, covers the dot product, a matrix times a vector and a matrix times a matrix - `x mm w` is what d2l writes as X·W - and a bare vector is a row on the left and a column on the right:"
+    snippetB 1
+    para "A softmax is two lines, subtract the greatest score before the exponential so large scores cannot overflow, then divide by the sum:"
+    snippetB 2
+    para "A relu - the non-line of the little book's networks, greatest of zero and the value - and a one-hot label, which is what `(til 3)=x` writes:"
+    snippetB 3
+    snippetB 4
+    para "And the standard normal numbers both books draw their random weights and data from, `gauss n`, from the same visible seed as every random draw here:"
+    snippetB 5
+    para "Ten thousand of them average near 0 with spread near 1:"
+    snippetB 6
+
+    part "The first book: The Little Learner"
+    para "`examples/learner.txt` is the companion, one checked step a chapter: a line, lists of lists, the loss, the slope of the loss, walking downhill, curves and planes, learning from a few points at a time, momentum and two further ways of stepping, and a first small network that learns the shape of the absolute value. The book builds an exact derivative method on duals; here slopes are measured by nudging, which for the small problems of a first course agrees with the book to about eight figures."
+    aside "The capstone" "The book's thirteenth chapter trains a small network on the 150 iris flowers. It is built and checked - see below - and it is where the measuring stops and the deriving begins."
+
+    part "Dive into Deep Learning, chapters two and three"
+    para "`examples/linear.txt` works the second chapter's linear regression at toy scale: synthetic data from a seeded line, the hand gradient of the squared loss checked against the nudged one (the book's own move in 2.3), minibatch gradient descent over a seeded shuffle, and agreement with `lsq`, the word that fits a line in one go. Weight decay shrinks the weights, as the chapter says it should."
+    para "`examples/softmax.txt` works the third chapter's softmax regression at toy scale: three seeded clusters, the cross-entropy, the gradient the book derives in 3.1 written by hand and checked against the nudged one to 1e-9, and accuracy of 1.0 on the clusters, checked. A scores layer is one product - here four pictures of eight measures through eight weights, a row of scores each:"
+    snippetB 7
+    para "Fashion-MNIST, the chapter's real data, is in the store now - `just fetch-fashion` fetches and imports it, one column a pixel, and `trans` puts a picture matrix in the language. At toy scale the chapter's whole lesson is already here; at real width it waits on the faster `each` and, later, the exact gradient."
+
+    part "The capstone: the iris flowers"
+    para "`examples/iris.txt` is chapter 13 made real: the 150 flowers and their four measures, a 4-8-3 stack of relu blocks (67 parameters), the l2 loss, and the gradient through the stack derived by hand the way d2l's 4.3 works it - each layer's weights take the transpose of what feeds them against the share, its bias takes the column sums, and relu passes a share on where it is above zero. The hand gradient is checked against the nudged one on a batch, then 2000 revisions of minibatch descent - a revision a pass over the data - reach 15 of the 15 flowers held back from training, in a few seconds, at the book's own learning rate."
+    aside "Three readings make the book's numbers bite" "The l2 loss is written unscaled - the sum of the squared errors - so the book's small alpha 0.0002 is a real step; a revision is a pass over the data, not one batch; and the hidden biases begin above zero, because a relu unit born below zero passes nothing on and never learns to. Each was found by watching the loss and is noted in the file."
+    para "A bias reaches a batch's rows through a lambda - `{x+b}'(x mm w)`: a column meets rows of exactly its width when the counts differ, but when the counts are equal the pairs go item by item, a row against a scalar, and an eight-row batch of eight-wide rows plus an eight-wide bias is exactly that trap. The lambda is the fast form, too: `each` runs its body once over the whole batch. And the derived gradient is three matrix products, which is the point of deriving: the same 67 parameters nudged would cost two forward passes each, every step."
+    para "Everything the capstone needs is already in the language, and the first of the speed is in: `each` over a column now runs its body once over the whole column when the body works on columns, and the Fashion-MNIST importer is in. What is next is the rest of the speed - exact reverse-mode differentiation, the hump that ends the nudge caveats - and the real-width chapters."
+  where
+    para :: Text -> Html ()
+    para = p_ [class_ "text-sm text-gray-700 mt-2"] . rich
+    part :: Text -> Html ()
+    part = h3_ [class_ "text-lg font-light text-gray-500 mt-6"] . toHtml
+    -- a piece of the books page, with a link that opens it in the console
+    snippetB :: Int -> Html ()
+    snippetB i =
+        let (needs, line) = booksSnippets !! i
+         in div_ [class_ "snippet mt-2 mb-2"] $ do
+                pre_ [class_ "mono text-sm"] (toHtml line)
+                a_ [href_ (consoleLink (T.intercalate "\n" (needs <> [line]))), class_ "text-xs text-accent-600 hover:text-accent-700 hover:underline"] "Open in the console ↗"
     -- text with `code` between backticks
     rich :: Text -> Html ()
     rich t = sequence_ [if odd i then code_ [class_ "mono text-gray-900"] (toHtml piece) else toHtml piece | (i, piece) <- zip [0 :: Int ..] (T.splitOn "`" t)]
