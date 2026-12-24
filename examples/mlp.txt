@@ -1,0 +1,88 @@
+# Multilayer perceptrons, d2l's fourth chapter at small scale
+#
+# A 2-8-3 relu network on three seeded classes: an inner disk and the
+# two halves of an XOR outside it. It adds to chapter 3 a hidden relu
+# layer, weight decay (4.5), dropout (4.6) and momentum, and `grad`
+# derives every training step exactly. The hand formula is no longer
+# needed to drive the loop; the cross-check proves the exact walk
+# through dropout and the hidden layer agrees with the nudge.
+
+/ The data: 360 points from the seed, 300 train and 60 held back.
+/ Class 2 is the inner disk; outside it the two halves of an XOR are
+/ classes 0 and 1 - no single straight line can separate them.
+re: {0|x}
+sm: {[z] e: exp z-max z; e%sum e}
+g: gauss 720
+xs: (360 2) reshape g
+a: {x@0}'xs
+bb: {x@1}'xs
+rad: (a*a)+bb*bb
+t: ?[0.5>rad;2;?[0<a*bb;0;1]]
+ds: distinct t
+count t => 360
+count ds => 3
+xt: 300#xs
+tt: 300#t
+xv: xs@300+til 60
+tv: t@300+til 60
+count xt => 300
+count xv => 60
+
+/ Dropout per activation, each row given its own seed; the word keeps
+/ the average by scaling what survives by 1/(1-p)
+droprows: {[xx;p;s] {[x] dropout[xx@x;p;s+x]}'til count xx}
+
+/ The MLP loss and prediction. During training dropout masks the hidden
+/ layer; prediction uses it as it is, the chapter's train/test split.
+lossat: {[wb;xx;oo;pp;sd] u: {x+wb@1}'(xx mm wb@0); h: re'u; hd: droprows[h;pp;sd]; z: {x+wb@3}'(hd mm wb@2); q: sm'z; -1*avg log 1.0e-12+{x@y}'[q;oo]}
+pred: {[wb;xx] u: {x+wb@1}'(xx mm wb@0); h: re'u; sm'{x+wb@3}'(h mm wb@2)}
+acc: {[wb;xx;oo] avg (first'idesc'pred[wb;xx])=oo}
+
+/ The start: seeded weights and positive hidden biases, a relu unit born
+/ below zero passes nothing on and never learns to
+w1: (2 8) reshape 0.8*(gauss 16)
+b1: 8#0.2
+w2: (8 3) reshape 0.5*(gauss 24)
+b2: 3#0.0
+q0: (w1;b1;w2;b2)
+2<lossat[q0;xt;tt;0.0;1] => 1b
+
+/ The exact gradient through the hidden layer and dropout, against
+/ the nudged one on a fixed mask - four parts to a thousandth
+nab: grad[{[p] lossat[p;xt@til 16;tt@til 16;0.5;17]};q0]
+ln: {[p] (lossat[p;xt@til 16;tt@til 16;0.5;17])+0*count(|p)}
+nn: grad[ln;q0]
+d1: ,/(nab@0)-nn@0
+d2: (nab@1)-nn@1
+d3: ,/(nab@2)-nn@2
+d4: (nab@3)-nn@3
+0.001>max abs d1 => 1b
+0.001>max abs d2 => 1b
+0.001>max abs d3 => 1b
+0.001>max abs d4 => 1b
+
+/ Minibatch descent with momentum and dropout: alpha 0.05, batches of
+/ 16, 17 batches a revision, 60 revisions; the dropout seed is the
+/ step's seed, so the run is reproducible
+nt: count tt
+alpha: 0.05
+bs: 16
+mu: 0.9
+dp: 0.2
+step: {[st] q: st@0; v: st@1; s: st@2; i: floor nt*rand[s;bs]; xb: xt@i; ob: tt@i; g: grad[{[p] lossat[p;xb;ob;dp;s]};q]; vn: (mu*v)-alpha*g; ((q+vn);vn;1+s)}
+rev: {[st] step/[17;st]}
+trained: rev/[60;(q0;0*q0;1)]
+wb: trained@0
+0.5>lossat[wb;xt;tt;0.0;1] => 1b
+0.85<=acc[wb;xv;tv] => 1b
+
+/ Weight decay (4.5) penalises the weights, not the biases: the same
+/ run with decay 0.01 leaves a smaller weight norm and still separates
+/ the held-back points
+decay: 0.01
+stepd: {[st] q: st@0; v: st@1; s: st@2; i: floor nt*rand[s;bs]; xb: xt@i; ob: tt@i; g: grad[{[p] lossat[p;xb;ob;dp;s]};q]; vn: (mu*v)-alpha*(g+decay*q); ((q+vn);vn;1+s)}
+trainedd: stepd/[60;(q0;0*q0;1)]
+wd: trainedd@0
+wmag: {[p] (sum {+/x*x}'(p@0))+(sum {+/x*x}'(p@2))}
+(wmag wd)<wmag wb => 1b
+0.8<=acc[wd;xv;tv] => 1b

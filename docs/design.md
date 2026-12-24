@@ -390,10 +390,9 @@ needs, against what exists:
 - functions as values, functions that return functions and remember the
   names of where they were made, and repetition (`revise` in the book is the
   repeat form of `/` here): present;
-- a gradient operator: `grad[f;point]` is present and estimates each slope
-  by nudging one number up and down. The book builds automatic
-  differentiation, which is exact and far cheaper for many numbers; that is
-  still to do;
+- a gradient operator: `grad[f;point]` is present, exact where the chain
+  holds and measuring by nudging where a kernel severs it. The book builds
+  automatic differentiation; that is now as built below;
 - `shape` and `rank`: present;
 - the book's later tools (random tensors, layers, a correlation layer) are
   each a short function once the above are in.
@@ -406,10 +405,9 @@ in about a second.
 A second, larger target is *Dive into Deep Learning*. Its early chapters
 (linear and softmax regression, small multilayer networks) rest on the
 same groundwork. Its later ones (convolutional and recurrent networks,
-attention) need two things this language does not have: exact automatic
-differentiation, because nudging costs two evaluations for every number
-being learned, and fast matrix products. Those are the next steps on this
-path, not small additions.
+attention) still need the wider vocabulary and real-pixel chapters; exact
+automatic differentiation and fast matrix products have landed, which is
+what makes that next step reachable.
 
 ## Exact differentiation, as designed and now as built
 
@@ -425,7 +423,7 @@ Malt's design is the one taken (its Appendix A and the book's own
 Scheme both work this way), with one change of representation: **the
 shares are data, not closures** — `VDual` holds its primal and a list
 of `Back` edges, each edge carrying `ShareOp` steps (SMul, SDiv, SNeg,
-SRow, STake, SOuter, SMm, SSumDown) that the backward walk applies
+SRow, STake, SOuter, SMm, STrans, SSumDown) that the backward walk applies
 with the language's own kernels. That keeps `Value` derivable (Eq,
 Show) and keeps the walk inside the language: the backward pass is
 itself an evaluation, ticked by the same deadline, printed by the same
@@ -459,32 +457,35 @@ Two bugs the probes earned, both permanent lessons:
   (conformance's own descent line climbed). With a dual present, minus
   takes its shares directly (`dual2 "-"` with a real sub kernel).
 
-What remains on the exact path, in the order I would take it:
+The earlier exact-vs-hand question is settled, and the answer was rule
+one again: `examples/exact.txt` wrote the loss as `0|u mm p@2`, which
+right-to-left parses as `0|(u mm p@2)` — relu after the second product,
+a different network from the one the hand pass differentiated
+(`(0|u) mm p@2`). With the parentheses fixed, exact, nudge and hand
+agree; the four exact-vs-hand comparisons hold at `1.0e-9` (measured
+around `1e-13`), and `exact.txt` has 17 checks.
 
-1. **`trans` as a share.** A dual meeting `trans` currently severs
-   loudly (counted, falls back to the nudge — correct but slow). It is
-   a pure reshape of the gradient: add `STrans` to `ShareOp`, wrap in
-   `transValue`, and the network gradients stop needing the fallback.
-2. **Resolve the hand-transcription question** (see the handoff): the
-   exact walk agrees with the nudge on the labeled network loss to a
-   thousandth, four parts, but disagrees with the hand backward pass at
-   ~900 — while iris.txt's *same formula* passes exact-vs-hand at a
-   thousandth on its own data. Either the `exact.txt` transcription has
-   a subtle difference or both exact and nudge share a systematic error
-   the iris data happens not to excite. The repro is
-   `examples/exact.txt` (the hand lines) against `c-nudge`-style
-   comparisons; settle it by checking the exact gradient against a
-   hand pass written *fresh* at those shapes.
-3. **Exact-vs-hand to 1e-9 in `examples/exact.txt`** once 2 is
-   settled — the four comparisons are already written, tolerances
-   already chosen; they fail today only because of 2.
-4. **Switch the book files' training to `grad`** and measure: iris's
-   2000 revisions and softmax-wide's 250 steps currently train on the
-   hand gradients (the exact walk is proved in their cross-checks but
-   not yet driving the loops). One honest timing each, before/after.
-5. Then the real-pixel chapters (d2l 3–4 on `fashion` at 784 wide),
-   where exact gradients stop being a convenience and become the
-   difference between minutes and hours.
+`trans` now carries the chain too: a dual meeting `trans` gets the
+`STrans` share (the pure reshape of its gradient), and the evaluator
+lets `trans` through as a slope word. `examples/exact.txt` has the
+network gradient to `1.0e-9`, and conformance pins transposing a dual.
+
+All four book files now train with `grad` (their hand formulas remain
+as cross-checks), and the honest whole-file timings before → after on
+this machine are linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s, iris
+3.8 → 6.1 s, softmax-wide 0.8 → 1.0 s. The exact walk is slower than a
+hand-tuned backward pass at these small widths; the win it promises is
+independence of parameter count.
+
+`examples/mlp.txt` is the chapter-4 file: a 2-8-3 relu network trained
+on `grad` with dropout and momentum, weight decay checked, and the exact
+gradient through dropout checked against the nudge.
+
+What remains on the exact path:
+
+1. The real-pixel chapters (d2l 3–4 on `fashion` at 784 wide), where
+   exact gradients stop being a convenience and become the difference
+   between minutes and hours.
 
 The `SSumDown` share is wired into the walk (a gradient summed down to
 a scalar slot); `SRow` scatters into list and vector slots, a scalar

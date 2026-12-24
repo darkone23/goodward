@@ -88,6 +88,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldSatisfy` (> 5)
+        it "the chapter-4 MLP trains with dropout, momentum and weight decay" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/mlp.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 13
         it "the exact slope agrees with the nudge and passes it where it can" $ do
             store <- sampleStore
             src <- TIO.readFile "examples/exact.txt"

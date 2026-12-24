@@ -199,9 +199,9 @@ joins the prelude only with a conformance line and a test.
 | 3.1 derivation | fully | — | — |
 | 3.2–3.4 softmax | toy scale (`examples/softmax.txt`) and **at width** (`examples/softmax-wide.txt`: 784 features, 2352 parameters, the gradient checked at a tame width and used wide) | the real pictures (`fashion` in the store) | — |
 | 3.5–3.6 | fully (simulations) | — | — |
-| 4.1–4.3 | toy scale, backward pass by hand (`examples/iris.txt` is the shape) | reduced scale | — |
+| 4.1–4.3 | toy scale, backward pass by hand (`examples/iris.txt` is the shape) and via `grad` (`examples/mlp.txt`) | reduced scale | — |
 | 4.4 stability | fully — the environment exhibits the failure modes honestly | — | — |
-| 4.5–4.6 | `dropout` is a word (conformance lines, a test); 1000-image full-batch runs, minutes | fuller runs | — |
+| 4.5–4.6 | `dropout` is a word (conformance lines, a test); `examples/mlp.txt` checks dropout, momentum and weight decay | fuller runs | — |
 | 4.7 Kaggle | reduced (fewer folds and decays); data via `load` and DuckDB | fuller | — |
 | 9.1–9.2, the 2-D halves of 9.4–9.7 | fully — the optimiser zoo is already written in the learner file | — | diagnostics open |
 | 9.3, 9.8–9.11 neural benchmarks | substitute the dense models | qualitative reproduction | — |

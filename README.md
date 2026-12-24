@@ -155,6 +155,13 @@ used as written at the full width (2352 parameters, too many to nudge),
 down from 15.2 to 0.00002. The chapter's real pictures are one `just
 fetch-fashion` away, in the store as table `fashion`.
 
+`examples/mlp.txt` works *Dive into Deep Learning*'s fourth chapter: a
+2-8-3 relu network on seeded three-class data, trained on `grad` with
+dropout between the layers and momentum, plus weight decay shrinking the
+weight norm. The exact gradient through dropout and the hidden layer is
+checked against the nudge, and the held-back points are named at 0.85 or
+better.
+
 `examples/iris.txt` is the capstone of *The Little Learner*'s thirteenth
 chapter: the 150 flowers, a 4-8-3 stack of relu blocks, the l2 loss
 written unscaled so the book's small learning rate bites, the gradient
