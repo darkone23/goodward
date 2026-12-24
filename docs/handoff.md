@@ -1,8 +1,10 @@
 # Handoff
 
-Written 23 December 2026, for whoever picks this up next. The one-line
-state: **the tree is green — `just verify` proves all of it, and `grad`
-is now exact** — and the remaining work is listed at the bottom in the
+Written 23 December 2026; brought current 24 December, for whoever picks
+this up next. The one-line state: **the tree is green — `just verify`
+proves all of it, `grad` is now exact, and the foundation is shored up
+(zero warnings, the tailnet binding, an optional token, contained
+exceptions)** — and the remaining work is listed at the bottom in the
 order I would do it.
 
 ## Read in this order
@@ -22,6 +24,33 @@ order I would do it.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The foundation shored up (24 December).** The build is warning-clean
+  and stays that way: `-Werror` moved into the cabal file's shared
+  options, so the library fails on warnings the way the tests always did
+  (three had crept in: two shadowed locals, in `reshapeValue` and
+  `applyOps`, and one unused import). The console answers its tailnet
+  names: `HOST` picks the bind address — `HOST=ts` asks the `tailscale`
+  CLI, because network-3.2 dropped interface enumeration — `just
+  serve-ts` serves on the tailnet, and the page-only guard admits
+  Tailscale's own ranges (`100.64.0.0/10`, the IPv6 ULA
+  `fd7a:115c:a1e0::/48`) and `*.ts.net` names, keeping its rule: a
+  request must be addressed to this machine. Probes showed it: `HOST=ts`
+  bound `http://100.x.y.z:8080`, curl over the tailnet address and a
+  `.ts.net` host both answered 200, and `evil.example` still got 403.
+  For a tailnet that is not yours alone, `GOODWARD_TOKEN` gates
+  everything: the cookie the page keeps after one `?token=` visit, or
+  `Authorization: Bearer` for curl; a POST with only `?token=` is
+  redirected, never evaluated — and the comparison is not constant-time,
+  which the README says. A body declaring more than a mebibyte is
+  refused; a chunked body is not capped, and the evaluator's limits
+  still apply. And an unexpected exception — a stack overflow from
+  runaway recursion, say — ends the statement, not the session: the
+  repl printed `unexpected stack overflow` and carried its names
+  forward (it used to kill the process), the web console reports it as
+  a statement failure, and Ctrl-C and warp's thread stopping still pass
+  through. `PORT=abc` says so instead of dying in `Prelude.read`. The
+  design and the plan live in `docs/superpowers/`. The perf list and
+  the d2l chapters below were deliberately left for after this.
 - **Real-pixel d2l chapters (`softmax-fashion.txt`, `mlp-fashion.txt`).**
   Both read 600 real Fashion-MNIST pictures from the store's `fashion`
   table (500 train, 100 held back) at full 784 width with
