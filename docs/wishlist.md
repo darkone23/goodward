@@ -4,7 +4,9 @@ Written 25 December 2026, for whoever picks up the teaching side next.
 The Guide (`/guide`, `src/Web/Guide.hs`) is the first finished example of
 the kind of thing on this list: a small, checked, type-in surface where
 the lesson and the real evaluator are one place. These are more pieces in
-that spirit.
+that spirit. Much of this list has since been built (headings marked);
+the forward view that grows from it — pedagogy and computation together —
+lives in `docs/roadmap.md`.
 
 Most of this is unbuilt. Three entries landed the day after this list was
 written — the word panel (1), error coaching (2), and the console's empty

@@ -243,9 +243,11 @@ The test suite is 366 examples; `just verify` is green.
    and what is deliberately not built yet.
 5. `docs/learning-path.md` — the plan for *The Little Learner* and *Dive
    into Deep Learning*, checked against both codebases.
-6. `spec/conformance.txt` — the language's definition: every line is the
+6. `docs/roadmap.md` — the forward view: the pedagogy and computation
+   program, named, sized and checkable, with the deliberate not-doing.
+7. `spec/conformance.txt` — the language's definition: every line is the
    law.
-6. `examples/exact.txt` — what exact slopes are proved, one `=>` line at
+8. `examples/exact.txt` — what exact slopes are proved, one `=>` line at
    a time.
 
 - **The review's findings worked through (24 December).** The one
@@ -686,8 +688,9 @@ with sketches and checks); what is now built is marked in its headings —
 of the suggested order, the word panel, error coaching, the first steps,
 the experiments, the wrong turns, the sheet's shared session, the knob
 drag's animation, the Guide's progress and the lesson-file format are in.
-The teaching list below is what I would reach for next; the core list
-after it is unchanged.
+The teaching list below is the immediate view; the forward program —
+pedagogy and computation together, with reasons and the deliberate
+not-doing — is `docs/roadmap.md`.
 
 0. **More Guide lessons, in files now** (item 7) — reading a chart, your
    own CSV, the what-if with a query, a book chapter as frames, and the
