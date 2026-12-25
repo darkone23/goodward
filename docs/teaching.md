@@ -128,6 +128,13 @@ steps, an answer required, confirmation at once — without hiding the
 arithmetic: the learner may change any line, follow **Open in the
 console**, and keep exploring past the frame.
 
+The course remembers where it is: a check that says yes leaves a tick on
+the frame, the lesson tabs carry their count (2/3), a **Continue** link
+picks up at the first frame still open, and a clearly labelled **Reset
+progress** forgets only the ticks — the sample tables and the puzzles'
+own progress are not its to touch. Explore frames, which run without a
+check, ask for none.
+
 Five lessons: the rule of the room (right to left and parentheses), whole
 arrays at a time, your own words and repetition, questions to a table, and
 slopes with a first model. The sixth lesson, **Wrong turns, met on
@@ -143,11 +150,15 @@ following and starts wandering. Two things live there.
 
 The **experiments** are working lines with named knobs: the descent's step
 size, the turtle's turning angle, the moving average's window, dropout's
-probability, the quick start's bid cut. Each opens already running at its
-default, and moving a knob rewrites the line and redraws the answer — the
-constant made into a variable a hand can follow. *Say:* this is the
-question you asked twice in the quick start, with the number turned into a
-hand.
+probability, the quick start's bid cut, the stack of fifths folding into
+the octave, the poly-spiral's growing legs, and the books' own softmax
+network and its step size. Each opens already running at its default, and
+moving a knob rewrites the line and answers as the hand moves — the chart
+glides between answers rather than blinking, the drag streams updates
+while the server answers them in order, and everything yields to a reader
+who has asked for reduced motion. The constant made into a variable a
+hand can follow. *Say:* this is the question you asked twice in the quick
+start, with the number turned into a hand.
 
 The **worksheet** is a stack of cells over one shared session — the
 sheet's, the way a script is one session: a name one cell defines, the

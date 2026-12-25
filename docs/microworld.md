@@ -62,10 +62,17 @@ can move.
 ## As built (26 December)
 
 - `/explore` (**Explore** in the nav) is the microworld page: an
-  **Experiments** shelf — five working lines with named knobs, pre-run at
-  their defaults, redrawn as a knob moves — above a **worksheet** of cells
-  over one shared session, the sheet's, like the script it saves, with
-  add, remove, and save-as-script.
+  **Experiments** shelf — eight working lines with named knobs (the
+  descent's alpha, the turtle's turns, the moving average's window,
+  dropout's p, the what-if's bid cut, the stacked fifths, the
+  poly-spiral's legs and angle, the network's alpha), pre-run at their
+  defaults, redrawn as a knob moves — above a **worksheet** of cells over
+  one shared session, the sheet's, like the script it saves, with add,
+  remove, and save-as-script.
+- A knob **drag animates the chart** rather than redrawing it: the living
+  chart element is carried into the fresh answer and the new spec is drawn
+  onto it, so the picture glides; the drag is throttled, the answers are
+  applied in the order the hand moved them, and reduced motion is honoured.
 - Guide lesson 6, **Wrong turns, met on purpose**: five traps from the
   catalogue as teaching-machine frames.
 - `renderResult` gained a scope, so every cell's chart and steps carry
@@ -73,7 +80,7 @@ can move.
 
 ## What is deliberately not here yet
 
-A chart the knob *drag* animates rather than redraws (a knob move redraws
-today); more experiments (harmony's comma, the iris network's alpha); and
-the reader for book sections (item 10), which would let a chapter be
-worked as a worksheet that starts itself.
+The reader for book sections (item 10), which would let a chapter be
+worked as a worksheet that starts itself — best after the lesson-file
+format (item 8). Further experiments will come as the teaching asks for
+them; the shelf is not a museum.

@@ -2,13 +2,14 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (361 test examples, 232 conformance checks), `grad` is
+proves all of it (366 test examples, 232 conformance checks), `grad` is
 exact, the study companion is in, and the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
-starts in one click, and `/explore` is a microworld — experiments with
+starts in one click, `/explore` is a microworld — experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
-like the script it saves — with the wrong turns of the
-language met on purpose as Guide lesson 6** — and the remaining work is
+the knob drag animating the chart it moves — with the wrong turns of the
+language met on purpose as Guide lesson 6, and the Guide now remembers
+which frames have said yes** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the teaching surfaces are described in
 `docs/teaching.md`.
@@ -198,6 +199,35 @@ reaches the cells after it.* The sheet runs that way now:
 
 The test suite is 361 examples; `just verify` is green.
 
+## The teaching pass continued (26 December, in three slices)
+
+- **Three more experiments on the explore shelf.** The Pythagorean comma
+  as fifths stack and fold — the line lands at 23.46 cents on the twelfth
+  — the poly-spiral as a turn sequence with legs that grow (the straight
+  steps are zero turns, the corner is the angle), and the books' softmax
+  network at toy scale whose loss curve falls with alpha as a knob. Each
+  was proved at the prompt before it shipped; the spiral's probe caught
+  `(x-1)#0,90` parsing as the take of the join — learnable 1 wearing a
+  new hat, with the count of the turn list (276, not 300) giving it away.
+- **The knob drag animates the chart.** The living chart element is
+  transplanted into the fresh answer and the new spec is drawn onto it —
+  a canvas cannot survive an innerHTML swap, but a moved DOM node keeps
+  its ECharts instance — so the picture glides as the hand moves.
+  `drawSpec`'s animate flag now really animates (it never did: every
+  branch hardcoded `animation: false` and the trailing re-enable came too
+  late to matter, so the steps play was instant all along); the drag is
+  throttled with a trailing run, answers apply in the order the hand
+  moved them, and reduced motion yields.
+- **Guide progress and a reset.** The `_guide_progress` table follows the
+  puzzles' `_progress` pattern; a check that says yes is remembered; the
+  lesson tabs carry their count, solved frames tick in the frame list, a
+  continue link points at the first open checkable frame after the one
+  you are on, and a clearly labelled reset forgets only the guide. The
+  course is counted in checkable frames — explore frames, which run
+  without a check, ask for none and are never awaited.
+
+The test suite is 366 examples; `just verify` is green.
+
 ## Read in this order
 
 1. `README.md` — what it is, how to run it, the measured numbers.
@@ -237,6 +267,13 @@ The test suite is 361 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The teaching pass continued (26 December, in three slices).** Three
+  new experiments on the explore shelf (the comma, the poly-spiral, the
+  network's alpha); the knob drag animating the chart it moves, with
+  `drawSpec`'s animate flag finally real; and the Guide's progress and a
+  reset — ticks, counts, a continue link, `_guide_progress` in the
+  puzzles' pattern. The test suite is 366 examples; details in "The
+  teaching pass continued" above.
 - **The worksheet's sheet is one session (26 December, still later).** A
   name one cell defines, the cells after it can use — the page now runs
   the way the script it saves does; `POST /explore/cell`, the sheet env
@@ -477,6 +514,9 @@ same few rules wearing different hats.
 1. **Everything to the right belongs to the verb.** No precedence, right to
    left. The corollaries that actually bit:
    - `w@0<105` is `w@(0<105)` — a comparison swallowed by an index.
+   - `(x-1)#0,90` is `(x-1)#(0,90)` — a take swallowing a join, the same
+     rule in a poly-spiral's clothing; the count of the turn list (276,
+     not 300) gave it away.
    - `a*b,c` is `a*(b,c)` — a join swallowed by a product.
    - `0|u mm p@2` is `0|(u mm p@2)` — a relu swallowed by a matrix
      product (this was the exact-vs-hand ~900 gap: the loss was a
@@ -595,31 +635,26 @@ same few rules wearing different hats.
 The teaching-side ideas are collected in `docs/wishlist.md` (prioritized,
 with sketches and checks); what is now built is marked in its headings —
 of the suggested order, the word panel, error coaching, the first steps,
-the experiments and the wrong turns are in, and the worksheet is a sheet
-with one shared session.
+the experiments, the wrong turns, the sheet's shared session, the knob
+drag's animation, and the Guide's progress are in.
 The teaching list below is what I would reach for next; the core list
 after it is unchanged.
 
-0. **The microworld's next steps** (see `docs/microworld.md`): a knob drag
-   that animates the chart rather than redrawing it; more experiments
-   (harmony's comma, the iris network's alpha, the turtle's poly-spirals);
-   and the companion reader (item 10), a book section as a worksheet that
-   starts itself, best after the lesson-file format (item 8), which would
-   also let a non-Haskell friend write Guide frames.
-1. **Guide progress and a reset** (item 6) — a small vertical slice
-   (store table, server, ticks on the lesson map) that makes the six
-   lessons feel like a course.
-2. **More Guide lessons** (item 7) — reading a chart, your own CSV, the
+0. **More Guide lessons** (item 7) — reading a chart, your own CSV, the
    what-if with a query, a book chapter as frames. Content is cheap now
    and every frame is checked automatically.
-3. **Learn page polish** (item 9) — the hint ladder, chapter recaps, a
+1. **The lesson-file format** (item 8) — Guide content as checked files,
+   so a friend with teaching ideas but no Haskell can write a lesson and
+   run `goodward check` on it; and after it, the companion reader (item
+   10), a book section as a worksheet that starts itself.
+2. **Learn page polish** (item 9) — the hint ladder, chapter recaps, a
    progress reset, a teacher toggle.
-4. **Parked, named, with reasons**: see "The study companion" above —
+3. **Parked, named, with reasons**: see "The study companion" above —
    complex numbers (a design conversation first), the derived puzzle
    chapters, and the perf pushdown.
-5. **The perf list** (measured, lower priority): group-aggregate pushdown
+4. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
-6. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
+5. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
    reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
    convolutional chapters remain open.
 
@@ -630,11 +665,12 @@ quotes values, and a quoted value is a claim.
 ## Numbers to keep honest
 
 - Flagship query ~150 ms (target 500); text-scan 83 ms (was 1485).
-- `/explore` runs its five experiments at their defaults on every page
-  request, under the session lock: the four toy ones are milliseconds,
-  and the what-if experiment reads a day of the sample auctions, so the
-  page costs about a quarter of a second — acceptable for a teaching
-  page, and worth revisiting if the experiments grow.
+- `/explore` runs its eight experiments at their defaults on every page
+  request, under the session lock: seven are milliseconds (the network's
+  loss curve is ~14 ms), and the what-if experiment reads a day of the
+  sample auctions, so the page still costs about a quarter of a second —
+  acceptable for a teaching page, and worth revisiting if the experiments
+  grow.
 - `mm`: 784×128×10 in ~175 ms; 1024-cube in ~4.4 s — the hand-written
   in-language product was ~0.1 s at 100×100, so the native word is the
   difference between "expressible" and "usable".

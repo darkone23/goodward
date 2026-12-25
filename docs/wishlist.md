@@ -252,7 +252,7 @@ value that is not computed in the test.
 
 ## Near the Guide and Learn
 
-### 6. Guide progress and a reset
+### 6. Guide progress and a reset (landed 26 December)
 
 **What.** Persist which frames a learner has checked correctly (and maybe
 "seen") in a new `_guide_progress` table, show a small check mark on
