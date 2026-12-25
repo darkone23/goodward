@@ -289,6 +289,12 @@ lessonSources =
             Left why -> error ("examples/guide/series.txt is not valid UTF-8: " <> show why)
             Right t -> t
         )
+    ,
+        ( "functions.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/functions.txt") of
+            Left why -> error ("examples/guide/functions.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
     ]
 
 {- | Every file's lessons, parsed once. A malformed file stops the program

@@ -1,0 +1,62 @@
+# 8: Functions, inside and out
+blurb: Whose x is whose — the parameters a lambda takes, the names it finds where it was called, and a function riding in as a value.
+
+## 1: The names make the shape
+> A lambda takes its parameters from the names it mentions: x, then y, then z — up to the highest one. `{x*x}` mentions x, so it takes one.
+open: {x*x} 5
+want: 25
+answer: {x*x} 5
+notice: One name, one argument. `{x+y}` would take two; `{x+y+z}` three. There is no declaration to read — the body is the declaration.
+
+## 2: Two arguments, by brackets
+> A two-argument function is called with brackets: the arguments in order, comma apart.
+open: {[a;b] a+b}[3;4]
+want: 7
+answer: {[a;b] a+b}[3;4]
+notice: The explicit form `{[a;b] ...}` names the parameters and fixes how many there are. A lambda does not sit between its arguments the way a verb does — `3 {x+y} 4` is a rank error, and the brackets are the way.
+
+## 3: A local of your own
+> Any name that is not x, y or z is the function's own: assign it, use it, and it stays inside.
+open: {v: x*x; x+v} 3
+want: 12
+answer: {v: x*x; x+v} 3
+notice: `v` exists only while the call runs — the session never sees it. The last statement is what the function gives.
+
+## 4: The y trap
+> This line wants the square of y — and the evaluator refuses it. Run it, read the rank error, then fix it by naming the parameter.
+given: sq: {x*x}
+open: {sq y} 5
+task: Make it give 25.
+mayfail: 1b
+want: 25
+answer: {[y] sq y} 5
+hint: Mentioning y takes x as well — even when y is the only name you meant. Say which parameters the function takes: `{[y] ...}`.
+notice: The explicit form is the way out when the loop variable wants to be y. The books' own descent line wears this fix.
+
+## 5: The nest, and whose y it is
+> A lambda inside a lambda: the inner one squares what it is given, the outer one hands it x.
+open: {g: {[y] y*y}; g x} 5
+want: 25
+answer: {g: {[y] y*y}; g x} 5
+notice: The inner `y` is the inner function's own parameter — and the outer still counts it: written without the `[y]`, `{g: {y*y}; g x}` demands two arguments and fails with one or with two. Name a nested lambda's parameters explicitly, and the ambiguity is gone.
+
+## 6: The caller's names
+> A name that is not x, y or z is free: the inner function finds it where it was called.
+open: {k: x*x; {k*10} 0} 3
+want: 90
+answer: {k: x*x; {k*10} 0} 3
+notice: The inner `{k*10}` takes no y — `k` is not a parameter name, so it is looked up in the caller and finds the outer's `k`, which is 9. x, y and z are always the function's own parameters; anything else arrives from where the call happens.
+
+## 7: A function as a value
+> A function is a value like a number: it can arrive as an argument, and the parameter that holds it applies it.
+open: {[f;v] f v}[{x*x};5]
+want: 25
+answer: {[f;v] f v}[{x*x};5]
+notice: `f v` and `f[v]` are the same call. The books' `grad[{+/x*x};x]` is exactly this — the function rides in as the first argument, and the walk never changes.
+
+## 8: Two lists, paired
+> Under `'`, a two-argument function takes one item from each side.
+open: {x,y}'[1 2;10 20]
+want: (1 10;2 20)
+answer: {x,y}'[1 2;10 20]
+notice: The pairing the books use to walk two columns together: domains on the left, values on the right, one pair at a time.

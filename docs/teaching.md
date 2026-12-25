@@ -144,7 +144,12 @@ frame. The first one written this way is **A series of integers**: the
 counting numbers, the doubling scan, the triangle numbers, the
 factorials, Fibonacci, the primes by trial division, the hailstone walk,
 and the harmonic trail — famous sequences, one line each, every value
-checked.
+checked. The second is **Functions, inside and out** — whose x is whose:
+the parameters a lambda takes from the names it mentions (nested braces
+included), the explicit `{[y] ...}` form that settles it, the free names
+a function finds where it was called, and a function riding in as a
+value — every rule in it proved at the prompt first, three of them
+caught wrong on the way.
 
 The charts keep their honesty: a flat vector draws as a series against
 positions, and a list of pairs — `{x,x*x}'x` — draws y against x on real

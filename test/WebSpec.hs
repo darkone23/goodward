@@ -585,12 +585,16 @@ spec = do
         withState sampleApp $ do
             it "the shipped lesson files parse and land on the guide" $ do
                 liftIO (fileRaw `shouldSatisfy` not . null)
-                liftIO $
+                liftIO $ do
                     case filter ((== 7) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 9
                         [] -> expectationFailure "the series lesson did not land"
+                    case filter ((== 8) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 8
+                        [] -> expectationFailure "the functions lesson did not land"
                 r <- getHx "/guide"
                 has "A series of integers" r
+                has "Functions, inside and out" r
 
     describe "guarded" $
         it "keeps an unexpected exception as a reported failure" $ do

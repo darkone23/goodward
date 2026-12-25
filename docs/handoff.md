@@ -269,6 +269,21 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Functions, inside and out — the second standalone lesson (26
+  December).** Written as text in `examples/guide/functions.txt`, lesson
+  8: the parameters a lambda takes from the names it mentions (arity is
+  the highest of x, y, z mentioned — nested braces included, which is
+  precisely the ambiguity a reader asked about: `{g: {y*y}; g x}` demands
+  two arguments because the inner `y` counts), the explicit
+  `{[y] ...}` form that settles it, locals kept private, free names found
+  where the call happens, a function arriving as an argument and applied
+  (`{[f;v] f v}[{x*x};5]`), and two lists paired under `'`. Every rule
+  was proved in a probe file first — and three teaching lines failed on
+  the way, which is how the rules were learned: a lambda does not apply
+  infix (`3 {x+y} 4` is a rank error), the nested `y` leaks into the
+  outer arity, and `{sq y}` takes two. The failures are in the lesson as
+  the y-trap frame, mayfail on purpose. The test suite is 371 examples;
+  the every-frame loop checks the new lesson like all the rest.
 - **The chart's axes learned their place (26 December, after a maths
   friend read the page).** Two remarks, both right: the x axis carried
   ordinals where a function's inputs belong, and the descent's answer
