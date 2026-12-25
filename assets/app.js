@@ -158,7 +158,9 @@ document.addEventListener('click', (e) => {
 
 // An experiment's knob: the constant made into a variable. Moving one
 // rewrites the line from the card's template and answers as it moves, on a
-// short clock, in a fresh session that keeps nothing.
+// short clock, in a fresh session that keeps nothing. A drag streams moves:
+// answer at once, then at most every 100 ms, with a trailing run so the
+// last position always gets its answer.
 document.addEventListener('input', (e) => {
   const knob = e.target.closest('input[data-knob]');
   if (!knob) return;
@@ -169,8 +171,14 @@ document.addEventListener('input', (e) => {
   const decimals = (String(step).split('.')[1] || '').length;
   const text = Number(knob.value).toFixed(decimals);
   if (shown) shown.textContent = text;
+  const now = Date.now();
   clearTimeout(card._knobTimer);
-  card._knobTimer = setTimeout(() => runExperiment(card), 250);
+  if (now - (card._lastRun || 0) > 100) {
+    card._lastRun = now;
+    runExperiment(card);
+  } else {
+    card._knobTimer = setTimeout(() => { card._lastRun = Date.now(); runExperiment(card); }, 120);
+  }
 });
 
 // The line of an experiment as its knobs stand, and the run of it.
@@ -189,6 +197,8 @@ async function runExperiment(card) {
   const shown = card.querySelector('.mono.text-xs'); // the line, kept legible beside the knobs
   if (shown) shown.textContent = expr;
   const scope = card.dataset.exp || '';
+  card._runSeq = (card._runSeq || 0) + 1;
+  const seq = card._runSeq;
   const params = new URLSearchParams({ expr, scope });
   try {
     const resp = await fetch('/explore/run', {
@@ -197,11 +207,38 @@ async function runExperiment(card) {
       body: params.toString(),
     });
     const text = await resp.text();
+    if (seq !== card._runSeq) return; // a newer move has already spoken
     const panel = card.querySelector('.cell-result');
     if (!panel) return;
-    panel.innerHTML = text;
-    activateScripts(panel);
+    swapResult(panel, text);
   } catch (err) { /* the last answer stays until the server answers again */ }
+}
+
+// Swap a result fragment into a panel. When the panel already holds the
+// same chart, its element is kept alive — a canvas cannot survive an
+// innerHTML swap — and the new spec is drawn onto it with animation, so a
+// knob drag glides between answers instead of blinking. Everything else in
+// the fragment (the value, the time, the steps) is replaced as usual.
+function swapResult(panel, text) {
+  const frag = document.createElement('div');
+  frag.innerHTML = text;
+  const newBox = frag.querySelector('.chart-box');
+  const oldBox = panel.querySelector('.chart-box');
+  if (newBox && oldBox && newBox.id && newBox.id === oldBox.id) {
+    const dataScript = frag.querySelector('script[id^="chart-data-"]');
+    if (dataScript) {
+      const spec = JSON.parse(dataScript.textContent);
+      newBox.replaceWith(oldBox); // the living chart moves into the fragment
+      // drop the fresh draw script: the living chart is drawn by hand below
+      frag.querySelectorAll('script:not([type="application/json"])').forEach((s) => s.remove());
+      while (panel.firstChild) panel.removeChild(panel.firstChild);
+      Array.from(frag.childNodes).forEach((n) => panel.appendChild(n));
+      drawSpec(oldBox.id, spec, true);
+      return;
+    }
+  }
+  panel.innerHTML = text;
+  activateScripts(panel);
 }
 
 // The scrub chips: a number a hand can drag, and now a number a keyboard
@@ -257,10 +294,13 @@ function drawChart(elId, dataId) {
 }
 
 // Draw, or redraw, a chart from its spec. animate lets a scrub or a played
-// step glide between values; a first draw stays still.
+// step glide between values; a first draw stays still. A hand that asks for
+// less motion gets none, whatever called. The turtle is its own exception:
+// its option stays still and its path reveals itself step by step.
 function drawSpec(elId, spec, animate) {
   const el = document.getElementById(elId);
   if (!el || !window.echarts) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) animate = false;
   const existing = echarts.getInstanceByDom(el);
   if (existing && !animate) existing.dispose();
   const chart = existing || echarts.init(el);
@@ -277,7 +317,7 @@ function drawSpec(elId, spec, animate) {
     rows.forEach((r, i) => r.forEach((v, j) => { if (v !== null) { cells.push([j, i, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
     const small = rows.length <= 9 && cols <= 9;
     chart.setOption({
-      animation: false,
+      animation: animate, animationDuration: 200,
       grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
       tooltip: { formatter: (p) => 'row ' + (p.value[1] + 1) + ', column ' + (p.value[0] + 1) + ': ' + (+p.value[2].toFixed(4)) },
       xAxis: { type: 'category', position: 'top', data: Array.from({ length: cols }, (_, j) => j + 1), axisTick: quiet, axisLine: quiet, splitArea: quiet },
@@ -289,7 +329,7 @@ function drawSpec(elId, spec, animate) {
     // Each list drawn as its own wave, one above the next, like the ways a string can vibrate.
     const n = spec.rows.length, each = 100 / n;
     chart.setOption({
-      animation: false,
+      animation: animate, animationDuration: 200,
       grid: spec.rows.map((_, i) => ({ left: 36, right: 16, top: (i * each + 2) + '%', height: (each - 4) + '%' })),
       xAxis: spec.rows.map((r, i) => ({ gridIndex: i, type: 'category', data: r.map((_, k) => k), show: false, boundaryGap: false })),
       yAxis: spec.rows.map((_, i) => ({ gridIndex: i, type: 'value', scale: true, show: true, splitLine: quiet, axisLabel: quiet, axisTick: quiet, axisLine: quiet, name: String(i + 1), nameLocation: 'middle', nameRotate: 0, nameGap: 18, nameTextStyle: { color: '#6b7280' } })),
@@ -299,7 +339,7 @@ function drawSpec(elId, spec, animate) {
     // Numbers from 0 to 1 placed round a circle, 0 at the top, going clockwise: one turn is one octave.
     const pts = spec.values.map((v, i) => ({ value: [1, ((v % 1) + 1) % 1], name: spec.labels[i] || '' }));
     chart.setOption({
-      animation: false,
+      animation: animate, animationDuration: 200,
       polar: { radius: '68%' },
       tooltip: { formatter: (p) => (p.name ? p.name + ': ' : '') + (+p.value[1].toFixed(4)) + ' of a turn' },
       angleAxis: { type: 'value', min: 0, max: 1, startAngle: 90, clockwise: true, interval: 1 / 12, axisLabel: quiet, axisTick: { show: true, length: 4 }, axisLine: { lineStyle: { color: '#9ca3af' } }, splitLine: { lineStyle: { color: '#eef1f4' } } },
@@ -309,7 +349,7 @@ function drawSpec(elId, spec, animate) {
   } else if (spec.kind === 'ruler') {
     // Numbers from 0 to 1 marked along one line: places along a string.
     chart.setOption({
-      animation: false,
+      animation: animate, animationDuration: 200,
       grid: { left: 24, right: 24, top: 56, bottom: 36 },
       tooltip: { formatter: (p) => (p.name ? p.name + ': ' : '') + (+p.value[0].toFixed(4)) },
       xAxis: { type: 'value', min: 0, max: 1, splitLine: quiet, axisLine: { lineStyle: { color: '#374151', width: 2 } }, axisLabel: { color: '#6b7280' } },
@@ -349,7 +389,7 @@ function drawSpec(elId, spec, animate) {
   } else {
   const few = spec.values.length <= 12;
   chart.setOption({
-    animation: false,
+    animation: animate, animationDuration: 200,
     grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
     tooltip: { trigger: 'axis' },
     xAxis: {
@@ -370,7 +410,6 @@ function drawSpec(elId, spec, animate) {
     }],
   });
   }
-  if (animate) chart.setOption({ animation: true, animationDuration: 200 });
 }
 
 // ---- The live console -----------------------------------------------------

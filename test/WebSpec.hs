@@ -486,6 +486,8 @@ spec = do
             it "answers a knob move under its own scope" $
                 postForm "/explore/run" [("expr", "1 2 3"), ("scope", "x-t")]
                     >>= \r -> mapM_ (`has` r) ["id=\"chart-x-t\"", "data-scope=\"x-t\""]
+            it "serves the knob drag as an animated swap of the living chart" $
+                get "/assets/app.js" >>= \js -> mapM_ (`has` js) ["swapResult", "drawSpec(oldBox.id, spec, true)"]
             it "answers with a chart under the cell's own scope" $ do
                 sheet <- freshSheet
                 r <- postForm "/explore/cell" [("expr", "1 2 3"), ("scope", "c7"), ("sheet", sheet)]
