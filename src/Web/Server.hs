@@ -326,6 +326,7 @@ type API =
         :<|> "guide" :> View
         :<|> "guide" :> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "guide" :> "reset" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> Capture "lesson" Int :> Capture "frame" Int :> View
         :<|> "books" :> View
         :<|> "tables" :> View
@@ -344,7 +345,7 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> explore :<|> exploreRun :<|> exploreCell :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> explore :<|> exploreRun :<|> exploreCell :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
@@ -388,11 +389,17 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                 pure $ case oResult outcome of
                     Left (stmt, e) -> renderErrorCard stmt e
                     Right v -> renderResultScoped scope v (oMillis outcome) (oSteps outcome)
+    -- the guide's ticks come from the store, under the same lock as
+    -- everything else that reads it
     guide fromHtmx = case firstFrame of
-        Just (l, f) -> pure (viewOr "/guide" fromHtmx (guideView l f))
+        Just (l, f) -> do
+            solved <- locked (loadGuideProgress (appHandle app))
+            pure (viewOr "/guide" fromHtmx (guideView solved l f))
         Nothing -> throwError err404
     guideFrame ln fn fromHtmx = case findFrame ln fn of
-        Just (l, f) -> pure (viewOr "/guide" fromHtmx (guideView l f))
+        Just (l, f) -> do
+            solved <- locked (loadGuideProgress (appHandle app))
+            pure (viewOr "/guide" fromHtmx (guideView solved l f))
         Nothing -> throwError err404
     guideFields :: Form -> Handler (Maybe (Int, Int), Text)
     guideFields form = do
@@ -428,14 +435,26 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                         else do
                             (outcome, target) <- locked $ do
                                 o <- runInFresh store (frSetup f) src
-                                case (frExpected f, o) of
+                                mt <- case (frExpected f, o) of
                                     (Just want, Right _) ->
                                         runInFresh store (frSetup f) want >>= \case
-                                            Right (v, _, _) -> pure (o, Just v)
-                                            Left _ -> pure (o, Nothing)
-                                    _ -> pure (o, Nothing)
+                                            Right (v, _, _) -> pure (Just v)
+                                            Left _ -> pure Nothing
+                                    _ -> pure Nothing
+                                -- a check that says yes is remembered, so the
+                                -- frame carries its tick from here on
+                                case (o, mt) of
+                                    (Right (v, _, _), Just t) | matchValue v t -> liftIO (recordGuideFrame (appHandle app) ln fn True)
+                                    _ -> pure ()
+                                pure (o, mt)
                             pure (guideResult src f (nextFrame ln fn) outcome target)
             Nothing -> throwError err404
+    -- the reset button: forget the guide's ticks, leave everything else
+    -- alone, and come back to the first frame. The redirect serves the
+    -- refreshed view to the htmx request that posted it.
+    guideReset _form = do
+        _ <- locked (resetGuideProgress (appHandle app))
+        throwError err303{errHeaders = [("Location", "/guide")]}
     books fromHtmx = pure (viewOr "/books" fromHtmx booksView)
     evalRoute form = do
         let src = either (const "") (fromMaybe "") (lookupMaybe "expr" form)

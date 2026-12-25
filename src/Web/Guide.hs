@@ -11,19 +11,29 @@ module Web.Guide (
     nextFrame,
     prevFrame,
     firstFrame,
+    firstUnsolved,
+    nextUnsolved,
     frameHref,
     lessonHref,
     guideView,
     guideResult,
+    loadGuideProgress,
+    recordGuideFrame,
+    resetGuideProgress,
 ) where
 
 import Array.Error (EvalError)
+import Array.Store.DuckDB (Param (..), StoreHandle, queryTable, runSql)
+import Array.Types (Column (..), Table (..))
 import Array.Value (Value, matchValue)
 import Control.Monad (forM_, unless, when)
-import Data.Maybe (isNothing)
+import Data.Int (Int64)
+import Data.Map.Strict qualified as M
+import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Vector.Unboxed qualified as U
 import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
@@ -339,6 +349,84 @@ lessonHref l = case leFrames l of
 consoleLink :: Text -> Text
 consoleLink src = "/console?expr=" <> TE.decodeUtf8 (urlEncode True (TE.encodeUtf8 src))
 
+-- Guide progress -------------------------------------------------------------
+-- The same pattern as the puzzles' _progress table: a small table the
+-- program keeps for itself, hidden from the tables page by its underscore.
+
+ensureGuideProgressTable :: StoreHandle -> IO ()
+ensureGuideProgressTable h =
+    runSql h "CREATE TABLE IF NOT EXISTS _guide_progress(lesson_no BIGINT, frame_no BIGINT, solved BOOLEAN, PRIMARY KEY (lesson_no, frame_no))" []
+
+-- | The frames whose check has said yes, keyed by lesson and frame.
+loadGuideProgress :: StoreHandle -> IO (M.Map (Int, Int) Bool)
+loadGuideProgress h = do
+    ensureGuideProgressTable h
+    Table cs <- queryTable h "SELECT lesson_no, frame_no, solved FROM _guide_progress" []
+    pure $ case (lookup "lesson_no" cs, lookup "frame_no" cs, lookup "solved" cs) of
+        (Just (CInt ls), Just (CInt fs), Just (CBool solved)) ->
+            M.fromList
+                [ ((fromIntegral l, fromIntegral f), s)
+                | (l, f, s) <- zip3 (U.toList ls) (U.toList fs) (U.toList solved)
+                ]
+        _ -> M.empty
+
+-- | Record one frame's check. Once solved, a frame stays solved.
+recordGuideFrame :: StoreHandle -> Int -> Int -> Bool -> IO ()
+recordGuideFrame h lesson frame solved = do
+    ensureGuideProgressTable h
+    runSql
+        h
+        "INSERT INTO _guide_progress VALUES (?, ?, ?) ON CONFLICT (lesson_no, frame_no) DO UPDATE SET solved = _guide_progress.solved OR excluded.solved"
+        [PInt (fromIntegral lesson :: Int64), PInt (fromIntegral frame :: Int64), PBool solved]
+
+{- | Forget every frame. The sample tables, and the puzzles' progress, are
+untouched.
+-}
+resetGuideProgress :: StoreHandle -> IO ()
+resetGuideProgress h = do
+    ensureGuideProgressTable h
+    runSql h "DELETE FROM _guide_progress" []
+
+{- | A frame that can say yes: it has a value to check for. Explore frames
+are run, not checked — the course is walked when every checkable frame
+carries its tick.
+-}
+checkable :: Frame -> Bool
+checkable = isJust . frExpected
+
+{- | The first checkable frame with no solved tick, in lesson and frame
+order; when there is none, every frame that can say yes has said it.
+-}
+firstUnsolved :: M.Map (Int, Int) Bool -> Maybe (Lesson, Frame)
+firstUnsolved solved =
+    listToMaybe
+        [ x
+        | x@(l, f) <- allFrames
+        , checkable f
+        , M.lookup (leNo l, frNo f) solved /= Just True
+        ]
+  where
+    allFrames = [(l, f) | l <- lessons, f <- leFrames l]
+
+{- | The next checkable frame with no solved tick, starting just after the
+given frame in course order and wrapping round; Nothing when there is
+nothing left to do from here.
+-}
+nextUnsolved :: M.Map (Int, Int) Bool -> (Int, Int) -> Maybe (Lesson, Frame)
+nextUnsolved solved cur =
+    listToMaybe
+        [ x | x <- rest <> allFrames, checkable (snd x), M.lookup (key x) solved /= Just True
+        ]
+  where
+    allFrames = [(l, f) | l <- lessons, f <- leFrames l]
+    rest = drop 1 (dropWhile ((/= cur) . key) allFrames)
+    key (l, f) = (leNo l, frNo f)
+
+-- | How many of a lesson's frames carry a solved tick.
+solvedIn :: M.Map (Int, Int) Bool -> Lesson -> Int
+solvedIn solved l =
+    length [() | f <- leFrames l, M.lookup (leNo l, frNo f) solved == Just True]
+
 hx :: Text -> Text -> Attributes
 hx name = makeAttributes ("hx-" <> name)
 
@@ -361,12 +449,16 @@ blank n title body =
         , frMayFail = False
         }
 
--- | The Guide page at one frame.
-guideView :: Lesson -> Frame -> Html ()
-guideView l current = div_ [class_ "prose-column"] $ do
+{- | The Guide page at one frame. The solved map ticks what the learner has
+checked: the lesson tabs carry their count, the frame list marks the
+frames that said yes, a continue link points at the first frame still
+open, and a reset forgets it all.
+-}
+guideView :: M.Map (Int, Int) Bool -> Lesson -> Frame -> Html ()
+guideView solved l current = div_ [class_ "prose-column"] $ do
     h2_ [class_ "text-xl font-medium text-gray-900"] "Guide"
     para "A primer you can type in. Each frame is one small idea: read it, run the line, change something, and see what happens. Every answer comes from the real evaluator, and every check is the language's own match."
-    div_ [class_ "flex flex-wrap gap-2 mt-4"] $
+    div_ [class_ "flex flex-wrap gap-2 mt-4"] $ do
         forM_ lessons $ \x ->
             a_
                 [ href_ (lessonHref x)
@@ -380,7 +472,20 @@ guideView l current = div_ [class_ "prose-column"] $ do
                             else "border-gray-200 bg-white text-gray-600 hover:text-gray-900"
                     )
                 ]
-                (toHtml (T.pack (show (leNo x)) <> ". " <> leTitle x))
+                (toHtml (lessonTab x))
+        form_
+            [ hx "post" "/guide/reset"
+            , hx "target" "#view"
+            , hx "swap" "innerHTML"
+            , title_ "Forgets which frames you have checked. The sample tables are untouched."
+            , class_ "ml-auto"
+            ]
+            $ button_
+                [ type_ "submit"
+                , class_ "text-xs text-gray-400 hover:text-bad-500 hover:underline"
+                ]
+                "Reset progress"
+    continueLink
     div_ [class_ "bg-white rounded-lg shadow p-4 mt-4"] $ do
         p_ [class_ "text-xs uppercase tracking-wide text-gray-500"] $
             toHtml
@@ -448,6 +553,8 @@ guideView l current = div_ [class_ "prose-column"] $ do
         "This lesson: "
         forM_ (zip [1 :: Int ..] (leFrames l)) $ \(i, f) -> do
             when (i > 1) (span_ " · ")
+            when (M.lookup (leNo l, frNo f) solved == Just True) $
+                span_ [class_ "text-good-600"] "✓ "
             if frNo f == frNo current
                 then span_ [class_ "text-gray-900 font-medium"] (toHtml (T.pack (show (frNo f)) <> ". " <> frTitle f))
                 else
@@ -460,6 +567,33 @@ guideView l current = div_ [class_ "prose-column"] $ do
                         ]
                         (toHtml (T.pack (show (frNo f)) <> ". " <> frTitle f))
   where
+    lessonTab x =
+        let n = solvedIn solved x
+            m = length [() | f <- leFrames x, checkable f]
+            counted = if n > 0 then " " <> T.pack (show n) <> "/" <> T.pack (show m) else ""
+         in T.pack (show (leNo x)) <> ". " <> leTitle x <> counted
+    continueLink
+        | isNothing (firstUnsolved solved) = doneCard
+        | M.lookup here solved == Just True = continueCard (nextUnsolved solved here)
+        | otherwise = mempty
+      where
+        here = (leNo l, frNo current)
+        doneCard :: Html ()
+        doneCard =
+            p_ [class_ "mt-3 text-sm text-good-700"] $
+                toHtml ("All " <> T.pack (show (sum (map (length . leFrames) lessons))) <> " frames checked — well walked." :: Text)
+        continueCard :: Maybe (Lesson, Frame) -> Html ()
+        continueCard (Just (cl, cf)) =
+            p_ [class_ "mt-3 text-sm"] $
+                a_
+                    [ href_ (frameHref cl cf)
+                    , hx "get" (frameHref cl cf)
+                    , hx "target" "#view"
+                    , hx "push-url" "true"
+                    , class_ "text-accent-600 hover:text-accent-700 hover:underline"
+                    ]
+                    (toHtml ("Continue: " <> frTitle cf <> " →"))
+        continueCard Nothing = mempty
     para :: Text -> Html ()
     para = p_ [class_ "text-sm text-gray-700 mt-2"] . rich
     rich :: Text -> Html ()

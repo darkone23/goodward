@@ -28,7 +28,7 @@ import Test.Hspec.Wai
 import Web.Coach (Advice (..), coach)
 import Web.Explore (Experiment (..), experiments, fillWith)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
-import Web.Guide (Frame (..), Lesson (..), lessons)
+import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
 import Web.Pages (MapEntry (..), booksSnippets, chapterMap, examples, quickStartProgram, quickStartSnippets)
 import Web.Server
 
@@ -699,6 +699,44 @@ spec = do
             has "data-guide-verdict=\"yes\"" yes
             has "Next:" yes
             has "/guide/1/3" yes
+
+        it "ticks a frame when its check says yes, and a miss leaves it unticked" $ do
+            app <- getState
+            wrong <- postForm "/guide/check" [("lesson", "1"), ("frame", "2"), ("expr", "2*3+4")]
+            has "data-guide-verdict=\"not-yet\"" wrong
+            liftIO (loadGuideProgress (appHandle app) >>= (`shouldBe` M.empty))
+            yes <- postForm "/guide/check" [("lesson", "1"), ("frame", "2"), ("expr", "(2*3)+4")]
+            has "data-guide-verdict=\"yes\"" yes
+            liftIO (loadGuideProgress (appHandle app) >>= (`shouldBe` M.fromList [((1, 2), True)]))
+            r <- getHx "/guide"
+            has "1. The rule of the room 1/3" r
+            has "✓ " r
+
+        it "offers to continue from the frame after the one that said yes" $ do
+            _ <- postForm "/guide/check" [("lesson", "1"), ("frame", "2"), ("expr", "(2*3)+4")]
+            r <- getHx "/guide/1/2"
+            has "Continue: A word takes its whole right side" r
+
+        it "the reset clears only the guide's progress" $ do
+            app <- getState
+            _ <- postForm "/guide/check" [("lesson", "1"), ("frame", "1"), ("expr", "2*3+4")]
+            _ <- postForm "/learn/1/check" [("expr", "1 2 3+10")]
+            postForm "/guide/reset" [] `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/guide"]}
+            liftIO (loadGuideProgress (appHandle app) >>= (`shouldBe` M.empty))
+            -- the puzzle's own progress is not the guide's to reset
+            get "/learn/2" `shouldRespondWith` 200
+            fresh <- getHx "/guide"
+            lacks "✓" fresh
+
+        it "says so when every frame is checked" $ do
+            forM_ lessons $ \l ->
+                forM_ (leFrames l) $ \f ->
+                    forM_ (maybeToList (frAnswer f)) $ \ans -> do
+                        _ <- postForm "/guide/check" [("lesson", T.pack (show (leNo l))), ("frame", T.pack (show (frNo f))), ("expr", ans)]
+                        pure ()
+            r <- getHx "/guide"
+            has "well walked" r
+            lacks "Continue:" r
 
         it "answers a guide frame while typing, keeping nothing and quiet on half-lines" $ do
             r <- postForm "/guide/preview" [("lesson", "1"), ("frame", "2"), ("expr", "(2*3)+4")]
