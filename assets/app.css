@@ -23,8 +23,39 @@ details > summary { cursor: pointer; }
 .prose-column pre { overflow-x: auto; white-space: pre; }
 .snippet pre { background: #fff; border: 1px solid #e5e7eb; border-radius: 0.375rem; padding: 0.5rem 0.75rem; }
 .steps > summary { cursor: pointer; }
-/* The live console: a note while typing, numbers a hand can drag, steps that play. */
+/* The live console: a note while typing, numbers a hand can drag (or step
+   with the arrow keys), steps that play, and a Run button that owns its
+   turn. */
 .preview-note { font-style: italic; }
-.scrub { cursor: ew-resize; user-select: none; touch-action: none; border: 1px dashed #f4a26b; border-radius: 0.25rem; padding: 0 0.4rem; background: #fff; color: #374151; }
-.scrub:active { background: #fdf0e7; }
+.scrub { display: inline-flex; align-items: center; gap: 0.3rem; cursor: ew-resize; user-select: none; touch-action: none; border: 1px dashed #f4a26b; border-radius: 0.25rem; padding: 0 0.4rem; background: #fff; color: #374151; }
+.scrub:hover { background: #fdf0e7; }
+.scrub:active { background: #fdf0e7; border-style: solid; }
+.scrub-grip { color: #9ca3af; font-size: 0.8em; user-select: none; }
+.scrub:focus-visible { outline: 2px solid #f4a26b; outline-offset: 1px; }
+.htmx-request .run-btn, .run-btn.htmx-request { opacity: 0.65; pointer-events: none; }
 .step-row.step-current { background: #fdf0e7; }
+/* The word panel: every word and glyph, filtered as you type. */
+.word-list { max-height: 24rem; overflow: auto; }
+.word-row { border-top: 1px solid #f3f4f6; padding: 0.4rem 0.25rem 0.5rem; }
+.word-row:first-child { border-top: 0; }
+/* Paper: the prose pages — Quick start, Guide, Books — read well on a
+   printout; the chrome does not. The first slice of a classroom mode. */
+@media print {
+  header, footer, .toast, button, textarea, #history, #examples, #words, .chart-box { display: none !important; }
+  body { background: #fff !important; }
+  * { box-shadow: none !important; }
+  .console-grid, .card-grid { display: block; }
+  .bg-white { border: none; }
+  a { color: inherit; text-decoration: none; }
+  details > summary { display: none; }
+  .prose-column, main { max-width: none; padding: 0; }
+}
+/* Explore: the worksheet and the experiments with their knobs. */
+.cell textarea { min-height: 4.5rem; }
+.knob-input { accent-color: #f4a26b; cursor: pointer; }
+.knob-value { min-width: 3.5rem; text-align: right; }
+/* A hand that has asked for less motion gets less motion: the turtle's
+   reveal waits for it, and the charts never animated to begin with. */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

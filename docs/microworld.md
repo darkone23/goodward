@@ -1,0 +1,80 @@
+# A microworld, not a calculator
+
+Written 26 December 2026. The question this note answers: what would it
+mean for this console to be a **learning environment in Seymour Papert's
+sense** — a place where mathematics is met by building, not by being told —
+rather than a very quick calculator with lessons beside it?
+
+## What the research says
+
+Four sources, read with this project in mind:
+
+- **Papert, *Mindstorms* (1980).** A microworld is a small, runnable world
+  with an **object-to-think-with** at its centre — his was the turtle —
+  where a learner explores by building, and where **debugging is the
+  pedagogy**: the wrong turn is where the learning happens, so errors must
+  be met, not avoided.
+- **Resnick, *Designing for Wide Walls* (2016).** Papert's **low floor**
+  (easy to start) and **high ceiling** (room to go far) need a third
+  dimension: **wide walls** — many different paths and projects, because
+  learners engage through what is personally meaningful to *them*, and no
+  one project is meaningful to everyone.
+- **Victor, *Learnable Programming* (2012).** Make meaning transparent and
+  the flow tangible: **show the data**, **show the steps**, and — the one
+  this project was missing — **start constant, then vary**: a learner
+  meets a working thing first, and the environment turns its constants into
+  variables a hand can move.
+- **Observable's notebooks and Inputs.** The working precedent for cells
+  kept side by side and for knobs as first-class interface: exploration is
+  a *worksheet* of small runs, each kept, comparable, revisable.
+
+## Where this project already is
+
+The floor is low (the empty state's one-click starts, the Quick start, the
+Guide). The ceiling is high and proven (the companion files run the books'
+chapters; the same words fit a line, train a network, check a gradient).
+The Victor surface is partly there: the preview answers as you type, Steps
+show the evaluation, scrub chips turn numbers physical, and five ways of
+looking draw the answer.
+
+What was missing was the **room**: nowhere to keep three attempts side by
+side and compare; nowhere for a constant to become a named variable a hand
+can move.
+
+## What that asks of the interface
+
+1. **A worksheet, not a slot.** An exploration is usually several questions
+   at once — "what if alpha is 0.1? what if the window is 50?" — and the
+   console's single result panel replaces each answer as it comes. The
+   worksheet keeps every cell's answer on the page. (Wishlist item 4,
+   first cut: each cell is its own fresh session, like a Guide frame.)
+2. **Named knobs on working lines.** Scrubbing is anonymous; a knob has a
+   name and a range — alpha from 0.001 to 0.05, a turtle's turning angle —
+   and moving it redraws the answer live. This is Victor's "start constant,
+   then vary", made self-serve. (Wishlist item 5.)
+3. **The traps walked on purpose.** Papert's debugging pedagogy: the
+   catalogue of wrong turns becomes a lesson where the learner meets the
+   trap, predicts, runs, and fixes it by value. (Wishlist item 11.)
+4. **The house keeps its ground rules.** No new build step, no new web
+   dependencies, one evaluation at a time, a scratch surface that never
+   touches the console session, and every quoted value a checked claim.
+
+## As built (26 December)
+
+- `/explore` (**Explore** in the nav) is the microworld page: an
+  **Experiments** shelf — five working lines with named knobs, pre-run at
+  their defaults, redrawn as a knob moves — above a **worksheet** of cells,
+  each its own fresh session, with add, remove, and save-as-script.
+- Guide lesson 6, **Wrong turns, met on purpose**: five traps from the
+  catalogue as teaching-machine frames.
+- `renderResult` gained a scope, so every cell's chart and steps carry
+  their own element ids and the steps play per cell.
+
+## What is deliberately not here yet
+
+Shared names between cells (a worksheet whose definitions travel) — the
+second step of item 4, needing a per-worksheet session model; a chart the
+knob *drag* animates rather than redraws; more experiments (harmony's
+comma, the iris network's alpha); and the reader for book sections (item
+10), which would let a chapter be worked as a worksheet that starts
+itself.

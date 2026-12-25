@@ -49,6 +49,111 @@ books' mathematics: a route for after the translation use is served); and
 **the perf pushdown** (group-aggregate pushdown, text reads: the study use
 cases are small-data and interpreter-bound, not group-heavy).
 
+## The wishlist's first three, and paper (26 December)
+
+Three items from `docs/wishlist.md`'s suggested order landed, checked the
+way the wishlist asked, plus the first slice of item 12's print sheet:
+
+- **The word panel** (item 1). The console's side column gained **Words**
+  (`src/Web/Glossary.hs`): every glyph, verb, adverb, prelude word and
+  query form — 110 entries, one line each — with its arity, a one-line
+  meaning, and a runnable example. A filter narrows the list as you type
+  (a few lines in `assets/app.js`); a click runs the example in the
+  console. The prose is curated, not derived from `prims`; the checks are
+  the wishlist's own: WebSpec asserts every name exists in the evaluator
+  and every example runs and gives the value it quotes, by value and shape.
+  Before the test was written, every pair was proved at the prompt through
+  a check file generated from the module — 110 of 110, once three wrong
+  quotes it caught were fixed: `where` takes booleans (`101b`, not
+  `1 0 1`; spaced literals of mixed kinds do not parse), `not`'s answer is
+  a boolean vector, and an indirect want (`rand[7;3] => 1>max rand[7;3]`)
+  is a claim about the value, not the value — the panel now quotes
+  `rand[7;3]~rand[7;3] => 1b`, the same seed giving the same numbers.
+  `load`, `tables` and `explain` are left out with the reason written in
+  the module: their answers depend on the store, or have no literal a
+  check could quote.
+- **Error coaching** (item 2). `src/Web/Coach.hs` is a pure
+  `coach :: Text -> EvalError -> Maybe Advice` — one honest sentence about
+  the rule behind the error, and sometimes a line to try — rendered under
+  every error card (`Web.Render`), so the console, the Guide and Learn all
+  coach. The branches are the sure ones: did-you-mean over the evaluator's
+  own names (a small edit distance, no dependency), the
+  define-a-name rule, a missing table after `from` (told apart by where
+  the name stands in the line that failed), a lambda's arity, a verb's
+  rank, shapes that do not agree (the item-by-item verbs, `each`, `mm` and
+  `reshape` each with their own rule), a text used as an index, the minus
+  after a word, both limits, and three parse traps (a text left open, a
+  query missing its shape, a definition waiting for its expression). The
+  original error is untouched; unusual errors get nothing; every try line
+  the coach offers is run by a test.
+- **The console's first steps and a shareable line** (item 3). A fresh
+  console shows a three-step invitation — `2*3+4` to see it read right to
+  left, `1 2 3+10` to see one verb work on a whole list, the Guide — one
+  click each, quiet again once something has run. Under the input, **Copy
+  link** copies a `/console?expr=…` address built from the live text (the
+  rendered link carries the prefill when JavaScript is off), and
+  **Download as script** saves the lines as a `.txt` — the script format
+  is already one statement a line. WebSpec checks the invitation, its
+  quieting, and the rendered link's encoding of newlines and special
+  characters.
+- **Paper** (item 12's first slice). `@media print` in `assets/app.css`:
+  the chrome and the side panels step aside, so Quick start, the Guide and
+  the Books page print as text for a room without screens.
+
+## The microworld (26 December, later the same day)
+
+The teaching-side brief grew: a holistic learning environment in Papert's
+sense. `docs/microworld.md` is the design note — Papert's object-to-think-
+with, Resnick's wide walls, Victor's "start constant, then vary", distilled
+against what the project already had. Three things landed from it:
+
+- **`/explore` (`src/Web/Explore.hs`, nav: Explore)** — the microworld
+  page. Five **experiments** with named knobs (descent's alpha and steps,
+  the turtle's turns and angle, the moving average's window, dropout's p,
+  the quick start's bid cut), each pre-run at its default so a card shows
+  its picture at once, the filled line shown beside the knobs, and the
+  answer redrawn as a knob moves — a fresh session under the lock, nothing
+  kept. Beneath them, a **worksheet** of cells, each its own fresh session
+  in the manner of a Guide frame: definitions stay in the cell, the console
+  session is untouched, one cell's names are invisible to the next. Add,
+  remove and save-as-script are client-side; the server holds no worksheet
+  state. WebSpec runs every experiment at its default and at an alternate,
+  checks the rendered slider defaults, and pins the isolation: a name
+  defined in one cell is not defined in the next, and the console never
+  sees any of it.
+- **Guide lesson 6, "Wrong turns, met on purpose"** — five traps from the
+  catalogue as frames that open on the wrong line: the swallowed join
+  (`2*3,4`), the index swallowed by a comparison (`w@0<150`), the minus
+  after a word, z belonging to the function, and an atom matched against a
+  one-item vector. `Frame` gained `frMayFail`: the loop test forgives a
+  deliberate opening failure and still checks every reference answer.
+- **`renderResultScoped`** — every element id a result fragment carries is
+  scoped, so a page can hold several results, each with its own chart and
+  its own steps that play. The console's ids are unchanged.
+- **The UX detail pass.** The scrub chips gained a keyboard path (arrow
+  keys step by what the decimals say, Shift finely — the same rule the
+  drag follows), a visible grip and focus ring, ARIA labels, and the
+  `Run` buttons show their busy state. The turtle's reveal (and everything
+  else that moves) yields to `prefers-reduced-motion`.
+
+Debugging the descent experiment earned learnable 18: a lambda that
+mentions `y` takes `x` too, and under `/` or `\` it silently takes the
+dyadic path — the books' own example survives because it loops on `x`,
+and the experiment's template now does the same. The same session added
+the coach's boolean-index branch ("a comparison is not an index").
+
+The test suite is 353 examples; `just verify` is green.
+
+And one fix the coach earned on the way: the `data-expr` click handler
+knew only `#expr`, the console's input, so a suggestion clicked on the
+Guide or a puzzle page did nothing. It now lands wherever the reader is —
+`#expr`, `#guide-expr`, or a puzzle's `#answer` — and runs it. (The test
+that caught it also caught the coach's own first try line: `avg: …` as an
+example of defining a name is refused, because `avg` is a word of the
+language; the example is `rate: …` now.)
+
+The test suite is 344 examples; `just verify` is green.
+
 ## Read in this order
 
 1. `README.md` — what it is, how to run it, the measured numbers.
@@ -414,6 +519,16 @@ same few rules wearing different hats.
     walk was right). Every hand formula gets its own probe line the
     moment it is written, and the probe is written by DIFFERENTIATING
     THE TEXT, not by trusting yesterday's derivation.
+18. **A lambda that mentions y takes x as well — even when y is the only
+    name it means to use.** The parameters are x, y and z up to the
+    highest one mentioned, named locals included: `{y-0.01*grad[o;y]}` is
+    a function of TWO arguments, and under `/` or `\` it silently took
+    the dyadic path and answered nonsense that looked like sense
+    (`0.9604 0.9604` — one step, twice). The books' own descent line
+    survives because it loops on `x`. The explicit form
+    `{[y] y-0.01*grad[o;y]}` is the way out when the loop variable wants
+    to be y. Found while writing the Explore page's first experiment;
+    the count of a scan is the quickest probe (`count f\\[50;…]`).
 
 ## The remaining work, in order
 

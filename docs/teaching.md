@@ -48,13 +48,13 @@ moves the lector makes.
 | 18 | The other stroke keeps every step. | `+\1+til 10` | the running totals, drawn |
 | 25 | Open the Quick start page; work it as written, doctor typing. | the report program | the day's report, with a chart |
 | 40 | Click **Steps** under a result. | any line of the report | every application, right to left, with its value |
-| 45 | Errors are short and named, on purpose. Type one deliberately. | `1+"a"` | `type +: int against text` |
+| 45 | Errors are short and named, on purpose. Type one deliberately. | `1+"a"` | `type +: ints against texts` |
 | 50 | The tables page: what is stored, how big, of what type. | click around | `trades`, `auctions`, a million rows each |
 | 55 | Open the Learn page. The first chapter is tonight's work. | puzzle 1 | solved or not, their keyboard |
 | 60 | Close with the promise: every answer is checked by value, not by how it is written. | — | — |
 
 Two moves carry the whole hour. **Read errors aloud** — the message names
-the kind and the verb (`type +: int against text`) and that is usually the
+the kind and the verb (`type +: ints against texts`) and that is usually the
 whole diagnosis. **Watch the steps** — Steps, or `\s` at the prompt, is how
 an expression stops being a magic string.
 
@@ -91,6 +91,31 @@ coming down the hill. Where Bret Victor asks that a program be seen as it
 runs, and manim narrates a transformation one frame at a time, this is the
 same thought at the size of one line of arithmetic.
 
+**The words are to hand.** Under the glyph table, the **Words** panel lists
+every word and glyph of the language — kind, arity, one-line meaning, and a
+runnable example a click runs in the console. When a frame mentions
+`where`, the doctor can ask "what else takes a yes-and-no?" and the filter
+answers. Every quoted value in the panel is checked by the test suite,
+like everything else on the page.
+
+**Errors answer back.** Under an error, one short line says the rule behind
+it when the shape is a familiar one — which word was probably meant, how a
+definition is written, that `where` turns booleans into positions, why two
+shapes refuse to pair — and offers a line to try. It is a prompt for the
+lector's own "read errors aloud" move, not a replacement for it: the error
+itself is unchanged, and unusual errors get no advice at all.
+
+**First steps, and keeping a line.** A fresh console shows three one-click
+starts — `2*3+4`, `1 2 3+10`, and the Guide — and goes quiet once something
+has run. A line worth keeping can be copied as a link that reopens the
+console with it, or downloaded as a script file, one statement a line,
+ready for `goodward run`.
+
+**On paper.** The prose pages — Quick start, Guide, Books — print without
+the chrome: the print stylesheet keeps the text and drops the panels, so a
+session can be planned on paper or a lesson left behind in a room without
+screens.
+
 ## The Guide: a primer you can type in
 
 The **Guide** page (`/guide`) is the walkable primer: short frames, one
@@ -105,8 +130,37 @@ console**, and keep exploring past the frame.
 
 Five lessons: the rule of the room (right to left and parentheses), whole
 arrays at a time, your own words and repetition, questions to a table, and
-slopes with a first model. Every frame's reference answer and check are
-themselves run in the test suite; a quoted value on the page is a claim.
+slopes with a first model. The sixth lesson, **Wrong turns, met on
+purpose**, opens on the wrong line each time: the doctor meets the trap,
+predicts, runs, and fixes it by value — the catalogue below, walked
+deliberately. Every frame's reference answer and check are themselves run
+in the test suite; a quoted value on the page is a claim.
+
+## The microworld: Explore
+
+The **Explore** page (`/explore`) is the room where the doctor stops
+following and starts wandering. Two things live there.
+
+The **experiments** are working lines with named knobs: the descent's step
+size, the turtle's turning angle, the moving average's window, dropout's
+probability, the quick start's bid cut. Each opens already running at its
+default, and moving a knob rewrites the line and redraws the answer — the
+constant made into a variable a hand can follow. *Say:* this is the
+question you asked twice in the quick start, with the number turned into a
+hand.
+
+The **worksheet** is a stack of cells, each its own fresh session: what a
+cell defines stays in the cell, and the console's session is untouched.
+Run three versions of an idea side by side and compare; add a cell, remove
+one, save the sheet as a script — one statement a line, and a script is
+one session, so a name a cell defines reaches the cells after it when the
+script runs. *To the doctor:* the worksheet is where an exploration lives
+between questions; the console is still the quickest seat for one line.
+
+The scrub chips learned the keyboard too: a chip is a focusable control,
+the arrow keys step it by what its decimals say, Shift steps finely, and
+the preview follows every step — the same rule the drag follows, for a
+hand that is already on the keys.
 
 ## The order of the ideas
 

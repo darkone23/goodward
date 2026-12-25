@@ -47,6 +47,9 @@ library
     Array.Types
     Array.Value
     Web.Assets
+    Web.Coach
+    Web.Explore
+    Web.Glossary
     Web.Guide
     Web.Pages
     Web.Render

@@ -6,8 +6,12 @@ the kind of thing on this list: a small, checked, type-in surface where
 the lesson and the real evaluator are one place. These are more pieces in
 that spirit.
 
-Nothing here is built yet. Each entry says what it is, why it helps, a
-shape it could take, the files and checks it would touch, and a rough size.
+Most of this is unbuilt. Three entries landed the day after this list was
+written — the word panel (1), error coaching (2), and the console's empty
+state and shareable line (3) — and the print stylesheet that is item 12's
+first slice; what landed is recorded in `docs/handoff.md`. Each entry still
+says what it is, why it helps, a shape it could take, the files and checks
+it would touch, and a rough size.
 Sizes are small (an evening), medium (a day or two), large (a week or a
 design conversation first).
 
@@ -65,7 +69,7 @@ the rest below.
 
 ## Near the console
 
-### 1. The word panel — a searchable vocabulary beside the console
+### 1. The word panel — a searchable vocabulary beside the console (landed 26 December)
 
 **What.** A small reference panel (or drawer) on `/console` listing every
 word and glyph the language has: its kind, what it does in one line, its
@@ -102,7 +106,7 @@ syntax); the page lists a representative set and opens from the console.
 **Size.** Small. Low risk. Good first task for a friend who wants to touch
 UI and data without the evaluator.
 
-### 2. Error coaching — errors that point at the next move
+### 2. Error coaching — errors that point at the next move (landed 26 December)
 
 **What.** Keep the short error messages, and add a short, honest coaching
 line with a link or example when the error is a common one:
@@ -140,7 +144,7 @@ valid-but-unusual errors; existing error tests still pass unchanged.
 
 **Size.** Medium. Good task for someone who likes prose and error paths.
 
-### 3. The console's empty state and a shareable line
+### 3. The console's empty state and a shareable line (landed 26 December)
 
 **What.** Two small console comforts:
 
@@ -169,7 +173,7 @@ special characters correctly (test the rendered link).
 
 **Size.** Small. Very low risk.
 
-### 4. A worksheet / notebook console — several cells, kept side by side
+### 4. A worksheet / notebook console — several cells, kept side by side (first cut landed 26 December)
 
 **What.** A second console mode (or a new page, say `/workspace`) that is
 a worksheet instead of a single result panel. Each cell has an expression,
@@ -213,7 +217,7 @@ the concatenated sources in order; every starter example runs.
 **Size.** Medium–large. Best split into a two-person task: server/session
 model and UI/htmx.
 
-### 5. Curated experiments with named knobs
+### 5. Curated experiments with named knobs (landed 26 December, on /explore)
 
 **What.** A small "Experiments" group (on the console or the Guide) where
 a small program has named knobs (not just every number as a scrub chip):
@@ -393,7 +397,7 @@ they can share a parser shape.
 
 ## Larger, or parked until a decision
 
-### 11. Wrong-turn gallery — the catalogue as a lesson
+### 11. Wrong-turn gallery — the catalogue as a lesson (landed 26 December, as Guide lesson 6)
 
 **What.** Turn `docs/teaching.md`'s catalogue of wrong turns into an
 interactive "spot the mistake" lesson: a wrong line, a prompt "what do you
@@ -407,7 +411,7 @@ lets a learner meet the traps deliberately.
 **Size.** Small–medium, and mostly content in `Web/Guide.hs` (or guide
 files after item 8). A nice companion to item 7.
 
-### 12. A teaching dashboard / classroom mode
+### 12. A teaching dashboard / classroom mode (the print stylesheet, its first slice, landed 26 December)
 
 **What.** A local, single-user "teacher" view that lists current puzzle
 progress, guide progress, and recent console history, with a reset; or a

@@ -1,0 +1,217 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+{- | Explore: the microworld page. Two things live here.
+
+The **experiments** are working lines with named knobs — the step size of a
+descent, the turns of a turtle, the window of a moving average — each
+pre-run at its default and redrawn as a knob moves. A scrub chip turns a
+number physical; a knob turns it into a variable with a name, the way
+Victor's *Learnable Programming* says a constant becomes something to vary.
+
+The **worksheet** is a stack of cells, each its own fresh session in the
+manner of a Guide frame: definitions stay inside the cell, the console
+session is untouched, and nothing is kept. A comparison is the workflow —
+three what-ifs side by side, kept, revisable, savable as a script.
+
+Every quoted value here is computed by the server on the way out and
+checked in WebSpec; the experiments' defaults and an alternate value are
+run by a test before they ship.
+-}
+module Web.Explore (
+    Experiment (..),
+    Knob (..),
+    experiments,
+    fillKnobs,
+    fillWith,
+    exploreView,
+    experimentCard,
+    cell,
+) where
+
+import Array.Error (EvalError)
+import Array.Value (Value)
+import Control.Monad (forM_)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Lucid
+import Lucid.Base (makeAttributes)
+import Web.Pages (hx)
+import Web.Render (renderErrorCard, renderResultScoped)
+
+-- | An HTML attribute, the way the pages write them.
+attr' :: Text -> Text -> Attributes
+attr' = makeAttributes
+
+{- | One named knob of an experiment: what it is called, the range a hand
+can move it over, and where it starts. The numbers are carried as the
+text the slider reads, so a step of @0.001@ keeps its decimals.
+-}
+data Knob = Knob
+    { knobName :: Text
+    , knobLabel :: Text
+    , knobMin :: Text
+    , knobMax :: Text
+    , knobStep :: Text
+    , knobStart :: Text
+    }
+
+{- | One experiment: a title, a sentence of why it is worth moving, the
+line itself with @{{name}}@ where a knob's value goes, and the knobs.
+-}
+data Experiment = Experiment
+    { xId :: Text
+    , xTitle :: Text
+    , xBlurb :: Text
+    , xTemplate :: Text
+    , xKnobs :: [Knob]
+    }
+
+{- | The line of an experiment with every knob at its start — the line the
+card opens with, and the line the tests run.
+-}
+fillKnobs :: Experiment -> Text
+fillKnobs x = fillWith x []
+
+{- | The line with the knobs set: the defaults first, then the caller's
+values over them, each @{{name}}@ replaced.
+-}
+fillWith :: Experiment -> [(Text, Text)] -> Text
+fillWith x overrides = foldl' step (xTemplate x) (starts <> overrides)
+  where
+    starts = [(knobName k, knobStart k) | k <- xKnobs x]
+    step acc (name, v) = T.replace ("{{" <> name <> "}}") v acc
+
+-- The experiments. Small, on toy data (the quick start's what-if reads the
+-- sample auctions), each one checked at its default and at an alternate.
+
+experiments :: [Experiment]
+experiments =
+    [ Experiment
+        "x-descent"
+        "Watch the loss fall"
+        "The walk downhill on x squared from the books' first pages, with the step size and the number of steps as knobs. A step too small stalls; one too big overshoots and wobbles."
+        "o: {[x] +/x*x}; o'{x-{{alpha}}*grad[o;x]}\\[{{steps}};1.0 1.0]"
+        [ Knob "alpha" "step size" "0.001" "0.05" "0.001" "0.01"
+        , Knob "steps" "steps" "10" "200" "10" "50"
+        ]
+    , Experiment
+        "x-turtle"
+        "The turtle's turns"
+        "Papert's turtle walks forward and turns, one number at a time. Five turns of 144 draw a star; two hundred turns of 89 draw the spiral. Move the angle one degree and watch the shape become another."
+        "turtle {{turns}}#{{angle}}"
+        [ Knob "turns" "turns" "3" "240" "1" "200"
+        , Knob "angle" "angle" "30" "150" "1" "89"
+        ]
+    , Experiment
+        "x-mavg"
+        "Smoothing a walk"
+        "A week's random walk and its moving average. A short window follows the noise; a long one follows the drift and lags behind the turns."
+        "{{n}} mavg sums rand[7;500]-0.5"
+        [ Knob "n" "window" "2" "60" "1" "25"
+        ]
+    , Experiment
+        "x-dropout"
+        "Dropout's zeroes"
+        "The regularizer of the network chapter on sixty numbers: each is zeroed with probability p, and what survives is scaled so the average stays. Move p and watch the zeroes arrive."
+        "dropout[1+til 60;{{p}};7]"
+        [ Knob "p" "p" "0" "0.9" "0.1" "0.5"
+        ]
+    , Experiment
+        "x-shade"
+        "The what-if, as a knob"
+        "The quick start's pricing question: of the auctions we won, how many would a lower bid have kept? The cut is the fraction of the bid given up. Reads the sample auctions table."
+        "day: select from auctions where date=2026.01.05\nshade: {[t;cut] select kept: avg minwin<=(1-cut)*bid by exchange from t where won}\nshade[day;{{cut}}]"
+        [ Knob "cut" "cut" "0" "0.5" "0.05" "0.1"
+        ]
+    ]
+
+{- | The page: an invitation, the experiments (each with the line it runs,
+shown so the knobs can be read against it), and the worksheet beneath.
+-}
+exploreView :: [(Experiment, Either EvalError (Value, Double, [(Text, Value)]))] -> Html ()
+exploreView cards = do
+    div_ [class_ "prose-column mb-6"] $ do
+        h2_ [class_ "text-xl font-medium text-gray-900"] "Explore"
+        p_ [class_ "text-sm text-gray-700 mt-2"] "A page for playing with ideas. The experiments below are working lines with named knobs — move one and the answer is redrawn. Beneath them, the worksheet keeps every attempt you run side by side, each cell its own little session, so three what-ifs can sit together and be compared."
+        p_ [class_ "text-sm text-gray-700 mt-2"] "Nothing here is kept: a cell's names stay in the cell, and the console keeps none of it. What is worth keeping can be saved as a script."
+    h2_ [class_ "text-lg font-light text-gray-500 mb-3"] "Experiments"
+    div_ [class_ "card-grid mb-8"] $ forM_ cards experimentCard
+    div_ [class_ "flex items-center mb-3"] $ do
+        h2_ [class_ "text-lg font-light text-gray-500"] "The worksheet"
+        span_ [class_ "ml-auto flex gap-4 text-sm"] $ do
+            button_ [type_ "button", id_ "add-cell", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Add a cell"
+            button_
+                [ type_ "button"
+                , attr' "data-save-sheet" ""
+                , title_ "Download the cells, in order, as a script — one statement a line. A script is one session, so a name a cell defines reaches the cells after it."
+                , class_ "text-gray-500 hover:text-gray-900 hover:underline"
+                ]
+                "Save as script"
+    div_ [id_ "sheet", attr' "data-cell-count" (T.pack (show (length starterCells :: Int)))] $
+        forM_ starterCells (uncurry cell)
+    template_ [id_ "cell-template"] (cell "@@CELL@@" "")
+  where
+    starterCells =
+        [ ("c1", T.intercalate "\n" ["/ A cell is its own session: what it defines stays inside it.", "o: {[x] +/x*x}", "o 3 4.0"])
+        , ("c2", "")
+        ]
+
+{- | One experiment card: the knobs, the line they rewrite, and the answer,
+run at the defaults before the page was sent.
+-}
+experimentCard :: (Experiment, Either EvalError (Value, Double, [(Text, Value)])) -> Html ()
+experimentCard (x, outcome) =
+    div_
+        [ class_ "experiment"
+        , attr' "data-exp" (xId x)
+        , attr' "data-template" (xTemplate x)
+        ]
+        $ do
+            h3_ [class_ "text-base font-medium text-gray-900"] (toHtml (xTitle x))
+            p_ [class_ "text-sm text-gray-700 mt-1"] (toHtml (xBlurb x))
+            div_ [class_ "mt-3 flex flex-wrap gap-x-6 gap-y-2"] $ forM_ (xKnobs x) knob
+            p_ [class_ "mono text-xs text-gray-500 mt-3 value-wrap"] (toHtml (fillKnobs x))
+            div_ [class_ "cell-result mt-3"] $ case outcome of
+                Left e -> renderErrorCard (fillKnobs x) e
+                Right (v, ms, steps) -> renderResultScoped (xId x) v ms steps
+
+-- | One knob: its name, a slider, and the value as it stands.
+knob :: Knob -> Html ()
+knob k =
+    label_ [class_ "knob flex items-center gap-2 text-xs text-gray-600"] $ do
+        span_ [class_ "text-gray-600"] (toHtml (knobLabel k))
+        input_
+            [ type_ "range"
+            , attr' "data-knob" (knobName k)
+            , attr' "min" (knobMin k)
+            , attr' "max" (knobMax k)
+            , attr' "step" (knobStep k)
+            , value_ (knobStart k)
+            , class_ "knob-input"
+            , attr' "aria-label" (knobLabel k)
+            ]
+        span_ [class_ "knob-value mono text-gray-900 tabular-nums", attr' "data-knob" (knobName k)] (toHtml (knobStart k))
+
+{- | One cell of the worksheet: its own session, its own result. The Run
+button posts the cell's text to @/explore/run@, which answers into this
+cell's result and nothing else.
+-}
+cell :: Text -> Text -> Html ()
+cell scope src =
+    div_ [class_ "cell bg-white rounded-lg shadow p-4", attr' "data-cell" scope] $ do
+        form_ [hx "post" "/explore/run", hx "target" "find .cell-result", hx "swap" "innerHTML"] $ do
+            textarea_
+                [ name_ "expr"
+                , rows_ (T.pack (show (max 3 (length (T.lines src)))))
+                , class_ "console-input bg-white border border-gray-300 rounded-lg p-3"
+                , spellcheck_ "false"
+                , attr' "aria-label" "Cell"
+                , placeholder_ "one line, or a few: definitions and the line that uses them"
+                ]
+                (toHtml src)
+            input_ [type_ "hidden", name_ "scope", value_ scope]
+            div_ [class_ "mt-2 flex items-center"] $ do
+                button_ [type_ "submit", class_ "run-btn bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5 text-sm font-medium"] "Run"
+                button_ [type_ "button", class_ "cell-remove ml-auto text-xs text-gray-400 hover:text-bad-500"] "Remove"
+        div_ [class_ "cell-result mt-3"] $
+            p_ [class_ "text-xs text-gray-400"] "the cell's answer appears here"

@@ -29,7 +29,8 @@ whole arrays in Fortran will recognise the first of them.
 - **Ask, and see.** You type a line and the answer comes back, with a chart
   when one fits and the steps it took if you want them — and while you type,
   a preview follows along; the numbers in the line sit under the result as
-  chips a hand can drag; the steps will play themselves one at a time.
+  chips a hand can drag or the keyboard can step; the steps will play
+  themselves one at a time.
   Working this way is a conversation with the data.
 - **Data and calculation side by side.** Tables are part of the language. A
   query is an expression like any other, and a result is a value you can
@@ -265,7 +266,13 @@ square root of 2). With `\` every value along the way is kept.
 
 Several lines typed into the web console run as a script, all or nothing.
 Under each result, **Steps** lists every application the expression made,
-right to left, with its value; at the prompt, `\s expr` does the same. The
+right to left, with its value; at the prompt, `\s expr` does the same.
+Beside the result, the side column keeps the examples, the history, the
+glyph table and **Words** — every word and glyph of the language, one line
+each with a runnable example, filtered as you type. A fresh console offers
+its first steps one click away, and a line worth keeping can be copied as
+a link or downloaded as a script. When a line fails, a short line under
+the error says the rule behind it, and offers a line to try. The
 **Quick start** page in the console takes one program apart a line at a
 time, for a reader with no background. The **Guide** page is a primer you
 can type in: short frames in the style of a teaching machine, each with a
@@ -274,7 +281,10 @@ the value the frame asks for, a hint on a miss, what to notice on a hit, and
 a link to the next frame. The **Books** page is the map of the
 two books this language is being worked through — *The Little Learner* and
 *Dive into Deep Learning* — with every piece of code on it one click from
-the console.
+the console. The **Explore** page is the room to play in: experiments whose
+numbers are named knobs a hand can move — a descent's step size, a turtle's
+turning angle — and a worksheet of cells, each its own small session, so
+three what-ifs sit side by side and a sheet can be saved as a script.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
 `div mod in like null`, `flip cols meta xasc xdesc lj value trans`, `tables`, `load`,

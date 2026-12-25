@@ -25,12 +25,12 @@ import Array.Value
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar
 import Control.Exception (AsyncException (..), Exception (fromException), SomeException, bracket, displayException, evaluate, throwIO, try)
-import Control.Monad (join)
+import Control.Monad (forM, join)
 import Control.Monad.IO.Class (liftIO)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
-import Data.Char (isControl)
+import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit)
 import Data.Map.Strict qualified as M
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
@@ -47,6 +47,7 @@ import Servant
 import System.Timeout (timeout)
 import Text.Read (readMaybe)
 import Web.Assets (appCss, appJs, themeCss)
+import Web.Explore
 import Web.FormUrlEncoded (Form, lookupMaybe)
 import Web.Guide
 import Web.Pages
@@ -188,6 +189,47 @@ evalRun commit app src = modifyMVar (appSession app) $ \session -> do
         _ | countValue v > 1000 -> VInt (fromIntegral (countValue v))
         _ -> v
 
+{- | Run a whole script — one statement a line — in a fresh session built
+on the prelude, and give the last statement's value, its steps, and the
+time it took. Nothing is kept: the console's session is untouched, which is
+what a Guide frame, a worksheet cell and an experiment knob all need. The
+caller holds the session lock while the store is read.
+-}
+freshRun :: App -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)]))
+freshRun app src = case reverse (map snd (statements src)) of
+    [] -> pure (Left (err ParseErr "nothing to run"))
+    (last_ : rest) -> do
+        t0 <- getCurrentTime
+        let secs = appTimeout app
+            deadline = Deadline (addUTCTime secs t0)
+            slow = Left (err LimitErr ("took longer than " <> saySeconds secs))
+            go env [] = pure (Right env)
+            go env (s : ss) =
+                runText (appStore app) deadline env s >>= \case
+                    Left e -> pure (Left e)
+                    Right (_, env') -> go env' ss
+            act = do
+                setupR <- go baseEnv (reverse rest)
+                case setupR of
+                    Left e -> pure (Left e)
+                    Right env ->
+                        runTextSteps (appStore app) deadline env last_ >>= \case
+                            Left e -> pure (Left e)
+                            Right (v, _, steps) -> do
+                                let summary = case v of
+                                        VTable t -> VInt (fromIntegral (tableRows t))
+                                        _ | countValue v > 1000 -> VInt (fromIntegral (countValue v))
+                                        _ -> v
+                                -- finish the work inside the time limit, not later while rendering
+                                _ <- evaluate (T.length (renderValue summary))
+                                t1 <- getCurrentTime
+                                pure (Right (v, realToFrac (diffUTCTime t1 t0) * 1000, steps))
+        outcome <- guarded (limitedFor app secs act)
+        pure $ case outcome of
+            Right (Just r) -> r
+            Right Nothing -> slow
+            Left e -> Left (err SysErr (T.pack (displayException e)))
+
 -- Content types -------------------------------------------------------------
 
 data HTML
@@ -224,6 +266,8 @@ type API =
         :<|> "eval" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "start" :> View
+        :<|> "explore" :> View
+        :<|> "explore" :> "run" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> View
         :<|> "guide" :> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
@@ -245,13 +289,33 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> explore :<|> exploreRun :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
         session <- liftIO (readMVar (appSession app))
         pure (viewOr "/console" fromHtmx (consoleView (fromMaybe "" prefill) (sHistory session)))
     start fromHtmx = pure (viewOr "/start" fromHtmx quickStartView)
+    -- the microworld page: the experiments are run at their defaults before
+    -- the page is sent, so a card shows its picture at once. The store is
+    -- read under the session lock, like every use of it.
+    explore fromHtmx = do
+        cards <- locked (forM experiments $ \x -> (,) x <$> freshRun app (fillKnobs x))
+        pure (viewOr "/explore" fromHtmx (exploreView cards))
+    -- one worksheet cell or one knob move: run in a fresh session, keep
+    -- nothing, answer only the asking cell. The scope is a word the client
+    -- made up for its own element ids, and only a plain word is believed.
+    exploreRun form = do
+        let field k = either (const "") (fromMaybe "") (lookupMaybe k form) :: Text
+            src = field "expr"
+            scope = T.take 32 (T.filter (\c -> isAsciiLower c || isAsciiUpper c || isDigit c || c == '-' || c == '_') (field "scope"))
+        if T.null (T.strip src)
+            then pure mempty
+            else do
+                r <- locked (freshRun app src)
+                pure $ case r of
+                    Left e -> renderErrorCard src e
+                    Right (v, ms, steps) -> renderResultScoped scope v ms steps
     guide fromHtmx = case firstFrame of
         Just (l, f) -> pure (viewOr "/guide" fromHtmx (guideView l f))
         Nothing -> throwError err404
@@ -280,36 +344,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
     -- a frame is evaluated in a fresh session: its Given lines, then the
     -- expression the learner wrote. Nothing here changes the console session.
     runInFresh :: StoreApi -> [Text] -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)]))
-    runInFresh st setup expr = do
-        t0 <- getCurrentTime
-        let secs = appTimeout app
-            deadline = Deadline (addUTCTime secs t0)
-            slow = Left (err LimitErr ("took longer than " <> saySeconds secs))
-            runSetup env [] = pure (Right env)
-            runSetup env (s : rest) =
-                runText st deadline env s >>= \case
-                    Left e -> pure (Left e)
-                    Right (_, env') -> runSetup env' rest
-            act = do
-                setupR <- runSetup baseEnv setup
-                case setupR of
-                    Left e -> pure (Left e)
-                    Right env ->
-                        runTextSteps st deadline env expr >>= \case
-                            Left e -> pure (Left e)
-                            Right (v, _, steps) -> do
-                                let summary = case v of
-                                        VTable t -> VInt (fromIntegral (tableRows t))
-                                        _ | countValue v > 1000 -> VInt (fromIntegral (countValue v))
-                                        _ -> v
-                                _ <- evaluate (T.length (renderValue summary))
-                                t1 <- getCurrentTime
-                                pure (Right (v, realToFrac (diffUTCTime t1 t0) * 1000, steps))
-        outcome <- guarded (limitedFor app secs act)
-        pure $ case outcome of
-            Right (Just r) -> r
-            Right Nothing -> slow
-            Left e -> Left (err SysErr (T.pack (displayException e)))
+    runInFresh _st setup expr = freshRun app (T.intercalate "\n" (setup <> [expr]))
     guideCheck form = do
         (whereFrame, src) <- guideFields form
         case whereFrame of

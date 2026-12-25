@@ -54,6 +54,10 @@ data Frame = Frame
     , frHint :: Maybe Text
     , frNotice :: Maybe Text
     -- ^ what to notice after it runs
+    , frMayFail :: Bool
+    {- ^ the line it opens with is meant to fail — a wrong turn, met on
+    purpose; the loop test forgives its error and still checks its answer
+    -}
     }
 
 lessons :: [Lesson]
@@ -223,6 +227,58 @@ lessons =
             , frNotice = Just "Replace 1.2 with 1200.0: the chances stay between 0 and 1, with no overflow."
             }
         ]
+    , Lesson
+        "Wrong turns, met on purpose"
+        "Five mistakes nearly everyone makes once. Each frame opens on the wrong line: run it, look at what it gives, and fix it by value."
+        6
+        [ (blank 1 "A join swallowed by a product" ["You want 6 4: the `2*3` first, then the `4` beside it. Run the line and see what it gives instead."])
+            { frExpr = "2*3,4"
+            , frGoal = Just "Make 6 4 by adding parentheses."
+            , frExpected = Just "6 4"
+            , frAnswer = Just "(2*3),4"
+            , frHint = Just "The comma takes the whole right side. Wrap the part the multiplication should happen to first."
+            , frNotice = Just "With no precedence, `2*3,4` worked out `2*(3,4)`. Parenthesize anything on the right of a verb that is more than one noun."
+            , frMayFail = True
+            }
+        , (blank 2 "An index swallowed by a comparison" ["Is the first price under 150? The line answers something stranger than yes or no."])
+            { frSetup = ["w: 100 200 300"]
+            , frExpr = "w@0<150"
+            , frGoal = Just "Make the answer a plain yes: 1b."
+            , frExpected = Just "1b"
+            , frAnswer = Just "(w@0)<150"
+            , frHint = Just "The `<` took the whole right side: the line was `w@(0<150)`, an index by a boolean."
+            , frNotice = Just "`w@0<150` is `w@(0<150)`. Say what you mean with parentheses, and check the strange answer against Steps."
+            , frMayFail = True
+            }
+        , (blank 3 "The minus after a word" ["The exponential of minus one. The line is refused - read the error, then make it say what you meant."])
+            { frSetup = ["x: 1.0"]
+            , frExpr = "exp -x"
+            , frGoal = Just "Make the exponential of minus one."
+            , frExpected = Just "exp neg 1.0"
+            , frAnswer = Just "exp neg x"
+            , frHint = Just "After a word, a minus before anything at all subtracts: this is `exp` less `x`. There is a word for negating."
+            , frNotice = Just "`exp -x` is `exp` less `x`; `exp neg x` negates first. The word `neg` is the minus that stays where you put it."
+            , frMayFail = True
+            }
+        , (blank 4 "z belongs to the function" ["A local named z makes the lambda take three arguments, even when you meant it as a local. Run the line and read the rank error."])
+            { frExpr = "{z: x*x; x+z} 3"
+            , frGoal = Just "Make it give 12: the square plus the number itself."
+            , frExpected = Just "12"
+            , frAnswer = Just "{v: x*x; x+v} 3"
+            , frHint = Just "The names x, y and z belong to the function. A local needs a name that is not one of them."
+            , frNotice = Just "The lambda mentioned `z`, so it took three arguments and was given one. Name a local anything else."
+            , frMayFail = True
+            }
+        , (blank 5 "An atom is not a one-item vector" ["One, matched against a list holding one. The answer is no - and the shape says why."])
+            { frExpr = "1~(,1)"
+            , frGoal = Just "Make the match say yes."
+            , frExpected = Just "1b"
+            , frAnswer = Just "(,1)~(,1)"
+            , frHint = Just "Match wants the same shape on both sides. The left side is an atom; the right side is a list of one."
+            , frNotice = Just "`1~(,1)` is 0b: an atom is not a one-item vector. Most verbs accept an atom where a list is wanted - match is not one of them."
+            , frMayFail = True
+            }
+        ]
     ]
 
 firstFrame :: Maybe (Lesson, Frame)
@@ -302,6 +358,7 @@ blank n title body =
         , frAnswer = Nothing
         , frHint = Nothing
         , frNotice = Nothing
+        , frMayFail = False
         }
 
 -- | The Guide page at one frame.

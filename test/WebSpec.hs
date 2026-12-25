@@ -1,16 +1,20 @@
 module WebSpec (spec, withWebApp, postForm, bodyOf, getHx) where
 
 import Array.Error
+import Array.Eval (prelude)
+import Array.Prim (prims)
 import Array.Sample
 import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Value
 import Control.Concurrent.Async (mapConcurrently_)
 import Control.Exception (AsyncException (..), evaluate, throwIO)
-import Control.Monad (forM_)
+import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
+import Data.Map.Strict qualified as M
+import Data.Maybe (maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -20,6 +24,9 @@ import Network.HTTP.Types (methodGet, methodPost)
 import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
+import Web.Coach (Advice (..), coach)
+import Web.Explore (Experiment (..), experiments, fillWith)
+import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons)
 import Web.Pages (MapEntry (..), booksSnippets, chapterMap, examples, quickStartProgram, quickStartSnippets)
 import Web.Server
@@ -201,7 +208,10 @@ spec = do
             mapM_ (`has` r) ["id=\"examples\"", "Simulated auctions", "rand[7;500]"]
             let (_, afterResult) = T.breakOn "id=\"result\"" (bodyOf r)
                 resultPanel = T.take 400 afterResult
-            liftIO (resultPanel `shouldSatisfy` (not . T.isInfixOf "data-expr"))
+            -- the examples stay outside the panel a result replaces; the
+            -- fresh page's first-step invitation lives there by design, and
+            -- a run replaces it
+            liftIO (resultPanel `shouldSatisfy` (not . T.isInfixOf "example-item"))
             has "Ciphers" r
             has "Harmony" r
             -- the examples sit in the side column, ahead of the history, so a long result cannot push them away
@@ -251,6 +261,195 @@ spec = do
         it "offers to play the steps" $ eval' "2*3+4" >>= has "play-steps"
 
         it "draws a turtle's path" $ eval' "turtle 4#90" >>= has "\"kind\":\"turtle\""
+
+    -- The word panel: the reference beside the console. Every name it lists
+    -- must exist, and every value it quotes must be the value the example
+    -- gives — a quoted value is a claim.
+    describe "the word panel's names" $
+        it "are all defined in the evaluator" $ do
+            let known = M.keys prims <> map fst prelude <> adverbs <> queryWords
+            forM_ glossary $ \e ->
+                unless (wName e `elem` known) $
+                    expectationFailure (T.unpack (wName e <> " is named by the panel but not defined in the evaluator"))
+
+    describe "the word panel" $
+        withState webApp $ do
+            it "sits under the glyphs, filterable, with the vocabulary to hand" $ do
+                r <- getHx "/console"
+                mapM_ (`has` r) ["id=\"words\"", "word-filter", "word-row", "grad", "lsq", "trans", "dropout", "value", "select", "filter the words"]
+                let body = bodyOf r
+                liftIO $
+                    T.length (fst (T.breakOn "Glyphs" body))
+                        `shouldSatisfy` (< T.length (fst (T.breakOn "id=\"words\"" body)))
+
+            it "runs every example and matches the value it quotes" $ do
+                app <- getState
+                liftIO $ forM_ glossary $ \e -> do
+                    (r, _) <- evalLocked app (wTry e)
+                    case r of
+                        Left failure -> expectationFailure (T.unpack ("the example for " <> wName e <> " failed: " <> wTry e <> " gave " <> renderError failure))
+                        Right v -> do
+                            (w, _) <- evalLocked app (wGives e)
+                            case w of
+                                Left failure -> expectationFailure (T.unpack ("the quoted value for " <> wName e <> " does not run: " <> wGives e <> " gave " <> renderError failure))
+                                Right target ->
+                                    unless (matchValue v target) $
+                                        expectationFailure (T.unpack (wName e <> ": " <> wTry e <> " gave " <> renderValue v <> ", but the panel quotes " <> wGives e <> " (" <> renderValue target <> ")"))
+
+    -- Error coaching: a coaching line under the error, for the shapes the
+    -- project is sure about, and never instead of the error itself.
+    describe "error coaching" $
+        withState webApp $ do
+            it "suggests the nearest word for a mistyped name" $ do
+                r <- eval' "flor 2.5"
+                mapM_ (`has` r) ["Did you mean", ">floor</code>", "not defined"]
+            it "says how to define a name when nothing is near" $
+                eval' "zzzq 1" >>= has "name: expression"
+            it "points at the store when a from-name is missing" $ do
+                r <- eval' "select from nosuchtable"
+                has "No table called" r
+                has "not defined" r
+            it "explains a lambda's arity" $ do
+                r <- eval' "{[x;y] x+y} 1"
+                mapM_ (`has` r) ["x, y, z", "takes 2 arguments, given 1"]
+            it "says a verb takes one argument, or two with one on each side" $ do
+                r <- eval' "+[1;2;3]"
+                has "one on each side" r
+            it "explains a shape mismatch" $ do
+                r <- eval' "1 2 3+1 2"
+                mapM_ (`has` r) ["same length", "3 against 2"]
+            it "keeps each's sides in step" $ eval' "1 2 +'1 2 3" >>= has "Each wants both sides the same length"
+            it "says what mm wants" $ eval' "1 2 mm 1 2 3.0" >>= has "inner sizes"
+            it "says what reshape wants" $ eval' "2 3 reshape til 5" >>= has "multiplied"
+            it "points at where for a text index" $ eval' "1 2 3@\"a\"" >>= has "Indexes are whole numbers"
+            it "says an index is not a comparison" $ eval' "w: 100 200 300; w@0<150" >>= has "Say the index first"
+            it "warns about the minus after a word" $ do
+                _ <- eval' "x: 2.0"
+                r <- eval' "exp -x"
+                mapM_ (`has` r) ["function against float", "use the word", ">neg</code>"]
+            it "coaches a query that lost its shape" $ eval' "select 2" >>= has "from names the table"
+            it "coaches a definition waiting for its expression" $ eval' "t:" >>= has "after the colon"
+            it "coaches a text left open" $ eval' "\"abc" >>= has "double quote"
+            it "leaves unusual errors alone" $ eval' "1+\"a\"" >>= lacks "coach-note"
+            it "every line the coach offers runs" $ do
+                app <- getState
+                let failures =
+                        [ ("flor 2.5", err NameErr "flor is not defined")
+                        , ("zzzq 1", err NameErr "zzzq is not defined")
+                        , ("select from nosuchtable", err NameErr "nosuchtable is not defined")
+                        , ("{[x;y] x+y} 1", err RankErr "{}: takes 2 arguments, given 1")
+                        , ("+[1;2;3]", err RankErr "+: takes one or two arguments")
+                        , ("1 2 3+1 2", err LengthErr "+: 3 against 2")
+                        , ("1 2 +'1 2 3", err LengthErr "': 2 against 3")
+                        , ("1 2 mm 1 2 3.0", err LengthErr "mm: 2 against 3")
+                        , ("2 3 reshape til 5", err LengthErr "reshape: 6 against 5")
+                        , ("1 2 3@\"a\"", err TypeErr "@: ints indexed by text")
+                        , ("w@0<150", err TypeErr "@: ints indexed by boolean")
+                        , ("exp -x", err TypeErr "-: function against float")
+                        , ("select 2", err ParseErr "unexpected end of input; expecting \"by\", ''', ',', '/', '[', '\\', or from")
+                        , ("t:", err ParseErr "unexpected end of input; expecting '(', '{', literal, name, or verb")
+                        , ("\"abc", err ParseErr "unexpected end of input; expecting '\"' or '\\'")
+                        ]
+                liftIO $ forM_ failures $ \(src, e) ->
+                    forM_ (maybeToList (coach src e)) $ \a ->
+                        forM_ (adviceTry a) $ \line -> do
+                            (r, _) <- evalLocked app line
+                            case r of
+                                Left err2 -> expectationFailure (T.unpack ("the coach's try line " <> line <> " failed: " <> renderError err2))
+                                Right _ -> pure ()
+
+    -- The limits' coaching is pure, so it is said without a console.
+    describe "what the coach says about a limit" $ do
+        it "says what running out of time means" $
+            case coach "" (err LimitErr "took longer than 10 seconds") of
+                Just a -> adviceLine a `shouldSatisfy` T.isInfixOf "time limit"
+                Nothing -> expectationFailure "no coaching for running out of time"
+        it "says what a wide point means to grad" $
+            case coach "grad[{+/x*x};til 20000]" (err LimitErr "grad: more than 10,000 numbers to vary") of
+                Just a -> adviceLine a `shouldSatisfy` T.isInfixOf "derive the slope by hand"
+                Nothing -> expectationFailure "no coaching for a wide point"
+
+    -- The console's first steps: an invitation on a fresh page, and a way to
+    -- keep or send a line once it is worth keeping.
+    describe "the console's first steps" $
+        withState webApp $ do
+            it "invites a first run on a fresh console" $ do
+                r <- getHx "/console"
+                mapM_ (`has` r) ["First steps", "data-expr=\"2*3+4\"", "data-expr=\"1 2 3+10\"", "Take the Guide"]
+            it "keeps the invitation quiet once something has run" $ do
+                _ <- eval' "1+1"
+                h <- getHx "/console"
+                lacks "First steps" h
+                has "Results appear here" h
+            it "steps aside when a line is already waiting" $
+                getHx "/console?expr=1+1" >>= lacks "First steps"
+            it "offers to share the line and save it as a script" $ do
+                r <- getHx "/console?expr=a%0A1%20%2B%202"
+                mapM_ (`has` r) ["data-share", "data-download"]
+                -- the rendered share link carries the text, encoded
+                has "console?expr=a%0A1%20%2B%202" r
+
+    -- The microworld: experiments with named knobs, and a worksheet of
+    -- cells, each its own fresh session. Nothing here touches the console.
+    describe "the explore page" $
+        withState sampleApp $ do
+            it "is in the nav, with its experiments and its worksheet" $ do
+                nav <- get "/console"
+                has "href=\"/explore\"" nav
+                r <- getHx "/explore"
+                mapM_
+                    (`has` r)
+                    [ "Explore"
+                    , "Experiments"
+                    , "The worksheet"
+                    , "Add a cell"
+                    , "Save as script"
+                    , "id=\"cell-template\""
+                    , "Watch the loss fall"
+                    , "The turtle&#39;s turns"
+                    , "Smoothing a walk"
+                    , "Dropout&#39;s zeroes"
+                    , "The what-if, as a knob"
+                    , "data-template=\"o: {[x] +/x*x}; o&#39;{x-"
+                    , "type=\"range\""
+                    ]
+            it "runs every experiment at its default and at an alternate" $ do
+                app <- getState
+                let alternates =
+                        [ ("x-descent", [("alpha", "0.04"), ("steps", "100")])
+                        , ("x-turtle", [("turns", "12"), ("angle", "30")])
+                        , ("x-mavg", [("n", "5")])
+                        , ("x-dropout", [("p", "0.0")])
+                        , ("x-shade", [("cut", "0.25")])
+                        ]
+                liftIO $
+                    forM_ experiments $ \x ->
+                        forM_ ([[]] <> [alts | (name, alts) <- alternates, name == xId x]) $ \alts -> do
+                            (r, _) <- evalLocked app (fillWith x alts)
+                            case r of
+                                Left failure -> expectationFailure (T.unpack (xId x <> " failed on " <> fillWith x alts <> ": " <> renderError failure))
+                                Right _ -> pure ()
+            it "shows its sliders at the documented defaults" $ do
+                r <- getHx "/explore"
+                mapM_ (`has` r) ["value=\"0.01\"", "value=\"89\"", "value=\"25\"", "data-knob=\"cut\""]
+            it "runs a cell in a fresh session and keeps the console clean" $ do
+                _ <- postForm "/explore/run" [("expr", "n: 5"), ("scope", "c1")]
+                eval' "n" >>= has "not defined"
+                h <- getHx "/console"
+                lacks "data-expr=\"n: 5\"" h
+            it "keeps one cell's names out of the next" $ do
+                _ <- postForm "/explore/run" [("expr", "q1: 2"), ("scope", "c1")]
+                r <- postForm "/explore/run" [("expr", "q1"), ("scope", "c2")]
+                has "not defined" r
+            it "answers with a chart under the cell's own scope" $ do
+                r <- postForm "/explore/run" [("expr", "1 2 3"), ("scope", "c7")]
+                mapM_ (`has` r) ["id=\"chart-c7\"", "data-scope=\"c7\"", "renderChart('chart-c7'"]
+            it "believes a scope only as far as it is a plain word" $
+                postForm "/explore/run" [("expr", "1+1"), ("scope", "../../evil")] >>= has "data-scope=\"evil\""
+            it "serves the wrong turns as a lesson" $ do
+                r <- get "/guide/6/1"
+                has "swallowed by a product" r
+                get "/guide/6/5" >>= has "atom is not a one-item vector"
 
     describe "guarded" $
         it "keeps an unexpected exception as a reported failure" $ do
@@ -416,7 +615,9 @@ spec = do
                     let fields = [("lesson", T.pack (show (leNo l))), ("frame", T.pack (show (frNo f)))]
                     run <- postForm "/guide/check" (fields <> [("expr", frExpr f)])
                     has "data-guide-verdict" run
-                    lacks "data-guide-verdict=\"error\"" run
+                    -- a wrong turn is met on purpose: its opening line may
+                    -- fail, and the lesson is in the fixing
+                    unless (frMayFail f) $ lacks "data-guide-verdict=\"error\"" run
                     case frAnswer f of
                         Just ans -> do
                             ok <- postForm "/guide/check" (fields <> [("expr", ans)])

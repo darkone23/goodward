@@ -34,6 +34,7 @@ import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
 import Web.Assets
+import Web.Glossary (wordPanel)
 import Web.Render
 
 -- | An htmx attribute.
@@ -66,7 +67,7 @@ page version path view =
                     a_ [href_ "/console", class_ "text-lg font-medium text-gray-900"] "Goodward"
                     span_ [class_ "ml-3 inline-flex rounded px-2 text-xs bg-muted-50 text-muted-500"] "local"
                     nav_ [class_ "ml-auto flex"] $
-                        forM_ [("/console", "Console"), ("/start", "Quick start"), ("/guide", "Guide"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
+                        forM_ [("/console", "Console"), ("/explore", "Explore"), ("/start", "Quick start"), ("/guide", "Guide"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
                             a_
                                 [ href_ href
                                 , hx "get" href
@@ -318,7 +319,7 @@ consoleView prefill history = do
             ]
             (toHtml prefill)
         div_ [class_ "mt-2 flex items-center"] $ do
-            button_ [type_ "submit", class_ "bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Run"
+            button_ [type_ "submit", class_ "run-btn bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Run"
             span_ [class_ "ml-3 text-xs text-gray-500"] $ do
                 kbd_ "⌘"
                 " or "
@@ -336,10 +337,27 @@ consoleView prefill history = do
                 , class_ "ml-auto text-xs text-accent-600 hover:text-accent-700 hover:underline"
                 ]
                 "New here? Try the Guide →"
+        div_ [class_ "mt-2 flex items-center gap-4 text-xs"] $ do
+            a_
+                [ href_ (consoleLink prefill)
+                , attr "data-share" ""
+                , title_ "Copy a link that opens the console with this line"
+                , class_ "text-gray-500 hover:text-accent-600 hover:underline"
+                ]
+                "Copy link"
+            button_
+                [ type_ "button"
+                , attr "data-download" ""
+                , title_ "Save these lines as a script file, one statement a line"
+                , class_ "text-gray-500 hover:text-accent-600 hover:underline"
+                ]
+                "Download as script"
     div_ [class_ "console-grid"] $ do
         div_ $ do
             div_ [id_ "result"] $
-                card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the list.")
+                if null history && T.null (T.strip prefill)
+                    then emptyState
+                    else card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the list.")
         div_ $ do
             -- The examples lead the side column: a result replaces only the
             -- panel on the left, however long it is, and these stay in view.
@@ -372,6 +390,43 @@ consoleView prefill history = do
                         " scan, "
                         code_ [class_ "mono"] "f'"
                         " each."
+            wordPanel
+
+{- | The invitation a fresh console shows in place of an empty result panel:
+three first steps, each one click. Once something has run, the plain
+placeholder comes back — the invitation is for first contact only.
+-}
+emptyState :: Html ()
+emptyState =
+    card $ do
+        p_ [class_ "text-sm text-gray-500"] "Results appear here."
+        p_ [class_ "text-sm text-gray-700 mt-3 font-medium"] "First steps:"
+        ol_ [class_ "mt-2 ml-5 text-sm text-gray-700 list-decimal space-y-2"] $ do
+            li_ $ do
+                "It reads right to left: "
+                starter "2*3+4"
+            li_ $ do
+                "One verb, a whole list at once: "
+                starter "1 2 3+10"
+            li_ $
+                a_
+                    [ href_ "/guide"
+                    , hx "get" "/guide"
+                    , hx "target" "#view"
+                    , hx "push-url" "true"
+                    , class_ "text-accent-600 hover:text-accent-700 hover:underline"
+                    ]
+                    "Take the Guide — five small lessons you type into"
+  where
+    starter :: Text -> Html ()
+    starter src =
+        button_
+            [ type_ "button"
+            , attr "data-expr" src
+            , title_ src
+            , class_ "mono mx-1 rounded border border-gray-200 px-1.5 py-0.5 text-xs text-gray-700 hover:border-accent-500 hover:text-accent-600"
+            ]
+            (toHtml src)
 
 {- | What was run, newest first. With the flag set it replaces the panel
 already on the page (an htmx out-of-band swap).

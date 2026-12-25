@@ -30,16 +30,213 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// A history entry or an example: put it in the input and run it.
+// A history entry or an example: put it in the input and run it. The
+// console's input is #expr; the Guide edits #guide-expr and a puzzle
+// answers in #answer, and a suggestion should land wherever the reader is.
 document.addEventListener('click', (e) => {
   const item = e.target.closest('[data-expr]');
   if (!item) return;
-  const input = document.querySelector('#expr');
+  const input = document.querySelector('#expr') || document.querySelector('#guide-expr') || document.querySelector('#answer');
   if (!input) return;
   input.value = item.dataset.expr;
   input.rows = Math.max(3, item.dataset.expr.split('\n').length);
   input.focus();
   if (item.dataset.run !== 'no') input.form.requestSubmit();
+});
+
+// The word panel beside the console: typing in its filter hides the words
+// that do not match, by name, kind, meaning or example.
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('.word-filter')) return;
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.word-row').forEach((row) => {
+    row.style.display = q === '' || (row.dataset.words || '').includes(q) ? '' : 'none';
+  });
+});
+
+// Share and keep a line: copy a link that reopens the console with the text
+// in the input, or download the text as a script file (one statement a
+// line, which is the script format already).
+document.addEventListener('click', async (e) => {
+  const share = e.target.closest('[data-share]');
+  if (share) {
+    e.preventDefault();
+    const input = document.querySelector('#expr');
+    const url = '/console?expr=' + encodeURIComponent(input ? input.value : '');
+    const ok = await copyText(url);
+    showNote(ok ? 'Link copied. It opens the console with this line.' : 'Could not copy; the link is ' + url);
+    return;
+  }
+  const dl = e.target.closest('[data-download]');
+  if (!dl) return;
+  const input = document.querySelector('#expr');
+  if (!input || input.value.trim() === '') {
+    showNote('Nothing to save yet.');
+    return;
+  }
+  const blob = new Blob([input.value], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'goodward-script.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (err) {
+    // The console is plain http, where there is no clipboard permission to
+    // ask for; select-and-copy instead.
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e2) {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+}
+
+// A quiet note, for good news; the error toast keeps its own colours.
+function showNote(text) {
+  const el = document.createElement('div');
+  el.className = 'toast bg-white text-gray-700 border rounded px-4 py-2 text-sm shadow';
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ---- Explore: the worksheet and the experiments ----------------------------
+
+// The worksheet's cells are added, removed and saved entirely in the page:
+// each cell posts its own text, so the server holds no worksheet state.
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#add-cell')) {
+    const sheet = document.getElementById('sheet');
+    const tmpl = document.getElementById('cell-template');
+    if (!sheet || !tmpl) return;
+    const n = (+sheet.dataset.cellCount || 0) + 1;
+    sheet.dataset.cellCount = n;
+    const node = tmpl.innerHTML.replaceAll('@@CELL@@', 'c' + n);
+    sheet.insertAdjacentHTML('beforeend', node);
+    const added = sheet.lastElementChild;
+    const ta = added && added.querySelector('textarea');
+    if (ta) ta.focus();
+    return;
+  }
+  const remove = e.target.closest('.cell-remove');
+  if (remove) {
+    remove.closest('.cell').remove();
+    return;
+  }
+  const save = e.target.closest('[data-save-sheet]');
+  if (!save) return;
+  const cells = document.querySelectorAll('#sheet .cell');
+  const lines = [...cells].map((c) => c.querySelector('textarea').value);
+  const text = lines.join('\n').replace(/\n+$/, '\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'goodward-worksheet.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// An experiment's knob: the constant made into a variable. Moving one
+// rewrites the line from the card's template and answers as it moves, on a
+// short clock, in a fresh session that keeps nothing.
+document.addEventListener('input', (e) => {
+  const knob = e.target.closest('input[data-knob]');
+  if (!knob) return;
+  const card = knob.closest('.experiment');
+  if (!card) return;
+  const shown = card.querySelector('.knob-value[data-knob="' + knob.dataset.knob + '"]');
+  const step = knob.step || '1';
+  const decimals = (String(step).split('.')[1] || '').length;
+  const text = Number(knob.value).toFixed(decimals);
+  if (shown) shown.textContent = text;
+  clearTimeout(card._knobTimer);
+  card._knobTimer = setTimeout(() => runExperiment(card), 250);
+});
+
+// The line of an experiment as its knobs stand, and the run of it.
+function knobLine(card) {
+  const knobs = {};
+  card.querySelectorAll('input[data-knob]').forEach((k) => {
+    const step = k.step || '1';
+    const decimals = (String(step).split('.')[1] || '').length;
+    knobs[k.dataset.knob] = Number(k.value).toFixed(decimals);
+  });
+  return card.dataset.template.replace(/\{\{(\w+)\}\}/g, (m, name) => (name in knobs ? knobs[name] : m));
+}
+
+async function runExperiment(card) {
+  const expr = knobLine(card);
+  const shown = card.querySelector('.mono.text-xs'); // the line, kept legible beside the knobs
+  if (shown) shown.textContent = expr;
+  const scope = card.dataset.exp || '';
+  const params = new URLSearchParams({ expr, scope });
+  try {
+    const resp = await fetch('/explore/run', {
+      method: 'POST',
+      headers: { 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+    const text = await resp.text();
+    const panel = card.querySelector('.cell-result');
+    if (!panel) return;
+    panel.innerHTML = text;
+    activateScripts(panel);
+  } catch (err) { /* the last answer stays until the server answers again */ }
+}
+
+// The scrub chips: a number a hand can drag, and now a number a keyboard
+// can move too. Arrow keys step it by what its decimals say, with Shift for
+// the fine step, the same rule the drag follows. The first keypress pins
+// the line the rewrites start from, so every step replaces the same spot;
+// leaving the chip forgets the pin.
+document.addEventListener('keydown', (e) => {
+  const chip = e.target.closest('.scrub');
+  if (!chip || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  const input = document.querySelector('#expr');
+  if (!input) return;
+  e.preventDefault();
+  if (chip.dataset.orig === undefined) {
+    chip.dataset.orig = input.value;
+    chip.dataset.origTok = chip.dataset.tok;
+    chip.dataset.val = chip.dataset.tok;
+  }
+  const frac = chip.dataset.origTok.includes('.') ? chip.dataset.origTok.split('.')[1].length : 0;
+  const step = Math.pow(10, -frac) * (e.shiftKey ? 0.1 : 1);
+  const dir = e.key === 'ArrowRight' ? 1 : -1;
+  const next = Math.round((parseFloat(chip.dataset.val) + dir * step) / step) * step;
+  const text = fmtNumber(next, frac);
+  const shown = chip.querySelector('.scrub-value');
+  if (shown) shown.textContent = text;
+  chip.dataset.val = text;
+  input.value = replaceNth(chip.dataset.orig, chip.dataset.origTok, +chip.dataset.nth, text);
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(sendPreview, 350);
+});
+document.addEventListener('focusout', (e) => {
+  if (e.target.matches && e.target.matches('.scrub')) {
+    delete e.target.dataset.orig;
+    delete e.target.dataset.origTok;
+    delete e.target.dataset.val;
+  }
 });
 
 // Draw the chart described by a JSON blob into an element. Called by the
@@ -136,8 +333,9 @@ function drawSpec(elId, spec, animate) {
       xAxis: axis(cx), yAxis: axis(cy),
       series: [{ type: 'line', data, showSymbol: false, lineStyle: { color: orange, width: 1.5 } }],
     });
-    // the path appears in the order the turtle walked it
-    if (data.length > 2) {
+    // the path appears in the order the turtle walked it — unless a hand
+    // has asked for less motion, in which case the whole path arrives at once
+    if (data.length > 2 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const per = Math.ceil(data.length / Math.min(60, data.length));
       let shown = 2;
       const reveal = () => {
@@ -245,7 +443,8 @@ document.addEventListener('pointermove', (e) => {
   if (next === scrub.last) return;
   scrub.last = next;
   const text = fmtNumber(next, scrub.frac);
-  scrub.chip.textContent = text;
+  const shown = scrub.chip.querySelector('.scrub-value');
+  if (shown) shown.textContent = text;
   scrub.input.value = replaceNth(scrub.orig, scrub.tok, scrub.nth, text);
   clearTimeout(previewTimer);
   previewTimer = setTimeout(sendPreview, 80);
@@ -268,20 +467,23 @@ function replaceNth(text, tok, nth, sub) {
 }
 
 // Play the steps: walk the evaluation the way it happened, lighting each
-// application and redrawing the chart from each value along the way.
+// application and redrawing the chart from each value along the way. The
+// console, a Guide frame and a worksheet cell each have their own scope
+// box, so every result plays its own steps into its own chart.
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('#play-steps')) return;
-  const node = document.getElementById('steps-data');
-  const panel = node && node.closest('#result, #guide-result');
-  if (!node || !panel) return;
+  if (!e.target.closest('.play-steps')) return;
+  const box = e.target.closest('[data-scope]');
+  const node = box && box.querySelector('script.steps-data');
+  if (!box || !node) return;
   const steps = JSON.parse(node.textContent);
-  const rows = panel.querySelectorAll('.step-row');
+  const rows = box.querySelectorAll('.step-row');
+  const chartEl = box.querySelector('.chart-box');
   let i = 0;
   const tick = () => {
     rows.forEach((r) => r.classList.remove('step-current'));
     if (i >= steps.length) return;
     if (rows[i]) rows[i].classList.add('step-current');
-    if (steps[i].chart && document.getElementById('chart')) drawSpec('chart', steps[i].chart, true);
+    if (steps[i].chart && chartEl) drawSpec(chartEl.id, steps[i].chart, true);
     i++;
     setTimeout(tick, 400);
   };

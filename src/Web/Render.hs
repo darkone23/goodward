@@ -1,6 +1,8 @@
 -- | Values as HTML, and the data for a chart when a value suits one.
 module Web.Render (
     renderResult,
+    renderResultScoped,
+    scopedId,
     renderErrorCard,
     renderPreviewCard,
     previewNote,
@@ -11,6 +13,7 @@ module Web.Render (
     thousands,
     displayLimit,
     chartLimit,
+    codeSpans,
 ) where
 
 import Array.Error
@@ -28,6 +31,11 @@ import Data.Vector qualified as V
 import Data.Vector.Unboxed qualified as U
 import Lucid
 import Lucid.Base (makeAttributes)
+import Web.Coach (Advice (..), coach)
+
+-- | An HTML attribute, the way the pages write them.
+attr :: Text -> Text -> Attributes
+attr = makeAttributes
 
 -- | Rows or items shown before the rest are summarised.
 displayLimit :: Int
@@ -75,35 +83,51 @@ chartJson c = A.object ["kind" .= chartKind c, "name" .= chartName c, "labels" .
 long it took.
 -}
 renderResult :: Value -> Double -> [(Text, Value)] -> Html ()
-renderResult v ms steps =
-    div_ [class_ "bg-white rounded-lg shadow p-4"] $ do
+renderResult = renderResultScoped ""
+
+{- | The same, in a scope: every element id the fragment carries is
+suffixed, so a page can hold several results — a worksheet's cells, the
+experiments' cards — each with its own chart and its own steps that play.
+The empty scope is the console's own.
+-}
+renderResultScoped :: Text -> Value -> Double -> [(Text, Value)] -> Html ()
+renderResultScoped scope v ms steps =
+    div_ ([class_ "bg-white rounded-lg shadow p-4", attr "data-scope" scope] <> [id_ ("result" <> scope) | not (T.null scope)]) $ do
         valueHtml v
         forM_ (chartFor v) $ \c -> do
-            div_ [id_ "chart", class_ "mt-4", style_ ("height: " <> chartHeight c <> "px")] mempty
+            div_ [id_ (scopedId "chart" scope), class_ "chart-box mt-4", style_ ("height: " <> chartHeight c <> "px")] mempty
             forM_ (chartNote c) (p_ [class_ "text-xs text-gray-500 mt-1"] . toHtml)
-            script_ [id_ "chart-data", type_ "application/json"] (jsonForScript (chartJson c))
-            script_ ("renderChart('chart', 'chart-data');" :: Text)
+            script_ [id_ (scopedId "chart-data" scope), type_ "application/json"] (jsonForScript (chartJson c))
+            script_ ("renderChart('" <> scopedId "chart" scope <> "', '" <> scopedId "chart-data" scope <> "');" :: Text)
         p_ [class_ "text-xs text-gray-500 mt-3"] (toHtml (shapeLine v <> " · " <> T.pack (show (round ms :: Int)) <> " ms"))
-        stepsHtml steps
+        stepsHtml scope steps
+
+{- | An element id inside a scope: @chart@ and scope @c3@ give
+@chart-c3@; the console's own empty scope keeps the bare name. The scope
+is trusted only as far as it is a plain word — the server refuses
+anything else before it reaches here.
+-}
+scopedId :: Text -> Text -> Text
+scopedId base scope = if T.null scope then base else base <> "-" <> scope
 
 {- | How the expression was worked out: each application it made, in the
 order it happened, with what it gave. Shown folded away, and only when there
 is more than one step to see.
 -}
-stepsHtml :: [(Text, Value)] -> Html ()
-stepsHtml steps =
+stepsHtml :: Text -> [(Text, Value)] -> Html ()
+stepsHtml scope steps =
     when (length steps > 1) $
         details_ [class_ "mt-3 steps"] $ do
             summary_ [class_ "text-sm text-gray-500 hover:text-gray-900"] (toHtml ("Steps, right to left (" <> T.pack (show (length steps)) <> ")"))
             div_ [class_ "flex justify-end"] $
-                button_ [type_ "button", id_ "play-steps", class_ "text-xs text-accent-600 hover:underline"] "Play the steps"
+                button_ [type_ "button", class_ "play-steps text-xs text-accent-600 hover:underline"] "Play the steps"
             table_ [class_ "text-sm mt-2"] $
                 tbody_ $
                     forM_ (zip [1 :: Int ..] steps) $ \(i, (src, val)) -> tr_ [class_ "border-b border-gray-100 step-row"] $ do
                         td_ [class_ "pr-3 py-1 text-gray-500 tabular-nums"] (toHtml (show i))
                         td_ [class_ "pr-3 py-1 mono text-gray-700"] (toHtml src)
                         td_ [class_ "py-1 mono text-gray-900"] (toHtml (stepValue val))
-            script_ [id_ "steps-data", type_ "application/json"] (jsonForScript (A.toJSON (map stepOf steps)))
+            script_ [id_ (scopedId "steps-data" scope), type_ "application/json", class_ "steps-data"] (jsonForScript (A.toJSON (map stepOf steps)))
   where
     stepOf (src, val) = A.object ["expr" .= src, "chart" .= fromMaybe A.Null (chartSpec val)]
     stepValue val = case val of
@@ -128,7 +152,8 @@ renderPreviewCard _src e =
         span_ [class_ "inline-flex rounded px-2 text-xs font-medium bg-gray-100 text-gray-500"] (toHtml ("preview · " <> kindName (errKind e)))
         p_ [class_ "mono text-sm text-gray-600 mt-2 value-wrap"] (toHtml (errMessage e))
 
-{- | The numbers the line was written with, as chips a hand can drag. A drag
+{- | The numbers the line was written with, as chips a hand can drag — or a
+keyboard can step, with the arrow keys, Shift for the fine step. A drag
 rewrites the line in the console; the value and the chart follow while it
 moves, and letting go keeps the change like any run.
 -}
@@ -143,12 +168,14 @@ scrubRow src =
                     , class_ "scrub mono text-sm"
                     , attr "data-tok" tok
                     , attr "data-nth" (T.pack (show nth))
-                    , title_ "drag sideways to change this number; the console follows"
+                    , title_ "drag sideways, or use the arrow keys — Shift steps finely"
+                    , attr "aria-label" ("the number " <> tok <> ", draggable or arrow-key adjustable")
                     ]
-                    (toHtml tok)
+                    $ do
+                        span_ [class_ "scrub-grip"] "⇔"
+                        span_ [class_ "scrub-value"] (toHtml tok)
   where
     picks = take 8 (sourceNumbers src)
-    attr = makeAttributes
 
 renderErrorCard :: Text -> EvalError -> Html ()
 renderErrorCard src e =
@@ -158,10 +185,29 @@ renderErrorCard src e =
         forM_ (errPos e) $ \pos ->
             when (errKind e == ParseErr && not (T.null (T.strip src))) $
                 pre_ [class_ "mono text-sm text-gray-500 mt-2"] (toHtml (upToErrorLine pos <> "\n" <> T.replicate (caretColumn pos) " " <> "^"))
+        forM_ (coach src e) $ \a ->
+            div_ [class_ "coach-note mt-3 border-t border-gray-100 pt-3 text-sm text-gray-700"] $ do
+                p_ (codeSpans (adviceLine a))
+                forM_ (adviceTry a) $ \line ->
+                    button_
+                        [ type_ "button"
+                        , makeAttributes "data-expr" line
+                        , title_ line
+                        , class_ "mono text-xs text-accent-600 hover:text-accent-700 hover:underline mt-1"
+                        ]
+                        (toHtml ("try: " <> line))
   where
     -- the caret sits under the offending character of the line it is on
     upToErrorLine pos = let (before, after) = T.splitAt pos src in before <> T.takeWhile (/= '\n') after
     caretColumn pos = T.length (T.takeWhileEnd (/= '\n') (T.take pos src))
+
+{- | Prose with @`code`@ spans: the text between backticks is shown as code,
+the rest as text. The coaching lines, the Guide and the pages all speak this
+way.
+-}
+codeSpans :: Text -> Html ()
+codeSpans t =
+    sequence_ [if odd i then code_ [class_ "mono text-gray-900"] (toHtml piece) else toHtml piece | (i, piece) <- zip [0 :: Int ..] (T.splitOn "`" t)]
 
 atomCell :: Value -> Html ()
 atomCell v
