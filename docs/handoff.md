@@ -2,15 +2,15 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (369 test examples, 232 conformance checks), `grad` is
+proves all of it (371 test examples, 232 conformance checks), `grad` is
 exact, the study companion is in, and the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
 starts in one click, `/explore` is a microworld — experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
 language met on purpose as Guide lesson 6, the Guide now remembers
-which frames have said yes, and a lesson can be written as a text file
-whose first copy, A series of integers, teaches the famous sequences** —
+which frames have said yes, and the first standalone lesson written as
+text, A series of integers, teaches the famous sequences** —
 and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the teaching surfaces are described in
@@ -269,6 +269,23 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The chart's axes learned their place (26 December, after a maths
+  friend read the page).** Two remarks, both right: the x axis carried
+  ordinals where a function's inputs belong, and the descent's answer
+  `0.3641697 0.3641697` drew as a horizontal line — nothing like a walk.
+  The answer is a convention and a pair of frames: a **list of
+  two-number vectors is a list of points**, drawn as a path, y against x
+  on real value axes (`Web.Render`'s chartFor, the JS `path` branch); the
+  Guide's descent frames now teach fold-against-scan — the fold gives
+  where the walk ended, the scan `{...}\\[50;1.0 1.0]` keeps every step
+  and the chart draws the walk from 1 1 toward 0 0; and the series
+  lesson gained *A function, drawn*, the parabola `{x,x*x}'x` plotted
+  through its own inputs, its want built the other way round through
+  reshape and trans (proved in a probe file first — which also caught
+  `{y,y*y}'x` taking two arguments, learnable 18 again). And the
+  real-pixel checks now **yield to a running console's lock** instead of
+  failing: `verify` runs while the console serves. The test suite is 371
+  examples.
 - **Lessons as text files, and the first standalone lesson (26
   December).** `Web.LessonFile` parses `examples/guide/*.txt` into the
   Guide's own frames: a lesson is `# 7: A title`, a frame is
