@@ -1,12 +1,16 @@
 # Handoff
 
-Written 23 December 2026; brought current 25 December, for whoever picks
+Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it, `grad` is exact, the foundation is shored up (zero
-warnings, the tailnet binding, an optional token, contained exceptions),
-and the study companion is in: the Books page is a chapter map, the trig
-words are in, and the Gann and Boas companions are checked files** — and
-the remaining work is listed at the bottom in the order I would do it.
+proves all of it (353 test examples, 232 conformance checks), `grad` is
+exact, the study companion is in, and the teaching surfaces grew: the
+console now carries a word panel and error coaching, a fresh console
+starts in one click, and `/explore` is a microworld — experiments with
+named knobs over a worksheet of cells, with the wrong turns of the
+language met on purpose as Guide lesson 6** — and the remaining work is
+listed at the bottom in the order I would do it. The day's design note is
+`docs/microworld.md`; the teaching surfaces are described in
+`docs/teaching.md`.
 
 ## The study companion (25 December)
 
@@ -100,12 +104,22 @@ way the wishlist asked, plus the first slice of item 12's print sheet:
   the chrome and the side panels step aside, so Quick start, the Guide and
   the Books page print as text for a room without screens.
 
+And one fix the coach earned on the way: the `data-expr` click handler
+knew only `#expr`, the console's input, so a suggestion clicked on the
+Guide or a puzzle page did nothing. It now lands wherever the reader is —
+`#expr`, `#guide-expr`, or a puzzle's `#answer` — and runs it. (The test
+that caught it also caught the coach's own first try line: `avg: …` as an
+example of defining a name is refused, because `avg` is a word of the
+language; the example is `rate: …` now.)
+
+The test suite was 344 examples at this point; `just verify` was green.
+
 ## The microworld (26 December, later the same day)
 
 The teaching-side brief grew: a holistic learning environment in Papert's
 sense. `docs/microworld.md` is the design note — Papert's object-to-think-
 with, Resnick's wide walls, Victor's "start constant, then vary", distilled
-against what the project already had. Three things landed from it:
+against what the project already had. Four things landed from it:
 
 - **`/explore` (`src/Web/Explore.hs`, nav: Explore)** — the microworld
   page. Five **experiments** with named knobs (descent's alpha and steps,
@@ -144,16 +158,6 @@ the coach's boolean-index branch ("a comparison is not an index").
 
 The test suite is 353 examples; `just verify` is green.
 
-And one fix the coach earned on the way: the `data-expr` click handler
-knew only `#expr`, the console's input, so a suggestion clicked on the
-Guide or a puzzle page did nothing. It now lands wherever the reader is —
-`#expr`, `#guide-expr`, or a puzzle's `#answer` — and runs it. (The test
-that caught it also caught the coach's own first try line: `avg: …` as an
-example of defining a name is refused, because `avg` is a word of the
-language; the example is `rate: …` now.)
-
-The test suite is 344 examples; `just verify` is green.
-
 ## Read in this order
 
 1. `README.md` — what it is, how to run it, the measured numbers.
@@ -162,9 +166,12 @@ The test suite is 344 examples; `just verify` is green.
    bugs it earned written down).
 3. `docs/teaching.md` — how to teach with it (lector and doctor, the puzzle
    curriculum, the catalogue of wrong turns, the lineage).
-4. `docs/learning-path.md` — the plan for *The Little Learner* and *Dive
+4. `docs/microworld.md` — the design note behind `/explore`: Papert,
+   Resnick and Victor distilled against what the project already had,
+   and what is deliberately not built yet.
+5. `docs/learning-path.md` — the plan for *The Little Learner* and *Dive
    into Deep Learning*, checked against both codebases.
-5. `spec/conformance.txt` — the language's definition: every line is the
+6. `spec/conformance.txt` — the language's definition: every line is the
    law.
 6. `examples/exact.txt` — what exact slopes are proved, one `=>` line at
    a time.
@@ -190,6 +197,13 @@ The test suite is 344 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The microworld `/explore` and the teaching pass (26 December).** The
+  word panel, error coaching, the console's first steps and the print
+  sheet — details in "The wishlist's first three, and paper" above — and
+  then `/explore`, Guide lesson 6, the scoped results and the UX detail
+  pass: details in "The microworld" above. The test suite is 353
+  examples; `docs/microworld.md` is the design note; the wishlist's
+  header and headings say what is now built.
 - **The study companion (25 December).** The Books page rebuilt around
   `chapterMap`; the trig words `tan tanh asin acos atan sinh cosh` (with
   exact shares, 232 conformance checks); `examples/gann.txt` (24 checks)
@@ -533,14 +547,34 @@ same few rules wearing different hats.
 ## The remaining work, in order
 
 The teaching-side ideas are collected in `docs/wishlist.md` (prioritized,
-with sketches and checks); the core list below is unchanged.
+with sketches and checks); what is now built is marked in its headings —
+of the suggested order, the word panel, error coaching, the first steps,
+the experiments and the wrong turns are in, and the worksheet's first cut.
+The teaching list below is what I would reach for next; the core list
+after it is unchanged.
 
-0. **Parked, named, with reasons**: see "The study companion" above —
+0. **The microworld's next steps** (see `docs/microworld.md`): shared
+   names between worksheet cells — the second step of item 4, needing a
+   per-worksheet session model and care with the one-evaluation lock; a
+   knob drag that animates the chart rather than redrawing it; more
+   experiments (harmony's comma, the iris network's alpha, the turtle's
+   poly-spirals); and the companion reader (item 10), a book section as a
+   worksheet that starts itself, best after the lesson-file format (item
+   8), which would also let a non-Haskell friend write Guide frames.
+1. **Guide progress and a reset** (item 6) — a small vertical slice
+   (store table, server, ticks on the lesson map) that makes the six
+   lessons feel like a course.
+2. **More Guide lessons** (item 7) — reading a chart, your own CSV, the
+   what-if with a query, a book chapter as frames. Content is cheap now
+   and every frame is checked automatically.
+3. **Learn page polish** (item 9) — the hint ladder, chapter recaps, a
+   progress reset, a teacher toggle.
+4. **Parked, named, with reasons**: see "The study companion" above —
    complex numbers (a design conversation first), the derived puzzle
    chapters, and the perf pushdown.
-1. **The perf list** (measured, lower priority): group-aggregate pushdown
+5. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
-2. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
+6. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
    reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
    convolutional chapters remain open.
 
@@ -551,6 +585,11 @@ quotes values, and a quoted value is a claim.
 ## Numbers to keep honest
 
 - Flagship query ~150 ms (target 500); text-scan 83 ms (was 1485).
+- `/explore` runs its five experiments at their defaults on every page
+  request, under the session lock: the four toy ones are milliseconds,
+  and the what-if experiment reads a day of the sample auctions, so the
+  page costs about a quarter of a second — acceptable for a teaching
+  page, and worth revisiting if the experiments grow.
 - `mm`: 784×128×10 in ~175 ms; 1024-cube in ~4.4 s — the hand-written
   in-language product was ~0.1 s at 100×100, so the native word is the
   difference between "expressible" and "usable".
@@ -590,7 +629,11 @@ quotes values, and a quoted value is a claim.
 ## Where the research lives
 
 `.firecrawl/` (gitignored) caches the malt docs, the APL\1130 Primer and
-the bitsavers listing. The distilled findings — the malt function
+the bitsavers listing — and now the microworld research too: the
+Papert/Resnick/Victor searches and the two primary pages behind
+`docs/microworld.md` (`search-*.json`, `scrape-resnick.json`,
+`scrape-victor.json`). The distilled findings — the malt function
 inventory, the d2l primitive and data-scale tables, the hand-derived
-gradient list — are in `docs/learning-path.md`. The teaching material, the
-puzzle curriculum and the wrong-turn catalogue are in `docs/teaching.md`.
+gradient list — are in `docs/learning-path.md`; the microworld principles
+are in `docs/microworld.md`. The teaching material, the puzzle curriculum
+and the wrong-turn catalogue are in `docs/teaching.md`.
