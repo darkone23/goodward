@@ -29,6 +29,7 @@ import Web.Coach (Advice (..), coach)
 import Web.Explore (Experiment (..), experiments, fillWith)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
+import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw, parseLessons)
 import Web.Pages (MapEntry (..), booksSnippets, chapterMap, examples, quickStartProgram, quickStartSnippets)
 import Web.Server
 
@@ -91,6 +92,28 @@ freshSheet = do
 -- The sheet ids a rendered explore page carries (its cells and its template).
 sheetIdsOf :: Text -> [Text]
 sheetIdsOf b = [T.takeWhile isDigit p | p <- drop 1 (T.splitOn "value=\"sheet" b)]
+
+-- | A small lesson file the parser test reads, exercising every field.
+good :: Text
+good =
+    T.unlines
+        [ "# 9: A test lesson"
+        , "blurb: Made for the test."
+        , "## 1: A frame"
+        , "> First paragraph with `code`."
+        , "> Second paragraph."
+        , "given: x: 1 2 3"
+        , "open: x"
+        , "task: Make 1 2 3."
+        , "want: 1 2 3"
+        , "answer: x"
+        , "hint: It is already there."
+        , "notice: A want is an expression."
+        , "mayfail: 0b"
+        , "## 2: The second"
+        , "open: 1+1"
+        , "want: 2"
+        ]
 
 {- | The companion files the chapter map walks. Every one of them is a check
 file run by ScriptSpec too.
@@ -276,6 +299,13 @@ spec = do
         it "offers to play the steps" $ eval' "2*3+4" >>= has "play-steps"
 
         it "draws a turtle's path" $ eval' "turtle 4#90" >>= has "\"kind\":\"turtle\""
+        it "draws a list of points as a path, y against x" $ do
+            eval' "(1 2;3 4;5 6)" >>= has "\"kind\":\"path\""
+            eval' "{x,x*x}'0.2*til 26" >>= has "\"kind\":\"path\""
+            -- a flat vector is a series against positions, not a path
+            eval' "1 2 3" >>= has "\"kind\":\"line\""
+        it "draws the descent's scan as the walk it is" $
+            eval' "{x-0.01*grad[{+/x*x};x]}\\[50;1.0 1.0]" >>= has "\"kind\":\"path\""
 
     -- The word panel: the reference beside the console. Every name it lists
     -- must exist, and every value it quotes must be the value the example
@@ -517,6 +547,50 @@ spec = do
                 r <- get "/guide/6/1"
                 has "swallowed by a product" r
                 get "/guide/6/5" >>= has "atom is not a one-item vector"
+
+    -- The lesson-file format: guide lessons as plain text, parsed at
+    -- startup, checked by the same loop that checks every frame.
+    describe "the lesson files" $ do
+        it "parses a lesson file into lessons and frames" $
+            case parseLessons good of
+                Left (n, why) -> expectationFailure ("line " <> show n <> ": " <> T.unpack why)
+                Right ls -> case ls of
+                    (l : _) -> do
+                        rlNo l `shouldBe` 9
+                        rlTitle l `shouldBe` "A test lesson"
+                        rlBlurb l `shouldBe` "Made for the test."
+                        length (rlFrames l) `shouldBe` 2
+                        case rlFrames l of
+                            (f1 : f2 : _) -> do
+                                rfBody f1 `shouldBe` ["First paragraph with `code`.", "Second paragraph."]
+                                rfGiven f1 `shouldBe` ["x: 1 2 3"]
+                                rfMayFail f1 `shouldBe` False
+                                rfOpen f2 `shouldBe` "1+1"
+                                rfTask f2 `shouldBe` Nothing
+                            _ -> expectationFailure "two frames were expected"
+                    [] -> expectationFailure "no lesson"
+        it "fails loudly, with the line and the reason" $ do
+            case parseLessons "hello there" of
+                Left (n, why) -> do
+                    n `shouldBe` 1
+                    why `shouldSatisfy` T.isInfixOf "unknown"
+                Right _ -> expectationFailure "a bare line parsed"
+            case parseLessons "# 1: L\nblurb: b\n## 1: F\n> prose\n" of
+                Left (n, why) -> do
+                    n `shouldBe` 3
+                    why `shouldSatisfy` T.isInfixOf "open"
+                Right _ -> expectationFailure "a frame without an open parsed"
+
+    describe "the lesson files on the page" $
+        withState sampleApp $ do
+            it "the shipped lesson files parse and land on the guide" $ do
+                liftIO (fileRaw `shouldSatisfy` not . null)
+                liftIO $
+                    case filter ((== 7) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 9
+                        [] -> expectationFailure "the series lesson did not land"
+                r <- getHx "/guide"
+                has "A series of integers" r
 
     describe "guarded" $
         it "keeps an unexpected exception as a reported failure" $ do

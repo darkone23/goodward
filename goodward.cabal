@@ -11,6 +11,7 @@ extra-source-files: assets/theme.css
                     test/fixtures/*.gz
                     spec/*.txt
                     examples/*.txt
+                    examples/guide/*.txt
 
 common shared
   default-language:   GHC2021
@@ -51,6 +52,7 @@ library
     Web.Explore
     Web.Glossary
     Web.Guide
+    Web.LessonFile
     Web.Pages
     Web.Render
     Web.Server

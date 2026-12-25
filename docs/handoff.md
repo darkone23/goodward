@@ -2,14 +2,16 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (366 test examples, 232 conformance checks), `grad` is
+proves all of it (369 test examples, 232 conformance checks), `grad` is
 exact, the study companion is in, and the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
 starts in one click, `/explore` is a microworld — experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
-language met on purpose as Guide lesson 6, and the Guide now remembers
-which frames have said yes** — and the remaining work is
+language met on purpose as Guide lesson 6, the Guide now remembers
+which frames have said yes, and a lesson can be written as a text file
+whose first copy, A series of integers, teaches the famous sequences** —
+and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the teaching surfaces are described in
 `docs/teaching.md`.
@@ -267,6 +269,21 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Lessons as text files, and the first standalone lesson (26
+  December).** `Web.LessonFile` parses `examples/guide/*.txt` into the
+  Guide's own frames: a lesson is `# 7: A title`, a frame is
+  `## 1: A frame`, prose is `> `, and the fields are `blurb`, `given`,
+  `open`, `task`, `want`, `answer`, `hint`, `notice`, `mayfail`. Every
+  line has one role; anything else fails at its line, and a broken file
+  stops the program naming the file, the line and the reason. The first
+  lesson written in it, **A series of integers**, is the integer-series
+  zoo — counting, doubling, the triangle numbers, the factorials,
+  Fibonacci, the primes by trial division, the hailstone walk and the
+  harmonic trail — every want proved at the prompt in a check file before
+  it shipped (the probe caught `2 mod x` standing where `x mod 2` belongs,
+  and `%` floating the hailstone trail where `div` keeps it whole). The
+  every-frame loop checks the file lesson like all the rest. The test
+  suite is 369 examples.
 - **The teaching pass continued (26 December, in three slices).** Three
   new experiments on the explore shelf (the comma, the poly-spiral, the
   network's alpha); the knob drag animating the chart it moves, with
@@ -636,25 +653,27 @@ The teaching-side ideas are collected in `docs/wishlist.md` (prioritized,
 with sketches and checks); what is now built is marked in its headings —
 of the suggested order, the word panel, error coaching, the first steps,
 the experiments, the wrong turns, the sheet's shared session, the knob
-drag's animation, and the Guide's progress are in.
+drag's animation, the Guide's progress and the lesson-file format are in.
 The teaching list below is what I would reach for next; the core list
 after it is unchanged.
 
-0. **More Guide lessons** (item 7) — reading a chart, your own CSV, the
-   what-if with a query, a book chapter as frames. Content is cheap now
-   and every frame is checked automatically.
-1. **The lesson-file format** (item 8) — Guide content as checked files,
-   so a friend with teaching ideas but no Haskell can write a lesson and
-   run `goodward check` on it; and after it, the companion reader (item
-   10), a book section as a worksheet that starts itself.
-2. **Learn page polish** (item 9) — the hint ladder, chapter recaps, a
+0. **More Guide lessons, in files now** (item 7) — reading a chart, your
+   own CSV, the what-if with a query, a book chapter as frames, and the
+   other famous series (the squares, the Catalan trail, perfect numbers,
+   the primes by sieve). A lesson is text in `examples/guide/`; the
+   checks come free with the every-frame loop.
+1. **The companion reader** (item 10) — a book section as a worksheet
+   that starts itself; the lesson-file parser's shape is a start for it.
+2. **Migrate the in-code lessons** into lesson files, one at a time, once
+   a few more file lessons settle what a frame needs.
+3. **Learn page polish** (item 9) — the hint ladder, chapter recaps, a
    progress reset, a teacher toggle.
-3. **Parked, named, with reasons**: see "The study companion" above —
+4. **Parked, named, with reasons**: see "The study companion" above —
    complex numbers (a design conversation first), the derived puzzle
    chapters, and the perf pushdown.
-4. **The perf list** (measured, lower priority): group-aggregate pushdown
+5. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
-5. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
+6. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
    reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
    convolutional chapters remain open.
 

@@ -1,0 +1,67 @@
+# 7: A series of integers
+blurb: Famous sequences, one line each — counting, doubling, folding, sieving. Every answer is checked by the language's own match, so the list you get is the list that is.
+
+## 1: Counting
+> The raw material of every series: the numbers 1 to 12. `til 12` counts from zero, so one stroke moves the fencepost.
+open: 1+til 12
+want: 1 2 3 4 5 6 7 8 9 10 11 12
+answer: 1+til 12
+notice: `til` starts at zero; `1+til 12` moves the fencepost — twelve numbers, starting at one.
+
+## 2: Doubling
+> A scan keeps every step of a fold. Start at 1 and double nine times.
+open: {x*2}\[9;1]
+want: 1 2 4 8 16 32 64 128 256 512
+answer: {x*2}\[9;1]
+notice: The backslash keeps the trail; the slash would keep only the last. Change 9 to 20 and the same line doubles past a million.
+
+## 3: The triangle numbers
+> Add up the counting numbers as you go: 1, then 1+2, then 1+2+3. The scan does it in one stroke.
+open: sums til 11
+want: 0 1 3 6 10 15 21 28 36 45 55
+answer: sums til 11
+notice: The partial sums of counting are the triangle numbers, n(n+1)%2 — a ten-row triangle of cannonballs holds the last one, 55.
+
+## 4: The factorials
+> A product-fold over counting: `*/` puts `*` between every item, for each starting length in turn.
+open: {*/1+til x}'1+til 8
+want: 1 2 6 24 120 720 5040 40320
+answer: {*/1+til x}'1+til 8
+notice: Trade `1+til 8` for `til 8` and 0! appears at the front: the empty product is 1.
+
+## 5: Fibonacci
+> A fold whose function eats the whole list: keep the list, glue on the sum of its last two.
+open: {x,sum -2#x}/[6;1 1]
+want: 1 1 2 3 5 8 13 21
+answer: {x,sum -2#x}/[6;1 1]
+notice: `-2#x` takes the last two items; six steps from 1 1 make eight numbers. The sequence catalogues call this one A000045.
+
+## 6: The primes, by hand
+> Trial division: n is prime when nothing from 2 up to n-1 divides it.
+given: n: 2+til 30
+given: f: {0=+/0=x mod 2+til x-2}
+open: n where f'n
+want: 2 3 5 7 11 13 17 19 23 29 31
+answer: n where f'n
+notice: `2+til x-2` is empty when x is 2, and the sum of nothing is zero — that is what makes 2 prime. Trial division tries every candidate below n: wasteful, complete, and fair at thirty numbers.
+
+## 7: The hailstone
+> The Collatz step — halve the evens, triple-and-one the odds — walked under a condition until it lands on 1.
+given: step: {?[0=x mod 2; x div 2; 1+3*x]}
+open: step\[{1<x};7]
+want: 7 22 11 34 17 52 26 13 40 20 10 5 16 8 4 2 1
+answer: step\[{1<x};7]
+notice: From 27 the same walk climbs to 9232 before it falls. That it lands on 1 for every start is famous, simple, and unproven.
+
+## 8: The harmonic trail
+> The running total of the reciprocals. This frame is an explore: there is nothing to match, only something to watch.
+open: sums 1%1.0+til 10
+notice: The climb slows down but never stops — the harmonic series crawls past every integer, eventually. Euler's constant measures how slowly.
+
+## 9: A function, drawn
+> Pair each input with its output — a list of pairs — and the chart draws y against x: the input on the axis where it belongs.
+given: x: 0.2*til 26
+open: {x,x*x}'x
+want: trans ((2 26) reshape (x,x*x))
+answer: {x,x*x}'x
+notice: The horizontal axis now carries the input, 0 to 5, and the parabola sits where the function put it. The want builds the same pairs the other way round, through reshape and trans — two constructions, one list.

@@ -135,6 +135,23 @@ progress** forgets only the ticks — the sample tables and the puzzles'
 own progress are not its to touch. Explore frames, which run without a
 check, ask for none.
 
+And a lesson is text. The files in `examples/guide/` parse into the same
+frames the Haskell lessons use — `# 7: A title` for the lesson, `## 1:`
+for a frame, `> ` for prose, `open:`/`want:`/`hint:`/`notice:` for the
+frame's pieces — so a lesson can be written by someone with teaching
+ideas and no Haskell, and the test suite checks it like every other
+frame. The first one written this way is **A series of integers**: the
+counting numbers, the doubling scan, the triangle numbers, the
+factorials, Fibonacci, the primes by trial division, the hailstone walk,
+and the harmonic trail — famous sequences, one line each, every value
+checked.
+
+The charts keep their honesty: a flat vector draws as a series against
+positions, and a list of pairs — `{x,x*x}'x` — draws y against x on real
+value axes, the input axis where it belongs. The descent frames teach the
+difference in kind: the fold gives where the walk ended, the scan keeps
+every step and draws the walk.
+
 Five lessons: the rule of the room (right to left and parentheses), whole
 arrays at a time, your own words and repetition, questions to a table, and
 slopes with a first model. The sixth lesson, **Wrong turns, met on

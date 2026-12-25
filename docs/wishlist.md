@@ -307,7 +307,7 @@ and reference answer — no extra test needed beyond what the data requires
 
 **Size.** Small per lesson. Very friendly contribution path.
 
-### 8. Lesson as a checked file — authoring without Haskell
+### 8. Lesson as a checked file — authoring without Haskell (landed 26 December, with the first lesson written in it)
 
 **What.** Move Guide content out of Haskell records into small checked
 files (for example `examples/guide/*.txt` or `.md`-like files) with a tiny
@@ -320,6 +320,15 @@ A friend with teaching ideas but no Haskell should be able to write a
 lesson as text, the same way companion files are written, and run
 `goodward check` on it. This also makes the book chapters easier to turn
 into live frames.
+
+As built: the format lives in `Web.LessonFile` and its files in
+`examples/guide/` — `# 7: A title` starts a lesson, `## 1: A frame` a
+frame, `> ` prose, and `blurb/given/open/task/want/answer/hint/notice/
+mayfail` the fields; every line has one role, and anything else fails the
+parse at its line. Files are embedded like the page's assets and parsed
+at startup; a mistake stops the program naming the file, the line and the
+reason. The shipped lesson and every frame it carries are checked by the
+same WebSpec loop that checks every Haskell frame.
 
 **Shape.** The existing check-file culture is close: `/` notes, `#` sections,
 `expr => expected` lines. A guide frame needs a little more (title, setup,

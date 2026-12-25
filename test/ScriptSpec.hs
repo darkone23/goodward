@@ -6,7 +6,7 @@ import Array.Script
 import Array.Store.Api (StoreApi (..))
 import Array.Store.DuckDB (closeStore, duckStore, openStore)
 import Array.Value
-import Control.Exception (finally)
+import Control.Exception (displayException, finally, try)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
@@ -22,13 +22,20 @@ withFashionStore use = do
     exists <- doesFileExist path
     if not exists
         then pendingWith "Fashion-MNIST data not present; run just fetch-fashion"
-        else do
-            h <- openStore path
-            let store = duckStore h
-            tables <- storeTables store
-            if "fashion" `notElem` tables
-                then closeStore h >> pendingWith "fashion table not imported; run just fetch-fashion"
-                else use store `finally` closeStore h
+        else
+            try (openStore path) >>= \case
+                Left e@SqlError{} ->
+                    pendingWith
+                        ( "the store could not be opened, so the real-pixel checks yield"
+                            <> " — a running console holds the file: "
+                            <> displayException e
+                        )
+                Right h -> do
+                    let store = duckStore h
+                    tables <- storeTables store
+                    if "fashion" `notElem` tables
+                        then closeStore h >> pendingWith "fashion table not imported; run just fetch-fashion"
+                        else use store `finally` closeStore h
 
 spec :: Spec
 spec = do

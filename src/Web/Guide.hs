@@ -28,6 +28,7 @@ import Array.Types (Column (..), Table (..))
 import Array.Value (Value, matchValue)
 import Control.Monad (forM_, unless, when)
 import Data.Int (Int64)
+import Data.List (nub)
 import Data.Map.Strict qualified as M
 import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.Text (Text)
@@ -37,6 +38,7 @@ import Data.Vector.Unboxed qualified as U
 import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
+import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw)
 import Web.Render (renderErrorCard, renderResult)
 
 data Lesson = Lesson
@@ -70,8 +72,52 @@ data Frame = Frame
     -}
     }
 
+{- | The course, in order: the lessons written in Haskell, then the lessons
+written as text files and parsed at startup. Lesson and frame numbers
+must be unique across both — the page, the checks and the progress table
+all address a frame by its numbers — so a collision stops the program
+rather than quietly shadowing a lesson.
+-}
 lessons :: [Lesson]
-lessons =
+lessons
+    | unique (map leNo allLessons) && unique [(leNo l, frNo f) | l <- allLessons, f <- leFrames l] =
+        allLessons
+    | otherwise = error "guide lessons: lesson and frame numbers must be unique"
+  where
+    allLessons = codeLessons <> fileLessons
+    unique xs = length (nub xs) == length xs
+
+-- | The lessons from the text files, converted into the page's types.
+fileLessons :: [Lesson]
+fileLessons = map fromRaw fileRaw
+
+fromRaw :: RawLesson -> Lesson
+fromRaw rl =
+    Lesson
+        { leNo = rlNo rl
+        , leTitle = rlTitle rl
+        , leBlurb = rlBlurb rl
+        , leFrames = map fromFrame (rlFrames rl)
+        }
+
+fromFrame :: RawFrame -> Frame
+fromFrame rf =
+    Frame
+        { frNo = rfNo rf
+        , frTitle = rfTitle rf
+        , frBody = rfBody rf
+        , frSetup = rfGiven rf
+        , frExpr = rfOpen rf
+        , frGoal = rfTask rf
+        , frExpected = rfWant rf
+        , frAnswer = rfAnswer rf
+        , frHint = rfHint rf
+        , frNotice = rfNotice rf
+        , frMayFail = rfMayFail rf
+        }
+
+codeLessons :: [Lesson]
+codeLessons =
     [ Lesson
         "The rule of the room"
         "Everything is read right to left, and there is no precedence. Three small frames."
@@ -179,7 +225,7 @@ lessons =
             }
         , (blank 4 "Walk downhill" ["`grad[f;x]` gives the slope of f at x. Each step moves against the slope. Run fifty steps on `x*x` from 1 1."])
             { frExpr = "{x-0.01*grad[{+/x*x};x]}/[50;1.0 1.0]"
-            , frNotice = Just "The point moves from 1 1 toward 0 0. Try 10 steps, then 200, and watch the chart."
+            , frNotice = Just "The answer is where the walk ended — each coordinate scaled by 0.98, fifty times over. Run it as a scan (`\\` for `/`) and the chart draws the whole walk."
             }
         ]
     , Lesson
@@ -227,9 +273,9 @@ lessons =
             , frHint = Just "Write `grad[{x*x};3]`."
             , frNotice = Just "The slope of x*x is 2x, so at 3 it is 6."
             }
-        , (blank 2 "Walk downhill" ["Now repeat the downhill step, fifty times, from 1 1."])
-            { frExpr = "{x-0.01*grad[{+/x*x};x]}/[50;1.0 1.0]"
-            , frNotice = Just "It moves from 1 1 toward 0 0. Try 10 steps, then 200."
+        , (blank 2 "Walk downhill" ["Walk downhill from 1 1, fifty steps, and keep every step of the way with the scan."])
+            { frExpr = "{x-0.01*grad[{+/x*x};x]}\\[50;1.0 1.0]"
+            , frNotice = Just "Each point is where the walk stood; drawn, they are the walk itself, from 1 1 toward 0 0. Try 10 steps, then 200 — or trade the scan for the fold `/` and see only the place you ended."
             }
         , (blank 3 "Scores become chances" ["A softmax turns scores into chances that add to one. Subtract the greatest first so large scores cannot overflow."])
             { frSetup = ["sm: {[z] e: exp z-max z; e%sum e}"]

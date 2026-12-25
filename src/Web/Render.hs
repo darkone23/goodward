@@ -282,6 +282,7 @@ chartHeight c = case chartKind c of
     "waves" -> T.pack (show (min 560 (40 + 70 * length (chartRows c))))
     "circle" -> "340"
     "turtle" -> "380"
+    "path" -> "300"
     "ruler" -> "140"
     _ -> "260"
 
@@ -291,6 +292,9 @@ chartSpec = fmap chartJson . chartFor
 
 {- | A line for a numeric vector; bars (or a line, when there are many) for
 labels against numbers. More points than 'chartLimit' are thinned evenly.
+And a list of two-number vectors is a list of points — the walk downhill, a
+function's pairs — drawn as a path, y against x: the input axis where it
+belongs, instead of positions.
 -}
 chartFor :: Value -> Maybe Chart
 chartFor = \case
@@ -310,6 +314,14 @@ chartFor = \case
             , Just py <- numbers ys ->
                 Just (Chart "turtle" "value" [] [] Nothing [px, py])
         _ -> chartFor payload
+    -- a list of two-number vectors is a list of points: the walk downhill,
+    -- a function's pairs — drawn y against x, the input on the axis where
+    -- it belongs. A flat vector stays a series against positions; only
+    -- pairs are points.
+    VList xs
+        | V.length xs >= 2
+        , Just pts <- mapM pairOf (V.toList xs) ->
+            Just (pathChart pts)
     VVec c | Just ys <- numbers c, length ys >= 2 -> Just (chart "line" "value" (map (T.pack . show) [0 .. length ys - 1]) ys)
     VTable (Table [(_, labels), (name, c)]) | Just ys <- numbers c, length ys >= 2 -> Just (labelled name (map label (colItems labels)) ys)
     VDict k (VVec c) | Just ys <- numbers c, length ys >= 2, all isAtom (items k) -> Just (labelled "value" (map label (items k)) ys)
@@ -325,6 +337,17 @@ chartFor = \case
         CInt v -> Just [if x == nullInt then A.Null else A.toJSON x | x <- U.toList v]
         CFloat v -> Just [if isNaN x || isInfinite x then A.Null else A.toJSON x | x <- U.toList v]
         _ -> Nothing
+    pairOf :: Value -> Maybe (A.Value, A.Value)
+    pairOf = \case
+        VVec c | Just ns <- numbers c -> case ns of [x, y] -> Just (x, y); _ -> Nothing
+        _ -> Nothing
+    pathChart :: [(A.Value, A.Value)] -> Chart
+    pathChart pts =
+        let n = length pts
+            step = (n + chartLimit - 1) `div` chartLimit
+            thinPs = if step <= 1 then pts else [p | (i, p) <- zip [0 :: Int ..] pts, i `mod` step == 0]
+            note = if step <= 1 then Nothing else Just ("the path is drawn from 1 point in every " <> thousands step <> ", of " <> thousands n)
+         in Chart "path" "value" [] (map (\(x, y) -> A.toJSON [x, y]) thinPs) note []
     chart :: Text -> Text -> [Text] -> [A.Value] -> Chart
     chart kind name ls ys =
         let n = length ys

@@ -386,6 +386,18 @@ function drawSpec(elId, spec, animate) {
       };
       setTimeout(reveal, 80);
     }
+  } else if (spec.kind === 'path') {
+    // A list of points, x against y: the input on the axis where it
+    // belongs, the walk downhill drawn as the walk it is.
+    const data = spec.values;
+    chart.setOption({
+      animation: animate, animationDuration: 200,
+      grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+      tooltip: { formatter: (p) => 'x ' + (+p.value[0].toFixed(4)) + ', y ' + (+p.value[1].toFixed(4)) },
+      xAxis: { type: 'value', scale: true, axisLabel: { color: '#6b7280' }, axisLine: { lineStyle: { color: '#d1d5db' } }, axisTick: { show: false }, splitLine: { show: false } },
+      yAxis: { type: 'value', scale: true, axisLabel: { color: '#6b7280' }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false } },
+      series: [{ type: 'line', data, showSymbol: data.length <= 12, symbolSize: 6, lineStyle: { color: orange, width: 1.5 }, itemStyle: { color: orange } }],
+    });
   } else {
   const few = spec.values.length <= 12;
   chart.setOption({
