@@ -8,10 +8,12 @@ pre-run at its default and redrawn as a knob moves. A scrub chip turns a
 number physical; a knob turns it into a variable with a name, the way
 Victor's *Learnable Programming* says a constant becomes something to vary.
 
-The **worksheet** is a stack of cells, each its own fresh session in the
-manner of a Guide frame: definitions stay inside the cell, the console
-session is untouched, and nothing is kept. A comparison is the workflow —
-three what-ifs side by side, kept, revisable, savable as a script.
+The **worksheet** is a stack of cells over one shared session — the
+sheet's — the way a script is one session: a name one cell defines, the
+cells after it can use, and a cell that fails leaves the sheet as it was.
+The console's session is untouched, and a fresh visit starts a fresh
+sheet. A comparison is still the workflow — three what-ifs side by side,
+kept, revisable, savable as a script.
 
 Every quoted value here is computed by the server on the way out and
 checked in WebSpec; the experiments' defaults and an alternate value are
@@ -126,14 +128,16 @@ experiments =
     ]
 
 {- | The page: an invitation, the experiments (each with the line it runs,
-shown so the knobs can be read against it), and the worksheet beneath.
+shown so the knobs can be read against it), and the worksheet beneath. The
+visit's sheet id rides in every cell, hidden — the page minted it, and a
+fresh page mints a fresh sheet.
 -}
-exploreView :: [(Experiment, Either EvalError (Value, Double, [(Text, Value)]))] -> Html ()
-exploreView cards = do
+exploreView :: Text -> [(Experiment, Either EvalError (Value, Double, [(Text, Value)]))] -> Html ()
+exploreView sheetId cards = do
     div_ [class_ "prose-column mb-6"] $ do
         h2_ [class_ "text-xl font-medium text-gray-900"] "Explore"
-        p_ [class_ "text-sm text-gray-700 mt-2"] "A page for playing with ideas. The experiments below are working lines with named knobs — move one and the answer is redrawn. Beneath them, the worksheet keeps every attempt you run side by side, each cell its own little session, so three what-ifs can sit together and be compared."
-        p_ [class_ "text-sm text-gray-700 mt-2"] "Nothing here is kept: a cell's names stay in the cell, and the console keeps none of it. What is worth keeping can be saved as a script."
+        p_ [class_ "text-sm text-gray-700 mt-2"] "A page for playing with ideas. The experiments below are working lines with named knobs — move one and the answer is redrawn. Beneath them, the worksheet keeps every attempt you run side by side, so three what-ifs can sit together and be compared."
+        p_ [class_ "text-sm text-gray-700 mt-2"] "The sheet is one session, the way a script is: a name one cell defines, the cells after it can use — what a cell sees is what has run so far. It is the page's own session; the console sees none of it, and a fresh visit starts a fresh sheet. What is worth keeping can be saved as a script, which runs the same way."
     h2_ [class_ "text-lg font-light text-gray-500 mb-3"] "Experiments"
     div_ [class_ "card-grid mb-8"] $ forM_ cards experimentCard
     div_ [class_ "flex items-center mb-3"] $ do
@@ -143,16 +147,16 @@ exploreView cards = do
             button_
                 [ type_ "button"
                 , attr' "data-save-sheet" ""
-                , title_ "Download the cells, in order, as a script — one statement a line. A script is one session, so a name a cell defines reaches the cells after it."
+                , title_ "Download the cells, in order, as a script — one statement a line. The script runs the way the sheet does: one session, so a name a cell defines reaches the cells after it."
                 , class_ "text-gray-500 hover:text-gray-900 hover:underline"
                 ]
                 "Save as script"
     div_ [id_ "sheet", attr' "data-cell-count" (T.pack (show (length starterCells :: Int)))] $
-        forM_ starterCells (uncurry cell)
-    template_ [id_ "cell-template"] (cell "@@CELL@@" "")
+        forM_ starterCells (uncurry (cell sheetId))
+    template_ [id_ "cell-template"] (cell sheetId "@@CELL@@" "")
   where
     starterCells =
-        [ ("c1", T.intercalate "\n" ["/ A cell is its own session: what it defines stays inside it.", "o: {[x] +/x*x}", "o 3 4.0"])
+        [ ("c1", T.intercalate "\n" ["/ The sheet is one session: a name a cell defines, the cells after it can use.", "o: {[x] +/x*x}", "o 3 4.0"])
         , ("c2", "")
         ]
 
@@ -192,14 +196,16 @@ knob k =
             ]
         span_ [class_ "knob-value mono text-gray-900 tabular-nums", attr' "data-knob" (knobName k)] (toHtml (knobStart k))
 
-{- | One cell of the worksheet: its own session, its own result. The Run
-button posts the cell's text to @/explore/run@, which answers into this
-cell's result and nothing else.
+{- | One cell of the worksheet: the sheet's shared session, its own result.
+The Run button posts the cell's text to @/explore/cell@ — the sheet's
+session, where a name this cell defines stays for the cells after it — and
+answers into this cell's result and nothing else. The sheet id rides
+along, hidden.
 -}
-cell :: Text -> Text -> Html ()
-cell scope src =
+cell :: Text -> Text -> Text -> Html ()
+cell sheet scope src =
     div_ [class_ "cell bg-white rounded-lg shadow p-4", attr' "data-cell" scope] $ do
-        form_ [hx "post" "/explore/run", hx "target" "find .cell-result", hx "swap" "innerHTML"] $ do
+        form_ [hx "post" "/explore/cell", hx "target" "find .cell-result", hx "swap" "innerHTML"] $ do
             textarea_
                 [ name_ "expr"
                 , rows_ (T.pack (show (max 3 (length (T.lines src)))))
@@ -210,6 +216,7 @@ cell scope src =
                 ]
                 (toHtml src)
             input_ [type_ "hidden", name_ "scope", value_ scope]
+            input_ [type_ "hidden", name_ "sheet", value_ sheet]
             div_ [class_ "mt-2 flex items-center"] $ do
                 button_ [type_ "submit", class_ "run-btn bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5 text-sm font-medium"] "Run"
                 button_ [type_ "button", class_ "cell-remove ml-auto text-xs text-gray-400 hover:text-bad-500"] "Remove"

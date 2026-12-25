@@ -2,11 +2,12 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (353 test examples, 232 conformance checks), `grad` is
+proves all of it (361 test examples, 232 conformance checks), `grad` is
 exact, the study companion is in, and the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
 starts in one click, and `/explore` is a microworld — experiments with
-named knobs over a worksheet of cells, with the wrong turns of the
+named knobs over a worksheet of cells whose sheet is one shared session,
+like the script it saves — with the wrong turns of the
 language met on purpose as Guide lesson 6** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the teaching surfaces are described in
@@ -158,6 +159,45 @@ the coach's boolean-index branch ("a comparison is not an index").
 
 The test suite is 353 examples; `just verify` is green.
 
+## The sheet is one session (26 December, still later)
+
+The worksheet's first cut had each cell its own fresh session, and WebSpec
+pinned one cell's names invisible to the next. That pin is reversed on
+purpose, because the save-as-script button was promising something the
+page did not do: *a script is one session, so a name a cell defines
+reaches the cells after it.* The sheet runs that way now:
+
+- **`POST /explore/cell`** — a worksheet cell runs in its **sheet's
+  session**, not a fresh one. The sheet starts from the prelude, a name
+  one cell defines every later run can use (in the order things actually
+  ran, as in any notebook), and a cell is all or nothing: one that fails
+  leaves the sheet as it was, and its error card names the line that
+  failed, as the console's does. The experiments' knob moves still take
+  `/explore/run` — fresh, keeps nothing — so a knob move cannot write
+  into the sheet and the sheet cannot reach a knob; each route is its own
+  rule, and the tests pin both directions.
+- **The sheet's env lives in the `Session` record** (`sSheets`, an
+  association list newest first, at most four kept), so the one MVar stays
+  the one lock: the store has one connection, and a sheet evaluation holds
+  it whole, exactly as the console's `evalRun` holds its own. The three
+  run-loops — the console's session, a sheet, a fresh run — are now one
+  helper, `runStatements`, which is why they answer alike.
+- **The sheet id is minted by the page.** `GET /explore` mints an id (the
+  digits of the moment it was served) and every cell — the add-cell
+  template included — carries it hidden. Two visits never share a sheet; a
+  reload starts the sheet over, the same way the page resets its cells; a
+  page restored from history keeps its id, and its names. The id is
+  trusted only as far as it is a plain word, like the scope. No reset
+  button: the sheet does not outlive the page, so a reload is the reset.
+- The page's prose, the starter cell's note and the save-as-script title
+  say the new rule; the WebSpec pins were rewritten around it: names
+  travel cell to cell, one sheet never reaches another, a failing cell
+  keeps the sheet as it was, the sheet starts from the prelude, an
+  experiment and a sheet keep apart in both directions, a fresh page mints
+  a fresh sheet, and the cap holds.
+
+The test suite is 361 examples; `just verify` is green.
+
 ## Read in this order
 
 1. `README.md` — what it is, how to run it, the measured numbers.
@@ -197,6 +237,12 @@ The test suite is 353 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The worksheet's sheet is one session (26 December, still later).** A
+  name one cell defines, the cells after it can use — the page now runs
+  the way the script it saves does; `POST /explore/cell`, the sheet env
+  kept in the session record, `runStatements` shared by the three
+  run-loops. The test suite is 361 examples; details in "The sheet is one
+  session" above.
 - **The microworld `/explore` and the teaching pass (26 December).** The
   word panel, error coaching, the console's first steps and the print
   sheet — details in "The wishlist's first three, and paper" above — and
@@ -549,18 +595,17 @@ same few rules wearing different hats.
 The teaching-side ideas are collected in `docs/wishlist.md` (prioritized,
 with sketches and checks); what is now built is marked in its headings —
 of the suggested order, the word panel, error coaching, the first steps,
-the experiments and the wrong turns are in, and the worksheet's first cut.
+the experiments and the wrong turns are in, and the worksheet is a sheet
+with one shared session.
 The teaching list below is what I would reach for next; the core list
 after it is unchanged.
 
-0. **The microworld's next steps** (see `docs/microworld.md`): shared
-   names between worksheet cells — the second step of item 4, needing a
-   per-worksheet session model and care with the one-evaluation lock; a
-   knob drag that animates the chart rather than redrawing it; more
-   experiments (harmony's comma, the iris network's alpha, the turtle's
-   poly-spirals); and the companion reader (item 10), a book section as a
-   worksheet that starts itself, best after the lesson-file format (item
-   8), which would also let a non-Haskell friend write Guide frames.
+0. **The microworld's next steps** (see `docs/microworld.md`): a knob drag
+   that animates the chart rather than redrawing it; more experiments
+   (harmony's comma, the iris network's alpha, the turtle's poly-spirals);
+   and the companion reader (item 10), a book section as a worksheet that
+   starts itself, best after the lesson-file format (item 8), which would
+   also let a non-Haskell friend write Guide frames.
 1. **Guide progress and a reset** (item 6) — a small vertical slice
    (store table, server, ticks on the lesson map) that makes the six
    lessons feel like a course.

@@ -8,11 +8,12 @@ import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Value
 import Control.Concurrent.Async (mapConcurrently_)
-import Control.Exception (AsyncException (..), evaluate, throwIO)
+import Control.Exception (AsyncException (..), ErrorCall (..), evaluate, throwIO)
 import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
+import Data.List (intersect)
 import Data.Map.Strict qualified as M
 import Data.Maybe (maybeToList)
 import Data.Text (Text)
@@ -76,6 +77,20 @@ bodyOf = TE.decodeUtf8 . BL.toStrict . simpleBody
 has, lacks :: Text -> SResponse -> WaiExpectation st
 has needle r = liftIO (bodyOf r `shouldSatisfy` T.isInfixOf needle)
 lacks needle r = liftIO (bodyOf r `shouldSatisfy` (not . T.isInfixOf needle))
+
+{- | A sheet id from a fresh explore page — the id a real visit carries in
+its cells, hidden. Every visit mints its own.
+-}
+freshSheet :: WaiSession st Text
+freshSheet = do
+    r <- getHx "/explore"
+    case sheetIdsOf (bodyOf r) of
+        (s : _) -> pure s
+        [] -> liftIO (throwIO (ErrorCall "the explore page carried no sheet id"))
+
+-- The sheet ids a rendered explore page carries (its cells and its template).
+sheetIdsOf :: Text -> [Text]
+sheetIdsOf b = [T.takeWhile isDigit p | p <- drop 1 (T.splitOn "value=\"sheet" b)]
 
 {- | The companion files the chapter map walks. Every one of them is a check
 file run by ScriptSpec too.
@@ -389,8 +404,9 @@ spec = do
                 -- the rendered share link carries the text, encoded
                 has "console?expr=a%0A1%20%2B%202" r
 
-    -- The microworld: experiments with named knobs, and a worksheet of
-    -- cells, each its own fresh session. Nothing here touches the console.
+    -- The microworld: experiments with named knobs, and a worksheet whose
+    -- cells share the sheet's one session, the way the script it saves is
+    -- one session. Nothing here touches the console.
     describe "the explore page" $
         withState sampleApp $ do
             it "is in the nav, with its experiments and its worksheet" $ do
@@ -432,20 +448,63 @@ spec = do
             it "shows its sliders at the documented defaults" $ do
                 r <- getHx "/explore"
                 mapM_ (`has` r) ["value=\"0.01\"", "value=\"89\"", "value=\"25\"", "data-knob=\"cut\""]
-            it "runs a cell in a fresh session and keeps the console clean" $ do
-                _ <- postForm "/explore/run" [("expr", "n: 5"), ("scope", "c1")]
+            it "runs a cell in the sheet's session and keeps the console clean" $ do
+                sheet <- freshSheet
+                _ <- postForm "/explore/cell" [("expr", "n: 5"), ("scope", "c1"), ("sheet", sheet)]
                 eval' "n" >>= has "not defined"
                 h <- getHx "/console"
                 lacks "data-expr=\"n: 5\"" h
-            it "keeps one cell's names out of the next" $ do
-                _ <- postForm "/explore/run" [("expr", "q1: 2"), ("scope", "c1")]
-                r <- postForm "/explore/run" [("expr", "q1"), ("scope", "c2")]
-                has "not defined" r
+            it "lets one cell's names reach the next" $ do
+                sheet <- freshSheet
+                _ <- postForm "/explore/cell" [("expr", "q1: 1234567"), ("scope", "c1"), ("sheet", sheet)]
+                postForm "/explore/cell" [("expr", "q1"), ("scope", "c2"), ("sheet", sheet)] >>= has "1234567"
+            it "starts a sheet from the prelude" $ do
+                sheet <- freshSheet
+                postForm "/explore/cell" [("expr", "sum 1234 4321"), ("scope", "c1"), ("sheet", sheet)] >>= has "5555"
+            it "keeps one sheet's names out of another" $ do
+                sheetA <- freshSheet
+                sheetB <- freshSheet
+                _ <- postForm "/explore/cell" [("expr", "q2: 2468"), ("scope", "c1"), ("sheet", sheetA)]
+                postForm "/explore/cell" [("expr", "q2"), ("scope", "c2"), ("sheet", sheetB)] >>= has "not defined"
+            it "a cell that fails leaves the sheet as it was" $ do
+                sheet <- freshSheet
+                _ <- postForm "/explore/cell" [("expr", "w1: 414141"), ("scope", "c1"), ("sheet", sheet)]
+                postForm "/explore/cell" [("expr", "w1: 42; 1 2+1 2 3"), ("scope", "c2"), ("sheet", sheet)] >>= has "length"
+                postForm "/explore/cell" [("expr", "w1"), ("scope", "c3"), ("sheet", sheet)] >>= has "414141"
+            it "an experiment's run and the sheet keep apart" $ do
+                sheet <- freshSheet
+                _ <- postForm "/explore/run" [("expr", "k1: 4"), ("scope", "x-t")]
+                postForm "/explore/cell" [("expr", "k1"), ("scope", "c1"), ("sheet", sheet)] >>= has "not defined"
+                _ <- postForm "/explore/cell" [("expr", "k2: 5"), ("scope", "c1"), ("sheet", sheet)]
+                postForm "/explore/run" [("expr", "k2"), ("scope", "x-t")] >>= has "not defined"
+            it "answers a knob move under its own scope" $
+                postForm "/explore/run" [("expr", "1 2 3"), ("scope", "x-t")]
+                    >>= \r -> mapM_ (`has` r) ["id=\"chart-x-t\"", "data-scope=\"x-t\""]
             it "answers with a chart under the cell's own scope" $ do
-                r <- postForm "/explore/run" [("expr", "1 2 3"), ("scope", "c7")]
+                sheet <- freshSheet
+                r <- postForm "/explore/cell" [("expr", "1 2 3"), ("scope", "c7"), ("sheet", sheet)]
                 mapM_ (`has` r) ["id=\"chart-c7\"", "data-scope=\"c7\"", "renderChart('chart-c7'"]
             it "believes a scope only as far as it is a plain word" $
-                postForm "/explore/run" [("expr", "1+1"), ("scope", "../../evil")] >>= has "data-scope=\"evil\""
+                postForm "/explore/cell" [("expr", "1+1"), ("scope", "../../evil"), ("sheet", "s1")] >>= has "data-scope=\"evil\""
+            it "believes a sheet only as far as it is a plain word" $ do
+                _ <- postForm "/explore/cell" [("expr", "m1: 313131"), ("scope", "c1"), ("sheet", "a b/c")]
+                postForm "/explore/cell" [("expr", "m1"), ("scope", "c2"), ("sheet", "abc")] >>= has "313131"
+            it "a fresh page mints a fresh sheet" $ do
+                r1 <- getHx "/explore"
+                r2 <- getHx "/explore"
+                let ids1 = sheetIdsOf (bodyOf r1)
+                    ids2 = sheetIdsOf (bodyOf r2)
+                liftIO $ do
+                    ids1 `shouldSatisfy` not . null
+                    ids2 `shouldSatisfy` not . null
+                    null (ids1 `intersect` ids2) `shouldBe` True
+            it "keeps only the newest few sheets" $ do
+                _ <- postForm "/explore/cell" [("expr", "e1: 1"), ("scope", "c1"), ("sheet", "s1")]
+                forM_ ["2", "3", "4", "5"] $ \n -> do
+                    _ <- postForm "/explore/cell" [("expr", "e" <> n <> ": 1"), ("scope", "c1"), ("sheet", "s" <> n)]
+                    pure ()
+                postForm "/explore/cell" [("expr", "e1"), ("scope", "c9"), ("sheet", "s1")] >>= has "not defined"
+                postForm "/explore/cell" [("expr", "e5*11111"), ("scope", "c9"), ("sheet", "s5")] >>= has "11111"
             it "serves the wrong turns as a lesson" $ do
                 r <- get "/guide/6/1"
                 has "swallowed by a product" r

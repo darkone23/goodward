@@ -63,8 +63,9 @@ can move.
 
 - `/explore` (**Explore** in the nav) is the microworld page: an
   **Experiments** shelf — five working lines with named knobs, pre-run at
-  their defaults, redrawn as a knob moves — above a **worksheet** of cells,
-  each its own fresh session, with add, remove, and save-as-script.
+  their defaults, redrawn as a knob moves — above a **worksheet** of cells
+  over one shared session, the sheet's, like the script it saves, with
+  add, remove, and save-as-script.
 - Guide lesson 6, **Wrong turns, met on purpose**: five traps from the
   catalogue as teaching-machine frames.
 - `renderResult` gained a scope, so every cell's chart and steps carry
@@ -72,9 +73,7 @@ can move.
 
 ## What is deliberately not here yet
 
-Shared names between cells (a worksheet whose definitions travel) — the
-second step of item 4, needing a per-worksheet session model; a chart the
-knob *drag* animates rather than redraws; more experiments (harmony's
-comma, the iris network's alpha); and the reader for book sections (item
-10), which would let a chapter be worked as a worksheet that starts
-itself.
+A chart the knob *drag* animates rather than redraws (a knob move redraws
+today); more experiments (harmony's comma, the iris network's alpha); and
+the reader for book sections (item 10), which would let a chapter be
+worked as a worksheet that starts itself.

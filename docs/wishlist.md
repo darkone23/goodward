@@ -173,7 +173,7 @@ special characters correctly (test the rendered link).
 
 **Size.** Small. Very low risk.
 
-### 4. A worksheet / notebook console — several cells, kept side by side (first cut landed 26 December)
+### 4. A worksheet / notebook console — several cells, kept side by side (landed 26 December, the sheet one shared session)
 
 **What.** A second console mode (or a new page, say `/workspace`) that is
 a worksheet instead of a single result panel. Each cell has an expression,
@@ -198,7 +198,11 @@ On `/workspace`:
   `_workspace` key; note the single-evaluation lock) or, simpler for a first
   cut, each cell runs its own setup lines like the Guide and the worksheet
   is a stack of independent explorations. The first cut is much smaller and
-  already useful; persistent shared names are a second step.
+  already useful; persistent shared names are a second step. (Both steps
+  landed the same day: the sheet's env is kept in the session record — one
+  MVar stays the one lock — keyed by an id the page mints, at most four
+  sheets kept; cells post to `/explore/cell`, experiments keep
+  `/explore/run`.)
 - "Save as script" downloads the cell sources as one `.txt` (one statement
   a line; definitions and expressions are already the script format).
 - Charts and steps render as they do in the console; keep the single

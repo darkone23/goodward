@@ -119,8 +119,9 @@ function showNote(text) {
 
 // ---- Explore: the worksheet and the experiments ----------------------------
 
-// The worksheet's cells are added, removed and saved entirely in the page:
-// each cell posts its own text, so the server holds no worksheet state.
+// The worksheet's cells are added, removed and saved entirely in the page;
+// each cell posts its own text to the sheet's one shared session, and the
+// server keeps only that session's names — the console sees none of it.
 document.addEventListener('click', (e) => {
   if (e.target.closest('#add-cell')) {
     const sheet = document.getElementById('sheet');

@@ -149,13 +149,14 @@ constant made into a variable a hand can follow. *Say:* this is the
 question you asked twice in the quick start, with the number turned into a
 hand.
 
-The **worksheet** is a stack of cells, each its own fresh session: what a
-cell defines stays in the cell, and the console's session is untouched.
-Run three versions of an idea side by side and compare; add a cell, remove
-one, save the sheet as a script — one statement a line, and a script is
-one session, so a name a cell defines reaches the cells after it when the
-script runs. *To the doctor:* the worksheet is where an exploration lives
-between questions; the console is still the quickest seat for one line.
+The **worksheet** is a stack of cells over one shared session — the
+sheet's, the way a script is one session: a name one cell defines, the
+cells after it can use; a cell that fails leaves the sheet as it was; and
+the console's session is untouched. Run three versions of an idea side by
+side and compare; add a cell, remove one, save the sheet as a script —
+one statement a line, which runs the same way the sheet does. *To the
+doctor:* the worksheet is where an exploration lives between questions;
+the console is still the quickest seat for one line.
 
 The scrub chips learned the keyboard too: a chip is a focusable control,
 the arrow keys step it by what its decimals say, Shift steps finely, and
