@@ -426,6 +426,9 @@ spec = do
                     , "Smoothing a walk"
                     , "Dropout&#39;s zeroes"
                     , "The what-if, as a knob"
+                    , "Fifths, folded"
+                    , "The poly-spiral"
+                    , "The network&#39;s step"
                     , "data-template=\"o: {[x] +/x*x}; o&#39;{x-"
                     , "type=\"range\""
                     ]
@@ -437,6 +440,9 @@ spec = do
                         , ("x-mavg", [("n", "5")])
                         , ("x-dropout", [("p", "0.0")])
                         , ("x-shade", [("cut", "0.25")])
+                        , ("x-comma", [("n", "7")])
+                        , ("x-spiral", [("legs", "7"), ("angle", "144")])
+                        , ("x-net", [("alpha", "0.1"), ("steps", "40")])
                         ]
                 liftIO $
                     forM_ experiments $ \x ->

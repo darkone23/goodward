@@ -125,6 +125,29 @@ experiments =
         "day: select from auctions where date=2026.01.05\nshade: {[t;cut] select kept: avg minwin<=(1-cut)*bid by exchange from t where won}\nshade[day;{{cut}}]"
         [ Knob "cut" "cut" "0" "0.5" "0.05" "0.1"
         ]
+    , Experiment
+        "x-comma"
+        "Fifths, folded"
+        "Stack perfect fifths and fold each stack into the octave it lands nearest: 702 cents is the fifth itself, and the line dips wherever a stack nearly closes. At twelve the overshoot is the Pythagorean comma, about 23.46 cents — the crack the circle of fifths never closes."
+        "k: 1+til {{n}}\n1200*2 xlog ((1.5 xexp k)%2 xexp _((2 xlog 1.5)*k))"
+        [ Knob "n" "fifths" "2" "24" "1" "12"
+        ]
+    , Experiment
+        "x-spiral"
+        "The poly-spiral"
+        "A leg that grows: each side walks one step farther than the last, then turns by the same angle — the straight steps are zero turns, the corner is the angle. Ninety degrees draws a square shell; 144 draws a star. Move the knobs and watch the shell become another."
+        "turns: ,/({((x-1)#0),{{angle}}}'1+til {{legs}})\nturtle turns"
+        [ Knob "legs" "legs" "3" "40" "1" "24"
+        , Knob "angle" "angle" "30" "150" "1" "90"
+        ]
+    , Experiment
+        "x-net"
+        "The network's step"
+        "The softmax network of the books' third chapter at toy scale — sixty points, three classes, the gradient the book derives — trained by full-batch descent, and its loss curve. A small step size stalls; a large one overshoots and wobbles. This is the descent experiment wearing the books' own model."
+        "g: gauss 120\nra: trans ((2 20) reshape ((-3+0.5*(g@til 20)),(3+0.5*(g@20+til 20))))\nrb: trans ((2 20) reshape ((3+0.5*(g@40+til 20)),(-3+0.5*(g@60+til 20))))\nrc: trans ((2 20) reshape ((0.5*(g@80+til 20)),(0.5*(g@100+til 20))))\nrows: ra,rb,rc\nt: (20#0),(20#1),(20#2)\nsm: {[z] e: exp z-max z; e%sum e}\nloss: {[wb] pp: sm'{x+wb@1}'(rows mm wb@0); -1*avg log 1.0e-12+{x@y}'[pp;t]}\noh: {(til 3)=x}\nloss'{[w] pp: sm'{x+w@1}'(rows mm w@0); d: pp-(oh't); g: ((1%count t)*(trans rows) mm d;{avg x}'(trans d)); ((w@0)-{{alpha}}*(g@0);(w@1)-{{alpha}}*(g@1))}\\[{{steps}};(((2 3) reshape gauss 6);3#0.0)]"
+        [ Knob "alpha" "step size" "0.05" "2" "0.05" "0.5"
+        , Knob "steps" "steps" "5" "100" "5" "30"
+        ]
     ]
 
 {- | The page: an invitation, the experiments (each with the line it runs,
