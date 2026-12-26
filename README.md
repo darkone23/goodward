@@ -307,12 +307,14 @@ knowing — every example one click into the console. The **Recursion** page
 is the translation guide for recursive habits from Scheme-shaped languages:
 the loop shapes, the special syntax (`?`, `{`, `@`, `/`, `\`), and the traps.
 The **Guide** page is a
-primer you can type in, with all fourteen lessons kept as text files in
+primer you can type in, with all fifteen lessons kept as text files in
 `examples/guide/`: short frames in the style of a teaching machine, each with a
 line that runs live while you edit it, a check that says whether it gives
 the value the frame asks for, a hint on a miss, what to notice on a hit, and
-a link to the next frame. The last two build complex arithmetic from pairs
-and draw the Mandelbrot set by escape time. The **Books** page is the map of the
+a link to the next frame. The last three build complex arithmetic from pairs,
+draw the Mandelbrot set by escape time, and walk a chapter of *The Little
+Learner* as frames — **The loss, beside The Little Learner**, with a link to
+the long companion section. The **Books** page is the map of the
 two books this language is being worked through — *The Little Learner* and
 *Dive into Deep Learning* — with every piece of code on it one click from
 the console; each map row also opens the companion file's section in the

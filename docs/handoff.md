@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (439 test examples, 243 conformance checks), `grad` is
+proves all of it (440 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -19,14 +19,43 @@ progress and a next step, `/explore` is a microworld — nine experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
 language met on purpose as Guide lesson 6, the Guide now remembers
-which frames have said yes, and the Guide's lesson library is fourteen deep —
+which frames have said yes, and the Guide's lesson library is fifteen deep —
 all written as text files, from A series of integers through Derivatives,
 hand and machine, Build sin from nothing, Your own data, The sequel to A
-series of integers, Complex numbers, by pairs, and Escape time, a set drawn
-by a function** — and the remaining work is
+series of integers, Complex numbers, by pairs, Escape time, a set drawn by
+a function, and The loss, beside The Little Learner** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## A book chapter as Guide frames (26 December)
+
+P11, the third item of the third-iteration order, landed: lesson 15 walks
+a chapter of *The Little Learner* as Guide frames, linked to its companion
+reader section.
+
+- **Lesson 15, The loss, beside The Little Learner.**
+  `examples/guide/the-loss.txt` has six frames: the line's guesses
+  (`2.5 1.5 4.5 3.5`), the errors (`-0.7 -0.3 -0.3 -0.2`), their squares
+  (`0.49 0.09 0.09 0.04`), the loss in one number (`obj 1.0 0.5` = 0.71),
+  a worse guess (`obj 0 0.0` = 33.21), and a task lowering the height to
+  0.3 so the loss falls to 0.27. Every frame checks by the every-frame loop
+  and `goodward lesson examples/guide/the-loss.txt` reports 6 frames in 1
+  lesson hold.
+- **Lesson files can point to the long companion section.** The format now
+  accepts an optional lesson-level `companion: file.txt §N` field
+  (`RawLesson.rlCompanion`, `Lesson.leCompanion`). The Guide renders it as
+  a link to `/companion/<file>/<section>` on every frame page; the printed
+  sheet names the companion section; WebSpec resolves every shipped
+  lesson's companion field through `companionSectionFor`, finds the link
+  on the frame page and follows it to 200.
+- **Counts and checks.** The Guide is 15 lessons and 88 frames (78
+  checkable); WebSpec pins lesson 15's 6 frames and title, ScriptSpec
+  checks the file through `checkLessons`, and the room's map now reads
+  `0 of 78 checked` (was 72). `just verify` is green at **440 tests** (243
+  conformance, 22 example, 17 Euler).
+- **Docs updated:** README, `docs/teaching.md`, `docs/roadmap.md` (P11
+  section and item marked landed), `docs/wishlist.md`, this handoff.
 
 ## The room's map (26 December)
 
@@ -36,7 +65,7 @@ start.
 
 - **Three ways in.** `Web.Pages.waysIn` renders the map with a one-line
   promise, progress and a next step for each route:
-  - **Learn the language / Guide** — `0 of 72 checked` (solved checkable
+  - **Learn the language / Guide** — `0 of 78 checked` (solved checkable
     frames from `_guide_progress`), next is the first unsolved checkable
     frame via `firstUnsolved`: start at `/guide/1/1`, then e.g. pick up at
     `/guide/1/2`; when all are checked it points back to `/guide`.
@@ -53,10 +82,10 @@ start.
 - **Nav left as it is.** The nine nav items stay ungrouped; the map is the
   orientation on the two surfaces where a newcomer lands.
 - **Checks.** Four new WebSpec examples: a fresh console carries the map
-  with the three routes, counts (`0 of 72 checked`, `0 of 51 solved`), next
+  with the three routes, counts (`0 of 78 checked`, `0 of 51 solved`), next
   links and follows `/guide/1/1`, `/learn/1`, `/books` (all 200); Quick
   start shows the same map; after solving Guide frame 1/1 and puzzle 1 the
-  counts become `1 of 72` and `1 of 51` and the next links point at
+  counts become `1 of 78` and `1 of 51` and the next links point at
   `/guide/1/2` and `/learn/2` (followed to 200); a console session
   (`keepme: 4321`) survives visits to `/start` and `/console`.
   `just verify` is green at **439 tests** (243 conformance, 22 example, 17
@@ -145,7 +174,7 @@ value shape or new syntax:
   `boas.txt` chapter 1 stays parked with it.
 - **P9 — Escape time.** Lesson 14 is the escape-time lesson the roadmap
   listed as waiting on C2's pairs experiment; it landed together with it.
-  The startup uniqueness guard now holds 14 lessons and 82 frames; WebSpec
+  The startup uniqueness guard holds 15 lessons and 88 frames now; WebSpec
   pins titles and counts (6 and 5) and checks that the picture frame is a
   heat grid; `docs/roadmap.md` marks P9 and C2 phase 1 landed.
 - **P3 follow-up — the data companions in the reader.** `softmax-fashion.txt`
@@ -942,6 +971,12 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **A book chapter as Guide frames (26 December).** P11: lesson 15,
+  **The loss, beside The Little Learner**, walks the loss chapter in six
+  frames and links to `learner.txt §3`; lesson files gained an optional
+  `companion:` field, the Guide renders the link and the printed sheet
+  names it; WebSpec resolves and follows every shipped companion link.
+  Details above.
 - **The room's map (26 December).** P10: the console empty state and Quick
   start carry one orientation block with three ways in — Guide, Learn and
   Books — each with a promise, progress from the existing tables and a next
@@ -1469,8 +1504,9 @@ wishlist**). The short order:
 1. **P10 — A way in: the room's map (landed 26 December).** One calm
    orientation block (Guide / Learn / Books) with progress and next step,
    on the console empty state and Quick start; see the section above.
-2. **P11 — One book chapter walked as Guide frames.** A text lesson file
-   bridging one short TLL or d2l chapter to the companion reader.
+2. **P11 — One book chapter walked as Guide frames (landed 26 December).**
+   Lesson 15, **The loss, beside The Little Learner**, with a `companion:`
+   link to `learner.txt §3`; see the section above.
 3. **P12 — Reading a chart; groups and joins.** The two visible gaps in the
    lesson library; both are small checked files.
 4. **T1 — Work without the network.** Embed or fall back from the five CDN
@@ -1510,7 +1546,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (439 examples, 243 conformance,
+  ~2 minutes with every book file in it (440 examples, 243 conformance,
   22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

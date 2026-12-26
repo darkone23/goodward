@@ -28,6 +28,7 @@ import Array.Syntax (Step)
 import Array.Types (Column (..), Table (..))
 import Array.Value (Value, matchValue)
 import Control.Monad (forM_, unless, when)
+import Data.Char (isDigit)
 import Data.Int (Int64)
 import Data.List (nub)
 import Data.Map.Strict qualified as M
@@ -45,6 +46,8 @@ import Web.Render (renderErrorCard, renderResultWithNotes)
 data Lesson = Lesson
     { leTitle :: Text
     , leBlurb :: Text
+    , leCompanion :: Maybe Text
+    -- ^ a @file.txt §section@ link to the long companion section, if any
     , leNo :: Int
     , leFrames :: [Frame]
     }
@@ -96,6 +99,7 @@ fromRaw rl =
         { leNo = rlNo rl
         , leTitle = rlTitle rl
         , leBlurb = rlBlurb rl
+        , leCompanion = rlCompanion rl
         , leFrames = map fromFrame (rlFrames rl)
         }
 
@@ -172,6 +176,19 @@ lessonHref l = case leFrames l of
 
 consoleLink :: Text -> Text
 consoleLink src = "/console?expr=" <> TE.decodeUtf8 (urlEncode True (TE.encodeUtf8 src))
+
+{- | The companion reader path for a lesson's @file.txt §section@ field,
+when it names a numbered section. WebSpec checks every shipped link
+resolves through the companion parser too.
+-}
+companionHrefFor :: Text -> Maybe Text
+companionHrefFor target =
+    let (filePart, rest) = T.breakOn " §" target
+        loc = T.strip (T.drop 2 rest)
+        slug = T.takeWhile (/= '.') (T.strip filePart)
+     in if T.null rest || T.null slug || T.null loc || not (T.all isDigit loc)
+            then Nothing
+            else Just ("/companion/" <> slug <> "/" <> loc)
 
 -- Guide progress -------------------------------------------------------------
 -- The same pattern as the puzzles' _progress table: a small table the
@@ -330,6 +347,17 @@ guideView solved l current = div_ [class_ "prose-column"] $ do
                 )
         h3_ [class_ "text-lg font-medium text-gray-900 mt-1"] (toHtml (leTitle l))
         p_ [class_ "text-sm text-gray-500 mt-1"] (toHtml (leBlurb l))
+        forM_ (leCompanion l >>= \target -> (,) target <$> companionHrefFor target) $ \(target, href) ->
+            p_ [class_ "text-sm text-gray-700 mt-1"] $ do
+                "The whole chapter in the companion reader: "
+                a_
+                    [ href_ href
+                    , hx "get" href
+                    , hx "target" "#view"
+                    , hx "push-url" "true"
+                    , class_ "text-accent-600 hover:text-accent-700 hover:underline"
+                    ]
+                    (toHtml (target <> " →"))
         h4_ [class_ "text-base font-medium text-gray-900 mt-4"] (toHtml (frTitle current))
         forM_ (frBody current) $ \p ->
             p_ [class_ "text-sm text-gray-700 mt-2"] (rich p)

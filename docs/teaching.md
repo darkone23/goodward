@@ -151,9 +151,11 @@ check, ask for none.
 And a lesson is text. Every lesson now lives in `examples/guide/` — the
 files parse into the Guide's frames via `# 7: A title` for the lesson,
 `## 1:` for a frame, `> ` for prose, and
-`open:`/`want:`/`hint:`/`notice:`/`mayfail:` for the frame's pieces — so a
-lesson can be written by someone with teaching ideas and no Haskell, and
-the test suite checks it like every other frame. Lessons 1–6 were migrated
+`open:`/`want:`/`hint:`/`notice:`/`mayfail:` for the frame's pieces; a
+lesson can also carry `companion: learner.txt §3` to link the whole chapter
+to its long companion section — so a lesson can be written by someone with
+teaching ideas and no Haskell, and the test suite checks it like every
+other frame. Lessons 1–6 were migrated
 faithfully out of `Web.Guide.hs` (`rule-of-the-room.txt`, `whole-arrays.txt`,
 `your-own-words.txt`, `questions-to-a-table.txt`, `slopes-and-a-model.txt`,
 `wrong-turns.txt`); the Guide no longer has in-code lessons. The first one
@@ -197,10 +199,15 @@ drawn by a function**, iterates z squared plus c on pairs, counts the steps
 before escape, checks the three-by-three escape-time grid value for value,
 and draws the Mandelbrot set on the grid view, with the grid carrying its
 real and imaginary axes (a dictionary of data, x, y and axis names); the
-same experiment sits on `/explore` with span and step-budget knobs. No
-complex value shape or literal syntax is added: the pairs are the
-convention these lessons and Boas chapter 1 all use, and a complex value
-shape waits for a second concrete demand (recorded in `docs/design.md`).
+same experiment sits on `/explore` with span and step-budget knobs. The
+ninth, **The loss, beside The Little Learner**, walks the book's loss
+chapter in six frames — a line's guesses, the four errors, their squares,
+the single loss (`obj 1.0 0.5` = 0.71), the zero guess's 33.21, and a task
+lowering the loss to 0.27 — and links at the top to `learner.txt §3` in the
+companion reader. No complex value shape or literal syntax is added: the
+pairs are the convention these lessons and Boas chapter 1 all use, and a
+complex value shape waits for a second concrete demand (recorded in
+`docs/design.md`).
 
 Beside the Guide is the **Language and syntax primer** (`/primer`,
 `src/Web/Primer.hs`): the learner's reference for how the language is put
@@ -256,14 +263,15 @@ zero with a numeric colour legend. The descent frames teach the difference
 in kind: the fold gives where the walk ended, the scan keeps every step and
 draws the walk. `docs/design.md` states the rules.
 
-Fourteen lessons: the rule of the room (right to left and parentheses),
+Fifteen lessons: the rule of the room (right to left and parentheses),
 whole arrays at a time, your own words and repetition, questions to a
 table, slopes with a first model, **Wrong turns, met on purpose** (which
 opens on the wrong line each time so the doctor meets the trap, predicts,
 runs, and fixes it by value), then the text-file lessons described above —
 a series of integers, functions inside and out, derivatives hand and
 machine, building sin from nothing, your own data, the sequel to a series
-of integers, complex numbers by pairs, and escape time. Every frame's reference answer and check are
+of integers, complex numbers by pairs, escape time, and the loss beside
+The Little Learner. Every frame's reference answer and check are
 themselves run in the test suite; a quoted value on the page is a claim.
 
 Path charts draw y against x with both axes named and the start and end

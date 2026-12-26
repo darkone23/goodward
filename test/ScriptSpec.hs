@@ -217,6 +217,11 @@ spec = do
             lsLessons s `shouldBe` 1
             lsFrames s `shouldBe` 7
             lsFailures s `shouldBe` []
+            lossSrc <- TIO.readFile "examples/guide/the-loss.txt"
+            loss <- checkLessons store "examples/guide/the-loss.txt" lossSrc
+            lsLessons loss `shouldBe` 1
+            lsFrames loss `shouldBe` 6
+            lsFailures loss `shouldBe` []
         it "checks a shipped lesson that loads a CSV fixture" $ do
             h <- openStore ":memory:"
             src <- TIO.readFile "examples/guide/your-own-data.txt"

@@ -1,0 +1,71 @@
+# 15: The loss, beside The Little Learner
+blurb: A chapter of The Little Learner walked as frames: a line's guesses, the errors they make, the squared loss that sums them, and a better guess.
+companion: learner.txt §3
+
+## 1: A line makes a guess
+> This chapter of The Little Learner starts with a line: `line` takes x values and hands back a function waiting for a guess `th`, a slope and a height. The four points are `lx` and their real answers are `ly`. Ask the guess `1.0 0.5` to predict them.
+given: line: {[x] {[th] (x*th@0)+th@1}}
+given: lx: 2 1 4 3.0
+given: ly: 1.8 1.2 4.2 3.3
+open: (line lx) 1.0 0.5
+want: 2.5 1.5 4.5 3.5
+answer: (line lx) 1.0 0.5
+notice: The line predicts slope times x plus height. With slope 1.0 and height 0.5 the guesses are 2.5, 1.5, 4.5 and 3.5 — all a little above the real y values.
+
+## 2: The errors a line makes
+> Take the guesses away from the real y values: `y - guess`. Run the four errors for that same guess.
+given: line: {[x] {[th] (x*th@0)+th@1}}
+given: lx: 2 1 4 3.0
+given: ly: 1.8 1.2 4.2 3.3
+open: ly-(line lx) 1.0 0.5
+want: -0.7 -0.3 -0.3 -0.2
+answer: ly-(line lx) 1.0 0.5
+notice: All four errors are negative: the guess overshoots every point. The largest miss is 0.7 and the smallest is 0.2.
+
+## 3: Square every error
+> The book squares each miss before adding: 0.7 becomes 0.49, and a larger miss costs more than proportionally. Square all four errors from the last frame.
+given: line: {[x] {[th] (x*th@0)+th@1}}
+given: lx: 2 1 4 3.0
+given: ly: 1.8 1.2 4.2 3.3
+open: {x*x} ly-(line lx) 1.0 0.5
+want: 0.49 0.09 0.09 0.04
+answer: {x*x} ly-(line lx) 1.0 0.5
+notice: Squaring makes every cost positive and makes a big miss weigh more: 0.49 + 0.09 + 0.09 + 0.04 = 0.71.
+
+## 4: The loss in one number
+> Sum the squares: that single number is the loss, written `l2` in the companion file and bound as `obj` for the line and the four points. Run it for guess `1.0 0.5`.
+given: line: {[x] {[th] (x*th@0)+th@1}}
+given: lx: 2 1 4 3.0
+given: ly: 1.8 1.2 4.2 3.3
+given: l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}
+given: obj: (l2 line)[lx;ly]
+open: obj 1.0 0.5
+want: 0.71
+answer: obj 1.0 0.5
+notice: `obj` turns four errors into one number, 0.71. The companion file's own check `obj 0 0.0 => 33.21` is the next frame's contrast; the full loss chapter is linked above.
+
+## 5: A worse guess
+> A guess of slope 0 and height 0 predicts zero everywhere. Its loss is much larger.
+given: line: {[x] {[th] (x*th@0)+th@1}}
+given: lx: 2 1 4 3.0
+given: ly: 1.8 1.2 4.2 3.3
+given: l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}
+given: obj: (l2 line)[lx;ly]
+open: obj 0 0.0
+want: 33.21
+answer: obj 0 0.0
+notice: Against a flat zero line the errors are the y values themselves, and squaring and summing them gives 33.21. A smaller loss means a better fit: 0.71 is much better than 33.21.
+
+## 6: Make the loss smaller
+> The height 0.5 overshot every point. Change the guess's height so the line's loss is 0.27.
+given: line: {[x] {[th] (x*th@0)+th@1}}
+given: lx: 2 1 4 3.0
+given: ly: 1.8 1.2 4.2 3.3
+given: l2: {[target] {[xs;ys] {[th] sum {x*x} ys-(target xs) th}}}
+given: obj: (l2 line)[lx;ly]
+open: obj 1.0 0.5
+task: Make the loss 0.27 by lowering the height from 0.5.
+want: 0.27
+answer: obj 1.0 0.3
+hint: Change 0.5 to 0.3 and run it again.
+notice: With slope 1.0 and height 0.3 the errors are -0.5, -0.1, -0.1 and 0.0, whose squares sum to 0.27. Lowering the loss by hand is the idea the next chapter makes systematic with the slope of the loss.

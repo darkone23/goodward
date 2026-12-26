@@ -30,6 +30,8 @@ printGuideView answers l = div_ [class_ "prose-column print-sheet"] $ do
     p_ [class_ "text-xs uppercase tracking-wide text-gray-500"] "Goodward · Guide lesson"
     h2_ [class_ "text-xl font-medium text-gray-900 mt-1"] (toHtml ("Lesson " <> T.pack (show (leNo l)) <> ": " <> leTitle l))
     p_ [class_ "text-sm text-gray-700 mt-2"] (codeSpans (leBlurb l))
+    forM_ (leCompanion l) $ \target ->
+        p_ [class_ "text-xs text-gray-500 mt-1"] (toHtml ("Companion section: " <> target))
     forM_ (leFrames l) $ \f ->
         div_ [class_ "print-frame mt-5 border-t border-gray-200 pt-3"] $ do
             p_ [class_ "text-xs text-gray-500"] (toHtml ("Frame " <> T.pack (show (frNo f))))

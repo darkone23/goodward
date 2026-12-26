@@ -7,6 +7,7 @@ One file holds any number of lessons; every line has one role:
 
 > # 7: A series of integers     a lesson — number, colon, title
 > blurb: ...                    the lesson's blurb, once, before its frames
+> companion: learner.txt §3     optional link to the long companion section
 > ## 3: The hailstone           a frame — number, colon, title
 > > A paragraph of prose.       a body paragraph (backticks make code)
 > given: x: 5 1 4 2             a setup statement, in order
@@ -71,6 +72,8 @@ data RawLesson = RawLesson
     { rlNo :: Int
     , rlTitle :: Text
     , rlBlurb :: Text
+    , rlCompanion :: Maybe Text
+    -- ^ a @file.txt §section@ link to the long companion section, if any
     , rlFrames :: [RawFrame]
     }
     deriving (Eq, Show)
@@ -107,6 +110,7 @@ data PLesson = PLesson
     , plNo :: Int
     , plTitle :: Text
     , plBlurb :: Maybe Text
+    , plCompanion :: Maybe Text
     , plFrames :: [RawFrame]
     }
 
@@ -151,6 +155,11 @@ dispatch st n line
                     Just _ -> Left (n, "blurb: set twice")
                     Nothing -> Right st{stLesson = Just pl{plBlurb = Just value}}
             | T.null value -> Left (n, name <> ": needs a value")
+            | name == "companion" -> case stLesson st of
+                Nothing -> Left (n, "the companion link needs a lesson above it")
+                Just pl -> case plCompanion pl of
+                    Just _ -> Left (n, "companion: set twice")
+                    Nothing -> Right st{stLesson = Just pl{plCompanion = Just value}}
             | name == "given" -> case stFrame st of
                 Nothing -> Left (n, "a field before the first frame — start a frame with `## 1: A title`")
                 Just pf -> Right st{stFrame = Just pf{pfGiven = pfGiven pf <> [value]}}
@@ -214,7 +223,7 @@ closeLesson st = case stLesson st of
                 Right
                     st
                         { stLesson = Nothing
-                        , stLessons = RawLesson (plNo pl) (plTitle pl) blurb fs : stLessons st
+                        , stLessons = RawLesson (plNo pl) (plTitle pl) blurb (plCompanion pl) fs : stLessons st
                         }
 
 buildFrame :: PFrame -> Text -> RawFrame
@@ -252,7 +261,7 @@ freshFrame n no title =
 
 freshLesson :: Int -> Int -> Text -> PLesson
 freshLesson n no title =
-    PLesson{plLine = n, plNo = no, plTitle = title, plBlurb = Nothing, plFrames = []}
+    PLesson{plLine = n, plNo = no, plTitle = title, plBlurb = Nothing, plCompanion = Nothing, plFrames = []}
 
 -- Line shapes -----------------------------------------------------------------
 
@@ -282,7 +291,7 @@ fieldOf line = case T.breakOn ":" line of
 unknown :: Text -> Text
 unknown line =
     "unknown marker: a lesson file line starts with #, ##, >, or a field —"
-        <> " blurb, given, open, task, want, answer, hint, notice, mayfail"
+        <> " blurb, companion, given, open, task, want, answer, hint, notice, mayfail"
         <> " — got: "
         <> T.take 40 line
 
@@ -375,6 +384,12 @@ lessonSources =
         ( "escape-time.txt"
         , case TE.decodeUtf8' $(embedFile "examples/guide/escape-time.txt") of
             Left why -> error ("examples/guide/escape-time.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "the-loss.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/the-loss.txt") of
+            Left why -> error ("examples/guide/the-loss.txt is not valid UTF-8: " <> show why)
             Right t -> t
         )
     ]

@@ -27,7 +27,7 @@ import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
 import Web.Coach (Advice (..), coach)
-import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionSectionFor, parseCompanionFile)
+import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionHref, companionSectionFor, parseCompanionFile)
 import Web.Explore (Experiment (..), experiments, fillWith, loadSheetCells, loadSheetSummaries)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
@@ -114,6 +114,7 @@ good =
     T.unlines
         [ "# 9: A test lesson"
         , "blurb: Made for the test."
+        , "companion: learner.txt §3"
         , "## 1: A frame"
         , "> First paragraph with `code`."
         , "> Second paragraph."
@@ -588,7 +589,7 @@ spec = do
                     , "Three ways in"
                     , "Learn the language"
                     , "Take the Guide"
-                    , "0 of 72 checked"
+                    , "0 of 78 checked"
                     , "href=\"/guide/1/1\""
                     , "Start with Lesson 1, frame 1: No precedence"
                     , "Practise"
@@ -609,7 +610,7 @@ spec = do
                     [ "Quick start"
                     , "data-room-map"
                     , "Three ways in"
-                    , "0 of 72 checked"
+                    , "0 of 78 checked"
                     , "0 of 51 solved"
                     , "href=\"/guide/1/1\""
                     , "href=\"/learn/1\""
@@ -621,7 +622,7 @@ spec = do
                 console <- getHx "/console"
                 mapM_
                     (`has` console)
-                    [ "1 of 72 checked"
+                    [ "1 of 78 checked"
                     , "Pick up at Lesson 1, frame 2: Parentheses make the order"
                     , "href=\"/guide/1/2\""
                     , "1 of 51 solved"
@@ -631,7 +632,7 @@ spec = do
                 start <- getHx "/start"
                 mapM_
                     (`has` start)
-                    [ "1 of 72 checked"
+                    [ "1 of 78 checked"
                     , "Pick up at Lesson 1, frame 2: Parentheses make the order"
                     , "href=\"/guide/1/2\""
                     , "1 of 51 solved"
@@ -917,6 +918,7 @@ spec = do
                         rlNo l `shouldBe` 9
                         rlTitle l `shouldBe` "A test lesson"
                         rlBlurb l `shouldBe` "Made for the test."
+                        rlCompanion l `shouldBe` Just "learner.txt §3"
                         length (rlFrames l) `shouldBe` 2
                         case rlFrames l of
                             (f1 : f2 : _) -> do
@@ -944,7 +946,7 @@ spec = do
             it "the shipped lesson files parse and land on the guide" $ do
                 liftIO (fileRaw `shouldSatisfy` not . null)
                 liftIO $ do
-                    length lessons `shouldBe` 14
+                    length lessons `shouldBe` 15
                     case filter ((== 7) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 9
                         [] -> expectationFailure "the series lesson did not land"
@@ -969,6 +971,9 @@ spec = do
                     case filter ((== 14) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 5
                         [] -> expectationFailure "the escape-time lesson did not land"
+                    case filter ((== 15) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 6
+                        [] -> expectationFailure "the loss lesson did not land"
                 r <- getHx "/guide"
                 has "A series of integers" r
                 has "Functions, inside and out" r
@@ -978,6 +983,20 @@ spec = do
                 has "The sequel to A series of integers" r
                 has "Complex numbers, by pairs" r
                 has "Escape time, a set drawn by a function" r
+                has "The loss, beside The Little Learner" r
+            it "links every lesson's companion field to a readable section" $ do
+                let linked = [(l, target) | l <- lessons, Just target <- [leCompanion l]]
+                liftIO $ null linked `shouldBe` False
+                forM_ linked $ \(l, target) ->
+                    case companionSectionFor target of
+                        Nothing -> liftIO (expectationFailure (T.unpack ("unresolved companion link: " <> target)))
+                        Just sec -> do
+                            let href = companionHref (csFile sec) (csNo sec)
+                                path = "/guide/" <> T.pack (show (leNo l)) <> "/1"
+                            page <- getHx (TE.encodeUtf8 path)
+                            has ("href=\"" <> href <> "\"") page
+                            has "The whole chapter in the companion reader" page
+                            get (TE.encodeUtf8 href) `shouldRespondWith` 200
             it "draws the escape-time picture as a heat grid with its real and imaginary axes" $ do
                 let target = [(l, f) | l <- lessons, leNo l == 14, f <- leFrames l, frNo f == 4]
                 case target of
