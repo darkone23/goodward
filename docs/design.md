@@ -314,9 +314,10 @@ One chassis with three views, switched by htmx with `hx-push-url`:
   small ECharts line or bar under numeric vectors and two-column results.
   Each result carries its elapsed time. History is clickable to re-run.
   While the console is being typed it answers on its own, against a session
-  a preview cannot change; the numbers of the line sit under the result as
-  chips a hand can drag; and the steps of an evaluation can be played, one
-  application at a time.
+  a preview cannot change; a run cancels any pending or in-flight preview
+  so an older answer cannot replace it; the numbers of the line sit under
+  the result as chips a hand can drag; and the steps of an evaluation can
+  be played, one application at a time.
 - **Quick start.** One program (a day's bidding report) taken apart a line
   at a time, written for a reader who has not programmed and does not know
   what an ad auction is. Every piece is a link that opens it in the console

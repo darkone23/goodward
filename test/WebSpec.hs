@@ -381,6 +381,15 @@ spec = do
             h <- getHx "/console"
             lacks "x: 5" h
 
+        it "lets a run take over from any pending or in-flight preview" $ do
+            js <- get "/assets/app.js"
+            let src = bodyOf js
+                (prefix, rest) = T.breakOn "addEventListener('submit'" src
+                submitHandler = T.take 300 rest
+            liftIO $ T.isInfixOf "clearTimeout(previewTimer)" submitHandler `shouldBe` True
+            liftIO $ T.isInfixOf "previewSeq++" submitHandler `shouldBe` True
+            liftIO $ T.isInfixOf "previewSeq" prefix `shouldBe` True
+
         it "stays quiet while a line is half typed" $
             evalPreview' "2 +* " >>= (\r -> liftIO (bodyOf r `shouldBe` ""))
 

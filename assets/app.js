@@ -613,6 +613,14 @@ document.addEventListener('input', (e) => {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(sendPreview, 350);
 });
+// Running the line takes over from any pending or in-flight preview: a
+// preview answering after a run must not replace the run's result.
+document.addEventListener('submit', (e) => {
+  const form = e.target;
+  if (!form || !form.querySelector || !form.querySelector('#expr, #guide-expr')) return;
+  clearTimeout(previewTimer);
+  previewSeq++;
+}, true);
 async function sendPreview() {
   const input = document.querySelector('#expr') || document.querySelector('#guide-expr');
   if (!input) return;

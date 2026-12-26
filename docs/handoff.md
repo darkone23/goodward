@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (440 test examples, 243 conformance checks), `grad` is
+proves all of it (441 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -27,6 +27,29 @@ a function, and The loss, beside The Little Learner** — and the remaining work
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## A run takes over from a preview (26 December)
+
+The reported "six waves appear briefly, then a single line graph replaces
+them" was a preview race:
+
+- **What happened.** The console's live preview is debounced (350 ms) and
+  async. The sequence guard only kept one preview from overwriting another;
+  it did not invalidate a preview when a run was submitted. Clicking the
+  Harmony example **The ways a string can vibrate** while a preview from an
+  earlier line was still pending or in flight could let that older line's
+  answer land after the waves result and replace it with its single line
+  graph. Reproduced with a delayed `/preview` response while clicking the
+  example: the waves chart (6 grids, 6 series) became the line chart (1
+  grid, 1 series).
+- **The fix.** A capture-phase `submit` listener in `assets/app.js` clears
+  the preview timer and bumps `previewSeq` for forms holding `#expr` or
+  `#guide-expr`; an in-flight preview response is ignored from then on and
+  the run keeps its result. WebSpec pins the handler and both actions.
+- **Checked.** Re-running the delayed-preview reproduction shows the waves
+  chart still there after the old preview arrives (6 grids / 6 series).
+  `just verify` is green at **441 tests** (243 conformance, 22 example, 17
+  Euler). `docs/design.md` states the rule beside the console description.
 
 ## A book chapter as Guide frames (26 December)
 
@@ -971,6 +994,11 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **A run takes over from a preview (26 December).** A pending or in-flight
+  console preview could land after a run and replace its answer; a
+  capture-phase submit listener now clears the preview timer and bumps the
+  sequence guard, so the waves example keeps its six-wave chart instead of
+  being replaced by an older single-line preview. Details above.
 - **A book chapter as Guide frames (26 December).** P11: lesson 15,
   **The loss, beside The Little Learner**, walks the loss chapter in six
   frames and links to `learner.txt §3`; lesson files gained an optional
@@ -1490,6 +1518,12 @@ same few rules wearing different hats.
     when it is in view, and 0-based labels matching the language are not
     polish — they are what makes the picture true. When adding a plot kind,
     write its rules in `docs/design.md` first.
+23. **A debounced preview races every run unless the run cancels it.** The
+    console's sequence guard was preview-vs-preview only; a slow `/preview`
+    from an earlier line could land after a submitted run and replace its
+    chart (the six-wave example turning into a single line graph). Cancel
+    the timer and bump the sequence on submit too — a run owns the result
+    once it is asked for.
 
 ## The remaining work, in order
 
@@ -1546,7 +1580,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (440 examples, 243 conformance,
+  ~2 minutes with every book file in it (441 examples, 243 conformance,
   22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):
