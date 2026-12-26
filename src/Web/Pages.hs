@@ -7,6 +7,7 @@ module Web.Pages (
     puzzleView,
     checkCard,
     hintCard,
+    answerCard,
     tablesView,
     TableCard (..),
     hx,
@@ -34,6 +35,7 @@ import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
 import Web.Assets
+import Web.Companion (CompanionFile (..), CompanionSection (..), companionDocs, companionFileHref, companionHref, companionSectionFor)
 import Web.Glossary (wordPanel)
 import Web.Render
 
@@ -67,14 +69,15 @@ page version path view =
                     a_ [href_ "/console", class_ "text-lg font-medium text-gray-900"] "Goodward"
                     span_ [class_ "ml-3 inline-flex rounded px-2 text-xs bg-muted-50 text-muted-500"] "local"
                     nav_ [class_ "ml-auto flex"] $
-                        forM_ [("/console", "Console"), ("/explore", "Explore"), ("/start", "Quick start"), ("/guide", "Guide"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(href, label) ->
+                        forM_ [("/console", "Console"), ("/explore", "Explore"), ("/start", "Quick start"), ("/primer", "Primer"), ("/recursion", "Recursion"), ("/guide", "Guide"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(base, label) -> do
+                            let href = if base == "/learn" then base <> teacherSuffixFromPath else base
                             a_
                                 [ href_ href
                                 , hx "get" href
                                 , hx "target" "#view"
                                 , hx "push-url" "true"
-                                , class_ ("ml-6 pb-1 text-sm font-medium border-b-2 " <> (if href `T.isPrefixOf` path then navOn else navOff))
-                                , attr ":class" ("$store.nav.activePath.startsWith('" <> href <> "') ? '" <> navOn <> "' : '" <> navOff <> "'")
+                                , class_ ("ml-6 pb-1 text-sm font-medium border-b-2 " <> (if base `T.isPrefixOf` path then navOn else navOff))
+                                , attr ":class" ("$store.nav.activePath.startsWith('" <> base <> "') ? '" <> navOn <> "' : '" <> navOff <> "'")
                                 ]
                                 label
             main_ [id_ "view", class_ "max-w-7xl mx-auto px-6 py-6"] view
@@ -83,6 +86,7 @@ page version path view =
   where
     navOn = "border-accent-500 text-gray-900"
     navOff = "border-transparent text-gray-500"
+    teacherSuffixFromPath = if "?teacher=1" `T.isSuffixOf` path then "?teacher=1" else ""
     cdnScript a extra = script_ ([src_ (assetUrl a), integrity_ (assetIntegrity a), crossorigin_ "anonymous"] <> extra) ("" :: Text)
 
 -- | The kernel glyphs: what each means alone and between two things.
@@ -463,10 +467,42 @@ missingCard missing =
                     code_ [class_ "mono"] "just reset-data"
                     " to restore the sample data."
 
+-- | The query string that carries teacher mode across Learn links.
+teacherSuffix :: Bool -> Text
+teacherSuffix True = "?teacher=1"
+teacherSuffix False = ""
+
+learnHref :: Bool -> Text
+learnHref teacher = "/learn" <> teacherSuffix teacher
+
+-- | A link that switches teacher mode on or off, keeping the current page.
+teacherToggle :: Bool -> Text -> Html ()
+teacherToggle teacher basePath =
+    div_ [class_ "flex items-center gap-3 text-sm"] $ do
+        if teacher
+            then do
+                span_ [class_ "inline-flex rounded px-2 text-xs font-medium bg-accent-50 text-accent-700"] "Teacher mode: on"
+                span_ [class_ "text-xs text-gray-500"] "Answers are held back until you ask."
+                a_ [href_ basePath, hx "get" basePath, hx "target" "#view", hx "push-url" "true", class_ "text-xs text-gray-500 hover:text-gray-900 hover:underline"] "Turn off"
+            else
+                a_ [href_ (basePath <> teacherSuffix True), hx "get" (basePath <> teacherSuffix True), hx "target" "#view", hx "push-url" "true", title_ "Hold the answer back on misses; reveal it only when you ask.", class_ "text-xs text-gray-500 hover:text-gray-900 hover:underline"] "Teacher mode: off"
+
 -- | Every chapter with its puzzles and how far the player has got.
-learnView :: M.Map Int Progress -> [Text] -> Html ()
-learnView progress stored = do
-    p_ [class_ "text-sm text-gray-700 mb-6"] "Each puzzle asks for a value. Any expression that gives it passes. Chapters are independent; start wherever you like."
+learnView :: Bool -> M.Map Int Progress -> [Text] -> Html ()
+learnView teacher progress stored = do
+    div_ [class_ "flex flex-wrap items-center gap-4 mb-6"] $ do
+        p_ [class_ "text-sm text-gray-700"] "Each puzzle asks for a value. Any expression that gives it passes. Chapters are independent; start wherever you like."
+        div_ [class_ "ml-auto flex items-center gap-4"] $ do
+            teacherToggle teacher "/learn"
+            form_
+                [ hx "post" "/learn/reset"
+                , hx "target" "#view"
+                , hx "swap" "innerHTML"
+                , title_ "Forgets which puzzles you have solved. Sample tables, Guide progress and worksheets are untouched."
+                ]
+                $ do
+                    when teacher (input_ [type_ "hidden", name_ "teacher", value_ "1"])
+                    button_ [type_ "submit", class_ "text-xs text-gray-400 hover:text-bad-500 hover:underline"] "Reset progress"
     forM_ chapters $ \chapter -> do
         let mine = filter ((== chapter) . pzChapter) puzzles
             done = length (filter (\p -> maybe False prSolved (M.lookup (pzId p) progress)) mine)
@@ -481,7 +517,7 @@ learnView progress stored = do
                 else div_ [class_ "card-grid"] $ forM_ mine $ \p -> do
                     let solved = maybe False prSolved (M.lookup (pzId p) progress)
                         open = isOpen progress p
-                        href = "/learn/" <> T.pack (show (pzId p))
+                        href = "/learn/" <> T.pack (show (pzId p)) <> teacherSuffix teacher
                         inside = do
                             div_ [class_ "flex items-center"] $ do
                                 span_ [class_ "text-xs text-gray-500 tabular-nums"] (toHtml (T.pack (show (pzId p))))
@@ -496,12 +532,14 @@ learnView progress stored = do
                         else div_ [class_ "bg-white rounded-lg shadow p-4"] inside
 
 -- | One puzzle: what is asked, the data, the target, and where to answer.
-puzzleView :: Puzzle -> Progress -> Either EvalError Value -> Html ()
-puzzleView p progress target = do
+puzzleView :: Bool -> Puzzle -> Progress -> Either EvalError Value -> Html ()
+puzzleView teacher p progress target = do
     let base = "/learn/" <> T.pack (show (pzId p))
-    a_ [href_ "/learn", hx "get" "/learn", hx "target" "#view", hx "push-url" "true", class_ "text-sm text-gray-500 hover:text-gray-900"] (toHtml ("← " <> chapterTitle (pzChapter p)))
+        back = learnHref teacher
+    a_ [href_ back, hx "get" back, hx "target" "#view", hx "push-url" "true", class_ "text-sm text-gray-500 hover:text-gray-900"] (toHtml ("← " <> chapterTitle (pzChapter p)))
     h2_ [class_ "text-xl font-medium text-gray-900 mt-2"] (toHtml (T.pack (show (pzId p)) <> ". " <> pzTitle p))
     p_ [class_ "text-sm text-gray-700 mt-2 mb-4"] (toHtml (pzText p))
+    div_ [class_ "mb-4"] (teacherToggle teacher base)
     div_ [class_ "console-grid"] $ do
         div_ $ do
             unless (null (pzSetup p)) $
@@ -510,10 +548,13 @@ puzzleView p progress target = do
                         sectionTitle "Given"
                         forM_ (pzSetup p) (p_ [class_ "mono text-sm"] . toHtml)
             form_ [hx "post" (base <> "/check"), hx "target" "#puzzle-result", hx "swap" "innerHTML"] $ do
+                when teacher (input_ [type_ "hidden", name_ "teacher", value_ "1"])
                 textarea_ [id_ "answer", name_ "expr", rows_ "2", class_ "console-input bg-white border border-gray-300 rounded-lg p-3", autofocus_, spellcheck_ "false", attr "aria-label" "Your answer"] ""
                 div_ [class_ "mt-2 flex items-center"] $ do
                     button_ [type_ "submit", class_ "bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Check"
                     button_ [type_ "button", hx "post" (base <> "/hint"), hx "target" "#hint", hx "swap" "innerHTML", class_ "ml-3 text-sm text-gray-500 hover:text-gray-900 hover:underline"] "Hint"
+                    when teacher $
+                        button_ [type_ "button", hx "post" (base <> "/reveal"), hx "target" "#puzzle-result", hx "swap" "innerHTML", class_ "ml-3 text-sm text-gray-500 hover:text-gray-900 hover:underline"] "Reveal answer"
                     when (prSolved progress) (span_ [class_ "ml-auto"] (pill "bg-good-50 text-good-900" "Solved before"))
             div_ [id_ "hint", class_ "mt-3"] mempty
             div_ [id_ "puzzle-result", class_ "mt-4"] mempty
@@ -522,17 +563,35 @@ puzzleView p progress target = do
                 sectionTitle "Target"
                 either (renderErrorCard "") valueHtml target
 
+-- | The chapter's bow: the words it used and an ungraded line to vary.
+recapCard :: Chapter -> Html ()
+recapCard chapter = div_ [class_ "bg-good-50 rounded-lg p-4"] $ do
+    p_ [class_ "text-sm font-medium text-good-900"] (toHtml ("Chapter complete: " <> chapterTitle chapter))
+    p_ [class_ "mt-2 text-xs font-medium uppercase tracking-wide text-good-900"] "Words used"
+    div_ [class_ "mt-1 flex flex-wrap gap-1"] $
+        forM_ (chapterWords chapter) $ \w ->
+            span_ [class_ "mono text-xs bg-white rounded px-1.5 py-0.5 text-gray-700"] (toHtml w)
+    p_ [class_ "mt-3 text-sm text-gray-700"] "Try your own variation in the console. It is ungraded and never changes your progress."
+    a_
+        [ href_ (consoleLink (chapterVariation chapter))
+        , class_ "mono inline-block mt-1 text-sm text-good-900 hover:underline"
+        ]
+        (toHtml ("Try your own variation: " <> chapterVariation chapter <> " →"))
+
 -- | The answer to a check: solved, wrong (with both values), or an error.
-checkCard :: Puzzle -> Progress -> Text -> CheckResult -> Html ()
-checkCard p progress src = \case
+checkCard :: Bool -> Puzzle -> Progress -> Text -> CheckResult -> Html ()
+checkCard teacher p progress src = \case
     Solved _ ->
         div_ [class_ "bg-good-50 rounded-lg p-4"] $ do
             p_ [class_ "text-sm font-medium text-good-900"] "Solved."
             case nextInChapter p of
                 Just q -> do
-                    let href = "/learn/" <> T.pack (show (pzId q))
+                    let href = "/learn/" <> T.pack (show (pzId q)) <> teacherSuffix teacher
                     a_ [href_ href, hx "get" href, hx "target" "#view", hx "push-url" "true", class_ "text-sm text-good-900 hover:underline"] (toHtml ("Next: " <> pzTitle q <> " →"))
-                Nothing -> a_ [href_ "/learn", hx "get" "/learn", hx "target" "#view", hx "push-url" "true", class_ "text-sm text-good-900 hover:underline"] "That was the last of this chapter. Back to the chapters →"
+                Nothing -> do
+                    recapCard (pzChapter p)
+                    let back = learnHref teacher
+                    a_ [href_ back, hx "get" back, hx "target" "#view", hx "push-url" "true", class_ "inline-block mt-3 text-sm text-good-900 hover:underline"] "Back to the chapters →"
     Wrong mine target -> do
         div_ [class_ "card-grid"] $ do
             card (sectionTitle "You got" >> valueHtml mine)
@@ -541,13 +600,34 @@ checkCard p progress src = \case
     Failed e -> renderErrorCard src e >> reveal
   where
     reveal =
-        when (prTries progress >= 3 && not (prSolved progress)) $
-            details_ [class_ "mt-3 text-sm text-gray-700"] $ do
-                summary_ [class_ "text-gray-500 hover:text-gray-900"] "Show an answer"
-                p_ [class_ "mono mt-2"] (toHtml (pzAnswer p))
+        unless (prSolved progress) $ case prTries progress of
+            tries
+                | tries == 1 -> hintLevel "Hint" (pzHint p)
+                | tries == 2 -> hintLevel "A stronger hint" (pzHint2 p)
+                | tries >= 3 && not teacher ->
+                    details_ [class_ "mt-3 text-sm text-gray-700"] $ do
+                        summary_ [class_ "text-gray-500 hover:text-gray-900"] "Show an answer"
+                        p_ [class_ "mono mt-2"] (toHtml (pzAnswer p))
+                | otherwise -> mempty
+    hintLevel :: Text -> Text -> Html ()
+    hintLevel label text =
+        div_ [class_ "mt-3 bg-note-50 rounded-lg p-3 text-sm text-note-900"] $ do
+            span_ [class_ "font-medium"] (toHtml (label <> ": "))
+            toHtml text
 
 hintCard :: Puzzle -> Html ()
-hintCard p = div_ [class_ "bg-note-50 rounded-lg p-3 text-sm text-note-900"] (toHtml (pzHint p))
+hintCard p =
+    div_ [class_ "bg-note-50 rounded-lg p-3 text-sm text-note-900"] $ do
+        span_ [class_ "font-medium"] "Hint: "
+        toHtml (pzHint p)
+        p_ [class_ "mt-1 text-xs text-note-900 opacity-80"] "Still stuck? Submit an answer and a more concrete hint appears."
+
+-- | The reference answer, for the teacher's explicit Reveal answer button.
+answerCard :: Puzzle -> Html ()
+answerCard p =
+    div_ [class_ "bg-note-50 rounded-lg p-4 text-sm text-note-900"] $ do
+        p_ [class_ "font-medium mb-1"] "Answer"
+        p_ [class_ "mono"] (toHtml (pzAnswer p))
 
 -- Tables --------------------------------------------------------------------
 
@@ -734,6 +814,14 @@ quickStartView = div_ [class_ "prose-column"] $ do
 
     part "Where next"
     para "Learn teaches the same ideas one small puzzle at a time; the chapter called An ad exchange day continues from here, and the chapters on ciphers and on Pythagoras show the same few words doing quite different work. The Console page has a list of examples to run. Tables shows what is stored."
+    p_ [class_ "text-sm text-gray-700 mt-2"] $ do
+        "The "
+        a_ [href_ "/primer", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "language and syntax primer"
+        " lays out the grammar, how verbs and adverbs combine, and the corner cases worth knowing. The "
+        a_ [href_ "/recursion", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "recursion guide"
+        " translates loops and recursion from Scheme-shaped habits into Goodward's step-plus-adverb style. The "
+        a_ [href_ "/guide", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Guide"
+        " is the walkable primer, one frame at a time."
   where
     para :: Text -> Html ()
     para = p_ [class_ "text-sm text-gray-700 mt-2"] . rich
@@ -1009,6 +1097,19 @@ booksView = div_ [class_ "prose-column"] $ do
         h4_ [class_ "text-base font-medium text-gray-700 mt-4"] (toHtml book)
         forM_ entries $ \entry -> mapRow entry
 
+    part "Read a companion section"
+    para "Every companion file is also a reader: each prose block and checked line is its own page, with the definitions above it run in order and every cell checked against the value the file's own `=>` line states."
+    div_ [class_ "flex flex-wrap gap-2 mt-2"] $
+        forM_ companionDocs $ \cf ->
+            a_
+                [ href_ (companionFileHref (cfSlug cf))
+                , hx "get" (companionFileHref (cfSlug cf))
+                , hx "target" "#view"
+                , hx "push-url" "true"
+                , class_ "rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 hover:text-accent-700"
+                ]
+                (toHtml (cfSlug cf <> " (" <> T.pack (show (length (cfSections cf))) <> " sections)"))
+
     part "How the path works"
     para "Each companion file lives in `examples/` and runs under `goodward check`, the same culture the language's own definition keeps: a line of the form `expression => expected` either holds or the check fails, and anything trained states what should come out and how closely. The files are `examples/learner.txt` (the first book, one step a chapter), `examples/linear.txt` (d2l chapter 2), `examples/softmax.txt` (d2l chapter 3 at toy scale), `examples/softmax-wide.txt` (the same chapter at 784 features, the width of Fashion-MNIST) and `examples/iris.txt` (the first book's capstone, chapter 13)."
     para "The whole path runs from one command: `just verify` checks every file, along with the test suite, the language's conformance file, and the fifteen Project Euler solutions."
@@ -1062,8 +1163,16 @@ booksView = div_ [class_ "prose-column"] $ do
                 span_ [class_ "text-sm font-medium text-gray-900"] (toHtml (meChapter entry))
                 span_ [class_ "text-xs text-gray-500"] (toHtml (meFile entry))
             pre_ [class_ "mono text-sm"] (toHtml (meLine entry))
-            div_ [class_ "flex items-baseline gap-3"] $ do
+            div_ [class_ "flex items-baseline gap-3 flex-wrap"] $ do
                 span_ [class_ "text-xs text-gray-500"] (toHtml ("gives " <> meExpected entry))
+                case companionSectionFor (meFile entry) of
+                    Just cs ->
+                        a_
+                            [ href_ (companionHref (csFile cs) (csNo cs))
+                            , class_ "text-xs text-accent-600 hover:text-accent-700 hover:underline"
+                            ]
+                            "Read this section ↗"
+                    Nothing -> mempty
                 a_ [href_ (consoleLink (T.intercalate "\n" (meNeeds entry <> [meLine entry]))), class_ "text-xs text-accent-600 hover:text-accent-700 hover:underline"] "Open in the console ↗"
     -- a piece of the books page, with a link that opens it in the console
     snippetB :: Int -> Html ()

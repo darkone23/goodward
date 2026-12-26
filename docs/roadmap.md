@@ -30,8 +30,13 @@ promise: items are named, sized and checkable, and the checks say what
 - `docs/microworld.md` — the design note behind `/explore`.
 
 In one breath: the console with its word panel, coaching and scrub
-chips; the Guide (eight lessons, progress and reset, lessons as text
-files); the Learn puzzle machine (45 checked puzzles, gated chapters);
+chips; the language-and-syntax Primer and the recursion guide (every
+example runnable and checked); the companion reader for the books' files;
+the Guide (ten lessons, progress and reset,
+lessons as text files); the Learn puzzle machine (51 checked puzzles,
+gated chapters);
+the `sequences` table of twenty famous series seeded by the language's own
+one-liners;
 `/explore` (eight experiments with named knobs, a worksheet whose sheet
 is one shared session); the books page as a chapter map; exact `grad`
 with the hump over the top; a store over DuckDB; and a lesson-file
@@ -43,20 +48,17 @@ format that takes authoring out of Haskell.
 
 The lesson-file format exists; content is the work now. Each lesson is a
 text file in `examples/guide/`, the every-frame loop checks it for free,
-and the Guide's ticks make it a course. The candidates, named:
+and the Guide's ticks make it a course. **Landed:** lessons 9 and 10 —
+*Derivatives, hand and machine* (the power rule as a `grad` table, the
+chain rule through compositions, `log` exact at 1e-7) and *Build sin from
+nothing* (the Taylor terms by a ratio scan, the partial sums on the
+chart, the sum checked against `sin` at 1e-9) — bring the library to ten.
+The candidates below remain open:
 
 - **Your own data** — `load` a small CSV fixture kept in the repo
   (`load` returns the table; dates and floats are inferred): count it,
   average it, select the days that matter, and a what-if. The lesson the
   wishlist's item 7 wanted, now cheap.
-- **Derivatives, hand and machine** — the slope of a line by the books'
-  algebra and by `grad` at the same point; the power rule felt as a
-  table; the chain rule met through `grad` of a composition, where the
-  machine does exactly what the algebra says.
-- **Build sin from nothing** — the Taylor terms as a scan, the partial
-  sums watched on the chart, and the final sum checked against the
-  built-in `sin` at the project's 1e-9: the series idea the books
-  assume, built and verified in the environment itself.
 - **Escape time** — the Mandelbrot set by a fold over pairs, drawn on
   the grid view: a set drawn by a function, the most vivid argument that
   simple rules make astonishing things. Needs the pairs arithmetic first
@@ -72,50 +74,70 @@ and the Guide's ticks make it a course. The candidates, named:
 quoted values are the file's own `=>`-equivalents; the lesson's number is
 explicit and unique (the startup guard holds).
 
-### P2. The series table: an encyclopedia in the store (small)
+### P2. The series table: an encyclopedia in the store (landed 26 December)
+
+**Landed.** The `sequences` table (name, idx, value) holds twenty famous
+integer series — counting, squares, cubes, triangles, tetrahedral,
+square_pyramidal, powers2, powers3, factorials, fib, lucas, tribonacci,
+catalan, primes, pentagonal, hexagonal, oblong, mersenne, repunit — plus
+the `hailstone` stopping times for starts 1–100 (idx is the starting
+number, value the steps to 1). It is seeded by the language's own
+one-liners in `Array.Sample.sequenceSeeds`; SampleSpec checks every series
+against its one-liners, `just reset-data` regenerates it, and the new
+Learn chapter **Number sequences** (puzzles 46–51) queries it.
 
 The store is the project's database; the series are its friendliest
-data. Seed a `sequences` table — name, idx, value for twenty famous
-series — **seeded by the language's own one-liners**, so the table's
-values are checked against the functions that generate them. Then the
-sequences become queryable like any table: `select value from sequences
-where name="fib"`, and the cross-series questions (`sum value by name`,
-the longest hailstone walk under 100) become queries. A small chapter of
-puzzles rides on it, and the integer-series teaching stops being a
-webpage and becomes part of the database the console opens on.
+data. The original brief: twenty famous series, queryable like any table
+(`select value from sequences where name="fib"`), with cross-series
+questions (`sum value by name`, the longest hailstone walk under 100) as
+queries and a small puzzle chapter riding on it.
 
-**Checks.** The seeding is a checked run (the table's values match the
-one-liners); `just reset-data` regenerates it; a puzzle chapter reads it.
+### P3. The companion reader (landed 26 December)
 
-### P3. The companion reader (medium–large)
-
-Wishlist item 10, now unblocked: a companion file's section rendered as
-a live page — the prose beside the runnable lines, each `=>` value the
-file's own, the definitions run in order so a cell sees what the file
-saw. The lesson-file parser's shape is the start; the books page links
-each section to its reader.
+**Landed.** `Web.Companion` parses the nine companion files into sections
+(prose blocks and `#` chapters; numbered sections for `learner.txt`) at
+startup. `/companion/<file>` lists a file's sections and
+`/companion/<file>/<section>` renders a live page: prose, definitions and
+statements in order, and each `=>` line as an editable cell whose check
+runs all earlier statements in the same check-file gate and compares with
+the file's own want (Guide result card: value, chart, steps). The Books
+page links every chapter-map row to its section and lists all nine files.
+WebSpec cross-checks every rendered section's cells against the file's
+`=>` lines, resolves all map entries, and verifies the Books → section →
+check round trip plus setup-in-order. (The reader covers the nine files
+the chapter map walks; the two `--data` Fashion-MNIST companions stay in
+the `goodward check --data` path.)
 
 **Checks.** For every rendered section, the page's quoted values equal
 the file's `=>` lines; a round trip from the books page runs the first
 check.
 
-### P4. The author's tool: check a lesson without the test suite (small)
+### P4. The author's tool: check a lesson without the test suite (landed 26 December)
 
-`goodward lesson examples/guide/my.txt` — parse the file, run every
-frame's opening line and reference answer, compare every `want`. A
-lesson author with teaching ideas and no Haskell gets the same loud
-judgement the test suite gives, in one command, without building the
-test suite.
+**Landed.** `goodward lesson examples/guide/my.txt` parses a lesson file
+and runs every frame's `given:` setup, `open:` line, `want:` and
+reference `answer:` in a fresh session (an in-memory store, never the data
+file), with the same match rule as the test suite. Parse errors print
+`FILE:LINE: reason`; frame failures print `FILE: lesson L frame F
+(title): reason` and all failing frames are reported; a good file prints
+`FILE: N frames in M lessons hold`. A `mayfail: 1b` opening error is
+forgiven; a want without an answer compares the opening line; an answer
+without a want is reported. The reusable checker is
+`Web.LessonFile.checkLessons`, tested by 13 ScriptSpec examples.
 
 **Checks.** A good file passes; each malformed shape fails naming file,
 line and reason; a wrong `want` is caught.
 
-### P5. Learn page polish (small–medium)
+### P5. Learn page polish (landed 26 December)
 
-Wishlist item 9: the hint ladder (a second, more concrete hint before
-the answer), a chapter recap with an ungraded variation, a progress
-reset that touches only `_progress`, and a teacher toggle that holds the
-answer back.
+**Landed.** Wishlist item 9: every puzzle has a second, more concrete
+`pzHint2` shown on the second miss before the third-miss answer reveal; a
+chapter recap card lists `chapterWords` and offers an ungraded
+`chapterVariation` console line; `Reset progress` clears only `_progress`;
+and `?teacher=1` is carried through Learn and puzzle links, shows hints but
+never auto-reveals the answer, and adds an explicit `Reveal answer` button.
+Progress reset, hint progression, teacher hiding, and recap rendering have
+WebSpec/PuzzlesSpec tests; puzzle ids stay stable.
 
 ### P6. Paper, second slice (small)
 
@@ -123,12 +145,17 @@ Wishlist item 12's next slice: a printable worksheet export of a lesson
 or a series section — the print stylesheet exists; the export is the
 form that turns it into something a room without screens can work from.
 
-### P7. Migrate the in-code lessons (small, per lesson)
+### P7. Migrate the in-code lessons (landed 26 December)
 
-Lessons 1–6 still live in `Web.Guide.hs`. Move them into files one at a
-time once a few more file lessons have settled what a frame needs — the
-frame record is the contract, and the startup guard holds the line
-numbers stable.
+**Landed.** Lessons 1–6 moved from `Web.Guide.hs` into six faithful text
+files in `examples/guide/` — `rule-of-the-room.txt` (3 frames),
+`whole-arrays.txt` (6), `your-own-words.txt` (4), `questions-to-a-table.txt`
+(5), `slopes-and-a-model.txt` (3), `wrong-turns.txt` (5, all `mayfail`) —
+embedded in lesson order 1–10. `Web.Guide` now reads every lesson from
+`Web.LessonFile`; the startup uniqueness guard is unchanged and there is no
+in-code `codeLessons` left. All lesson content, numbers, titles, hints,
+notices and checks are preserved; the every-frame loop and the standalone
+`goodward lesson` tool check them like the other files.
 
 ## The computation program
 
@@ -198,10 +225,11 @@ step — measured, then widened.
   the checks are free.
 - Want the learner's data to feel real: P2 (the series table) or the
   CSV lesson.
-- Want to unblock the books: P3 (the reader) or C2 (complex, by pairs).
+- Want to unblock the books: P3 (the reader, now landed) or C2 (complex,
+  by pairs).
 - Want the mathematics to stay honest at scale: C1 (the audit).
 - Want a friend to author without any of this toolchain: P4 (the
-  author's tool).
+  author's tool, now landed).
 
 ## Ground rules (unchanged)
 

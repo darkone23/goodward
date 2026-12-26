@@ -388,15 +388,39 @@ function drawSpec(elId, spec, animate) {
     }
   } else if (spec.kind === 'path') {
     // A list of points, x against y: the input on the axis where it
-    // belongs, the walk downhill drawn as the walk it is.
+    // belongs, the walk downhill drawn as the walk it is. Both axes are
+    // named and the first and last points are marked, so a diagonal path
+    // (a symmetric descent has x = y) still shows where it started and
+    // which way it walked.
     const data = spec.values;
+    const axisText = { color: '#6b7280' };
+    const axisLine = { lineStyle: { color: '#d1d5db' } };
+    const grid = { show: true, lineStyle: { color: '#eef1f4' } };
+    const end = data[data.length - 1];
     chart.setOption({
       animation: animate, animationDuration: 200,
-      grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
-      tooltip: { formatter: (p) => 'x ' + (+p.value[0].toFixed(4)) + ', y ' + (+p.value[1].toFixed(4)) },
-      xAxis: { type: 'value', scale: true, axisLabel: { color: '#6b7280' }, axisLine: { lineStyle: { color: '#d1d5db' } }, axisTick: { show: false }, splitLine: { show: false } },
-      yAxis: { type: 'value', scale: true, axisLabel: { color: '#6b7280' }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false } },
-      series: [{ type: 'line', data, showSymbol: data.length <= 12, symbolSize: 6, lineStyle: { color: orange, width: 1.5 }, itemStyle: { color: orange } }],
+      grid: { left: 12, right: 20, top: 30, bottom: 26, containLabel: true },
+      tooltip: { formatter: (p) => 'step ' + p.dataIndex + ' · x ' + (+p.value[0].toFixed(4)) + ', y ' + (+p.value[1].toFixed(4)) },
+      xAxis: {
+        type: 'value', scale: true, name: 'x', nameLocation: 'middle', nameGap: 22, nameTextStyle: axisText,
+        axisLabel: axisText, axisLine, axisTick: { show: false }, splitLine: grid,
+      },
+      yAxis: {
+        type: 'value', scale: true, name: 'y', nameLocation: 'middle', nameGap: 26, nameTextStyle: axisText,
+        axisLabel: axisText, axisLine, axisTick: { show: false }, splitLine: grid,
+      },
+      series: [{
+        type: 'line', data, showSymbol: data.length <= 12, symbolSize: 6,
+        lineStyle: { color: orange, width: 1.5 }, itemStyle: { color: orange },
+        markPoint: {
+          silent: true, symbol: 'circle', symbolSize: 8,
+          label: { show: true, formatter: '{b}', position: 'top', distance: 6, color: '#374151' },
+          data: [
+            { name: 'start', coord: data[0], itemStyle: { color: '#6b7280' } },
+            { name: 'end', coord: end, itemStyle: { color: orange } },
+          ],
+        },
+      }],
     });
   } else {
   const few = spec.values.length <= 12;

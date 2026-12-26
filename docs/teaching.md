@@ -135,12 +135,16 @@ progress** forgets only the ticks — the sample tables and the puzzles'
 own progress are not its to touch. Explore frames, which run without a
 check, ask for none.
 
-And a lesson is text. The files in `examples/guide/` parse into the same
-frames the Haskell lessons use — `# 7: A title` for the lesson, `## 1:`
-for a frame, `> ` for prose, `open:`/`want:`/`hint:`/`notice:` for the
-frame's pieces — so a lesson can be written by someone with teaching
-ideas and no Haskell, and the test suite checks it like every other
-frame. The first one written this way is **A series of integers**: the
+And a lesson is text. Every lesson now lives in `examples/guide/` — the
+files parse into the Guide's frames via `# 7: A title` for the lesson,
+`## 1:` for a frame, `> ` for prose, and
+`open:`/`want:`/`hint:`/`notice:`/`mayfail:` for the frame's pieces — so a
+lesson can be written by someone with teaching ideas and no Haskell, and
+the test suite checks it like every other frame. Lessons 1–6 were migrated
+faithfully out of `Web.Guide.hs` (`rule-of-the-room.txt`, `whole-arrays.txt`,
+`your-own-words.txt`, `questions-to-a-table.txt`, `slopes-and-a-model.txt`,
+`wrong-turns.txt`); the Guide no longer has in-code lessons. The first one
+written in the format is **A series of integers**: the
 counting numbers, the doubling scan, the triangle numbers, the
 factorials, Fibonacci, the primes by trial division, the hailstone walk,
 and the harmonic trail — famous sequences, one line each, every value
@@ -149,7 +153,62 @@ the parameters a lambda takes from the names it mentions (nested braces
 included), the explicit `{[y] ...}` form that settles it, the free names
 a function finds where it was called, and a function riding in as a
 value — every rule in it proved at the prompt first, three of them
-caught wrong on the way.
+caught wrong on the way. An author checks a lesson file without the
+Haskell toolchain: `goodward lesson FILE` parses it, runs every frame's
+Given lines, opening line, `want` and reference answer in a fresh session
+over an in-memory store, forgives a `mayfail` opening error, and reports
+every failing frame naming the file, lesson/frame/title and reason (parse
+errors name the file, line and reason). `Web.LessonFile.checkLessons` is the
+reusable checker behind it, tested by ScriptSpec. The third, **Derivatives, hand and machine**,
+sets the books' algebra beside `grad` at the same point: the power rule
+felt as a table, the chain rule through a composition, and `log` exact
+at a scale where a finite difference would be lost. The fourth, **Build
+sin from nothing**, builds the Taylor terms by a ratio scan, watches the
+partial sums climb on the chart, and checks the final sum against the
+built-in `sin` at 1e-9 — then asks how many terms x = 2 needs.
+
+Beside the Guide is the **Language and syntax primer** (`/primer`,
+`src/Web/Primer.hs`): the learner's reference for how the language is put
+together, written for a reader with no trading, music, or data-science
+background. Nine short sections cover reading right to left and what a verb
+swallows, the nouns and list grammar, a glyph's meaning chosen by its left,
+the adverbs `/`, `\` and `'`, functions and the `x`/`y`/`z` name rule,
+indexing and shapes, how scalar extension and the matrix-overhang rule
+combine, a table of traps (with a wrong line beside the plain way to write
+it), and where a line's session lives (console, Guide, Explore, files).
+Every example on the page is a console link, every quoted value is checked
+by WebSpec by value, and the trap table is tested both ways: the right
+column runs, the wrong column does not give the right answer. The nav
+carries Primer beside Quick start and Guide, and both pages link to it.
+
+Its companion is the **Recursion guide** (`/recursion`, `src/Web/Recursion.hs`),
+for a learner arriving with SICP, *The Little Schemer* or *The Little Lisper*
+recursion habits — where tail recursion is a function calling itself under a
+lazy `if`, and the syntax can feel special. It says plainly that Goodward is
+k/q-shaped: recursion is a step plus an adverb, not a named self-call. Nine
+sections cover the pieces (`{...}`, `?`, `@`, `/`, `\`, pairs in state, the
+x/y/z lambda rule), a Rosetta-stone table of shapes, the three loop shapes
+(count, while-test, until-settled), folding and mapping over lists, non-tail
+recursion rewritten as an accumulator or trail, a table of words that already
+do the work (`+/`, `+\`, `'`, `where`, folds), and a trap table (eager `?`,
+count-vs-seed and fold argument order, base-case test polarity, boundary
+`>`/`>=`, `x@0-1`, right-to-left step arithmetic). Every example is a console
+link and checked by WebSpec by value; every trap is tested both ways.
+
+The **companion reader** (`/companion/<file>/<section>`,
+`src/Web/Companion.hs`) turns each companion file into sections: the prose
+blocks (numbered `/ N.` blocks in `learner.txt`, ordinary prose blocks in the
+other files) open pages, with every definition and statement shown in order
+and every `=>` line an editable cell. A cell runs the statements before it in
+the same check-file gate — so `learner.txt` §3 sees `line` from §1, and a
+`#` chapter heading starts a clean session — compares the result with the
+file's own want, and renders the ordinary Guide result card (value, chart,
+steps). Companion indexes at `/companion/<file>` list every section; the
+Books page links each chapter-map row to its section and lists all nine
+files. WebSpec cross-checks every section's cells against the file's own
+`=>` lines, resolves every chapter-map entry to a section, and runs the
+Books → section → check round trip (including a later section whose check
+needs earlier definitions).
 
 The charts keep their honesty: a flat vector draws as a series against
 positions, and a list of pairs — `{x,x*x}'x` — draws y against x on real
@@ -162,8 +221,15 @@ arrays at a time, your own words and repetition, questions to a table, and
 slopes with a first model. The sixth lesson, **Wrong turns, met on
 purpose**, opens on the wrong line each time: the doctor meets the trap,
 predicts, runs, and fixes it by value — the catalogue below, walked
-deliberately. Every frame's reference answer and check are themselves run
-in the test suite; a quoted value on the page is a claim.
+deliberately. Lessons 7–10 are the text-file lessons described above: a
+series of integers, functions inside and out, derivatives hand and
+machine, and building sin from nothing. Every frame's reference answer
+and check are themselves run in the test suite; a quoted value on the
+page is a claim.
+
+Path charts draw y against x with both axes named and the start and end
+points marked, so a diagonal walk — a symmetric descent has x = y — reads
+as the walk it is rather than as an aimless up-right line.
 
 ## The microworld: Explore
 
@@ -207,13 +273,21 @@ aggregates and nulls → joins with `lj` → functions and closures →
 repetition and simulation (`/` over a count, a test, or until it settles) →
 text as vectors → slopes and learning (`grad`, `lsq`, the descent forms).
 
-The six puzzle chapters follow that order, except that ciphers and harmony
-come late on purpose: they are the same few words doing quite different
-work, which is the argument for the small vocabulary.
+The Learn page now carries a hint ladder (a second, more concrete hint on
+the second miss before the answer), a chapter-completion recap with the
+words used and an ungraded variation, a clearly labelled **Reset progress**
+that touches only `_progress`, and a `?teacher=1` mode that keeps hints but
+holds the answer back behind an explicit Reveal answer button. The page
+header and puzzle navigation keep teacher mode on across clicks.
+
+The seven puzzle chapters follow that order, except that ciphers and
+harmony come late on purpose: they are the same few words doing quite
+different work, which is the argument for the small vocabulary. Number
+sequences closes the set by querying the stored `sequences` table.
 
 ## The puzzles, chapter by chapter
 
-Forty-five puzzles in six chapters. Every answer is checked by value and
+Fifty-one puzzles in seven chapters. Every answer is checked by value and
 shape; any expression that gives the target passes. Each entry gives the
 purpose, a reference answer, the wrong turns to expect, and an extension.
 
@@ -379,6 +453,24 @@ arithmetic is the point, and the one that uses the four ways of looking
     it swell and fade.
 45. **The Lambdoma.** `{n%x}'n`. Every cell on the diagonal is 1: the same
     note, reached in different ways.
+
+### Number sequences (46–51)
+
+The `sequences` table stores twenty famous integer series as rows of
+name, idx, value — seeded by the language's own one-liners and regenerated
+by `just reset-data` — plus the hailstone stopping times for starting
+numbers 1 to 100 (idx is the start, value the steps to 1). The chapter
+turns the table into questions.
+
+46. **The table of series.** `select value from sequences where name="fib"`.
+47. **Count the terms.** `select n: count value by name from sequences`.
+48. **Total each series.** `select total: sum value by name from sequences`.
+49. **The longest hailstone walk.** `1#"value" xdesc select idx, value from
+    sequences where name="hailstone"` — the start 97 takes 118 steps.
+50. **The series with the most terms.** `1#"n" xdesc select n: count value
+    by name from sequences` — hailstone has 100 rows.
+51. **Powers above 100.** `select idx, value from sequences where
+    name="powers2", value>100` — two where clauses both have to hold.
 
 ## A catalogue of wrong turns
 

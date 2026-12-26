@@ -11,18 +11,24 @@ module Array.Sample (
     importMovies,
     importImages,
     sampleTables,
+    SequenceSeed (..),
+    sequenceSeeds,
 ) where
 
 import Array.Error (renderError)
+import Array.Lang (baseEnv, farDeadline, runText)
 import Array.Store.Api
 import Array.Store.DuckDB
+import Array.Store.Memory (memoryStore)
 import Array.Value
 import Control.Exception (catchJust, throwIO)
-import Control.Monad (forM_, guard, unless, void)
+import Control.Monad (forM, forM_, guard, unless, void)
 import Control.Monad.ST (runST)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.IORef (newIORef)
 import Data.Int (Int32, Int64)
+import Data.Map.Strict qualified as M
 import Data.Maybe (maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -43,7 +49,94 @@ firstDay :: Int32
 firstDay = 20458
 
 sampleTables :: [Text]
-sampleTables = ["trades", "syms", "auctions"]
+sampleTables = ["trades", "syms", "auctions", "sequences"]
+
+-- Sequences -----------------------------------------------------------------
+
+{- | A seeded series: its name, a one-liner for its indices and a one-liner
+for its values. Both are evaluated by the language itself, so the table's
+numbers are exactly what the expressions give.
+-}
+data SequenceSeed = SequenceSeed
+    { ssName :: Text
+    , ssIndex :: Text
+    , ssValue :: Text
+    }
+    deriving (Eq, Show)
+
+{- | Twenty famous integer series, one line each, plus the hailstone stopping
+times. Every series' indices count from zero; for @hailstone@ the index is the
+starting number (1 to 100) and the value is the number of steps to reach 1.
+-}
+sequenceSeeds :: [SequenceSeed]
+sequenceSeeds =
+    [ at 12 "counting" "1+til 12"
+    , at 12 "squares" "{x*x}1+til 12"
+    , at 10 "cubes" "{x*x*x}1+til 10"
+    , at 13 "triangles" "sums til 13"
+    , at 10 "tetrahedral" "sums sums 1+til 10"
+    , at 10 "square_pyramidal" "sums {x*x}1+til 10"
+    , at 13 "powers2" "{x*2}\\[12;1]"
+    , at 11 "powers3" "{x*3}\\[10;1]"
+    , at 13 "factorials" "{*/1+til x}'til 13"
+    , at 13 "fib" "{x,sum -2#x}/[11;0 1]"
+    , at 12 "lucas" "{x,sum -2#x}/[10;2 1]"
+    , at 13 "tribonacci" "{x,sum -3#x}/[10;0 0 1]"
+    , at 11 "catalan" "{(*/1+til 2*x) div (*/1+til x)* */1+til 1+x}'til 11"
+    , at 13 "primes" "{n: 2+til x; n where {0=+/0=x mod 2+til x-2}'n} 40"
+    , at 12 "pentagonal" "{(x*((3*x)-1)) div 2}'1+til 12"
+    , at 12 "hexagonal" "{x*(2*x)-1}'1+til 12"
+    , at 12 "oblong" "{x*(x+1)}1+til 12"
+    , at 12 "mersenne" "1_(({x*2}\\[12;1])-1)"
+    , at 11 "repunit" "{1+10*x}\\[10;1]"
+    , SequenceSeed "hailstone" "1+til 100" "{s: {?[0=x mod 2; x div 2; 1+3*x]}; (count s\\[{1<x};x])-1}'1+til 100"
+    ]
+  where
+    at :: Int -> Text -> Text -> SequenceSeed
+    at n name = SequenceSeed name ("til " <> T.pack (show n))
+
+{- | Build the @sequences@ table by running each seed's one-liners in the
+language's own evaluator.
+-}
+sequenceTable :: IO Table
+sequenceTable = do
+    ref <- newIORef M.empty
+    let store = memoryStore ref
+    parts <- forM sequenceSeeds $ \seed -> do
+        ix <- seedVector store seed (ssIndex seed)
+        vs <- seedVector store seed (ssValue seed)
+        unless (length ix == length vs) $
+            throwIO . userError $
+                "sequence "
+                    <> T.unpack (ssName seed)
+                    <> ": "
+                    <> show (length ix)
+                    <> " indices but "
+                    <> show (length vs)
+                    <> " values"
+        pure (ssName seed, ix, vs)
+    let names = V.fromList (concatMap (\(n, xs, _) -> replicate (length xs) n) parts)
+        idxCol = CInt (U.fromList (concatMap (\(_, xs, _) -> xs) parts))
+        valCol = CInt (U.fromList (concatMap (\(_, _, xs) -> xs) parts))
+    case mkTable [("name", CText names), ("idx", idxCol), ("value", valCol)] of
+        Left e -> throwIO . userError . T.unpack $ "sequence table: " <> renderError e
+        Right t -> pure t
+  where
+    seedVector :: StoreApi -> SequenceSeed -> Text -> IO [Int64]
+    seedVector store seed expr =
+        runText store farDeadline baseEnv expr >>= \case
+            Left e -> throwIO . userError $ "sequence " <> T.unpack (ssName seed) <> " (" <> T.unpack expr <> "): " <> T.unpack (renderError e)
+            Right (VVec (CInt xs), _) -> pure (U.toList xs)
+            Right (v, _) ->
+                throwIO . userError $
+                    "sequence " <> T.unpack (ssName seed) <> " (" <> T.unpack expr <> "): expected a vector of whole numbers, got " <> T.unpack (typeName v)
+
+saveSequences :: StoreHandle -> IO ()
+saveSequences h = do
+    t <- sequenceTable
+    storeSave (duckStore h) "sequences" t >>= \case
+        Left e -> throwIO . userError . T.unpack $ renderError e
+        Right () -> pure ()
 
 -- | Independent streams of random numbers, one per column.
 streams :: Word64 -> [U.Vector Word64]
@@ -173,10 +266,14 @@ ensureSampleData h = do
         -- a table kept from an earlier version, with other columns, is replaced
         present <- storeSchema store name
         unless (fmap (map fst) present == Just (tableCols table)) (void (storeSave store name table))
+    presentSeq <- storeSchema store "sequences"
+    unless (presentSeq == Just [("name", TText), ("idx", TInt), ("value", TInt)]) (saveSequences h)
 
 -- | Recreate every sample table from the fixed seed.
 resetSampleData :: StoreHandle -> IO ()
-resetSampleData h = forM_ generated (\(name, table) -> void (storeSave (duckStore h) name table))
+resetSampleData h = do
+    forM_ generated (\(name, table) -> void (storeSave (duckStore h) name table))
+    saveSequences h
 
 {- | Import IMDb's title files from a directory into the table @titles@ and
 return its row count. Ratings are null for titles nobody has rated.

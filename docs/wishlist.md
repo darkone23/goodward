@@ -45,7 +45,7 @@ The project's habits apply to anything built from this list:
   value checks, hints, what-to-notice, next links, fresh-session runs.
 - **Books** (`/books`): chapter map from TLL / d2l chapters to companion
   file sections and runnable lines, plus the nudge/derive prose.
-- **Learn** (`/learn`): 45 checked puzzles in six chapters, gated per
+- **Learn** (`/learn`): 51 checked puzzles in seven chapters, gated per
   chapter, progress persisted in the `_progress` table.
 - **Companion files** (`examples/*.txt`): learner, linear, softmax,
   softmax-wide, mlp, iris, exact, gann, boas — all run under `goodward check`
@@ -347,7 +347,14 @@ loudly with line and reason, not silently.
 **Size.** Medium. Best done after one or two more Guide lessons settle what
 a frame actually needs.
 
-### 9. Learn page polish: hint ladder, chapter recaps, a teacher toggle
+### 9. Learn page polish: hint ladder, chapter recaps, a teacher toggle (landed 26 December)
+
+**As built.** `pzHint2` gives every puzzle a concrete second hint shown on
+the second miss; solving a chapter's last puzzle shows a recap with
+`chapterWords` and an ungraded `chapterVariation` console link; `Reset
+progress` clears only `_progress`; and `?teacher=1` stays across Learn
+navigation, hides the automatic third-miss answer, and offers an explicit
+`Reveal answer` button. See `docs/handoff.md`. The original brief:
 
 **What.** Small improvements to the puzzle machine:
 
@@ -377,7 +384,14 @@ renders at completion.
 
 **Size.** Small–medium.
 
-### 10. Book sections as live frames — the companion reader
+### 10. Book sections as live frames — the companion reader (landed 26 December)
+
+**As built.** `/companion/<file>/<section>` (`src/Web/Companion.hs`) parses
+the nine companion files into prose blocks and `#` gates; each `=>` line is
+an editable check cell with the definitions before it in order, checked
+against the file's own want, with `/companion/<file>` section lists and
+links from every Books-page chapter-map row. See `docs/handoff.md` and
+`docs/teaching.md`. The original brief follows.
 
 **What.** A reader for a companion file section that puts the prose and the
 runnable lines side by side, the book's own section rendered as a live
@@ -462,7 +476,7 @@ one minibatch step) or a generator that makes target-value exercises from
 seeded data, checked by the real evaluator.
 
 **Why.** The strongest teaching instrument in the project is "any
-expression that gives the target passes". The current 45 puzzles are
+expression that gives the target passes". The current 51 puzzles are
 hand-written; generated/seeded practice could give unlimited reps.
 
 **Caveat.** Parked in the pedagogy review as derived content, after the

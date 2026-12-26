@@ -27,12 +27,22 @@ module Web.LessonFile (
     RawLesson (..),
     RawFrame (..),
     parseLessons,
+    LessonFailure (..),
+    LessonSummary (..),
+    checkLessons,
+    renderLessonFailure,
     lessonSources,
     fileRaw,
 ) where
 
+import Array.Error (EvalError, renderError)
+import Array.Lang (Env, baseEnv, farDeadline, runText)
+import Array.Script (displayValue)
+import Array.Store.Api (StoreApi)
+import Array.Value (Value, matchValue)
 import Data.Char (isDigit)
 import Data.FileEmbed (embedFile)
+import Data.Maybe (maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -284,6 +294,42 @@ assets are. Add a file here and it teaches.
 lessonSources :: [(Text, Text)]
 lessonSources =
     [
+        ( "rule-of-the-room.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/rule-of-the-room.txt") of
+            Left why -> error ("examples/guide/rule-of-the-room.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "whole-arrays.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/whole-arrays.txt") of
+            Left why -> error ("examples/guide/whole-arrays.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "your-own-words.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/your-own-words.txt") of
+            Left why -> error ("examples/guide/your-own-words.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "questions-to-a-table.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/questions-to-a-table.txt") of
+            Left why -> error ("examples/guide/questions-to-a-table.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "slopes-and-a-model.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/slopes-and-a-model.txt") of
+            Left why -> error ("examples/guide/slopes-and-a-model.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "wrong-turns.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/wrong-turns.txt") of
+            Left why -> error ("examples/guide/wrong-turns.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
         ( "series.txt"
         , case TE.decodeUtf8' $(embedFile "examples/guide/series.txt") of
             Left why -> error ("examples/guide/series.txt is not valid UTF-8: " <> show why)
@@ -293,6 +339,18 @@ lessonSources =
         ( "functions.txt"
         , case TE.decodeUtf8' $(embedFile "examples/guide/functions.txt") of
             Left why -> error ("examples/guide/functions.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "derivatives.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/derivatives.txt") of
+            Left why -> error ("examples/guide/derivatives.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "sine.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/sine.txt") of
+            Left why -> error ("examples/guide/sine.txt is not valid UTF-8: " <> show why)
             Right t -> t
         )
     ]
@@ -315,3 +373,168 @@ fileRaw = concatMap load lessonSources
                     <> T.unpack why
                 )
         Right ls -> ls
+
+-- Checking a lesson file ------------------------------------------------------
+
+{- | One thing wrong with a lesson file: a parse error (with its line) or a
+frame whose setup, opening line, want or answer did not hold.
+-}
+data LessonFailure = LessonFailure
+    { lfFile :: FilePath
+    , lfLine :: Maybe Int
+    , lfLesson :: Maybe Int
+    , lfFrame :: Maybe Int
+    , lfTitle :: Maybe Text
+    , lfWhy :: Text
+    }
+    deriving (Eq, Show)
+
+-- | What checking a file found: how much was checked and what failed.
+data LessonSummary = LessonSummary
+    { lsLessons :: Int
+    , lsFrames :: Int
+    , lsFailures :: [LessonFailure]
+    }
+    deriving (Eq, Show)
+
+{- | A failure as the author reads it: @FILE:LINE: reason@ for a parse error,
+@FILE: lesson L frame F (title): reason@ for a frame.
+-}
+renderLessonFailure :: LessonFailure -> Text
+renderLessonFailure f = T.pack (lfFile f) <> place <> ": " <> lfWhy f
+  where
+    place = case (lfLine f, lfLesson f, lfFrame f, lfTitle f) of
+        (Just n, _, _, _) -> ":" <> tshow n
+        (_, Just l, Just fr, Just title) ->
+            " lesson " <> tshow l <> " frame " <> tshow fr <> " (" <> title <> ")"
+        (_, Just l, Just fr, Nothing) ->
+            " lesson " <> tshow l <> " frame " <> tshow fr
+        (_, Just l, _, _) -> " lesson " <> tshow l
+        _ -> ""
+    tshow = T.pack . show
+
+{- | Check a lesson file the way the test suite checks every Guide frame:
+parse it, then run each frame's @given:@ lines, opening line, @want:@ and
+reference @answer:@ in a fresh session. Gives the counts and every failure.
+-}
+checkLessons :: StoreApi -> FilePath -> Text -> IO LessonSummary
+checkLessons store file src = case parseLessons src of
+    Left (n, why) ->
+        pure
+            ( LessonSummary
+                0
+                0
+                [LessonFailure file (Just n) Nothing Nothing Nothing why]
+            )
+    Right ls -> do
+        failures <- concat <$> mapM (checkLesson store file) ls
+        pure
+            LessonSummary
+                { lsLessons = length ls
+                , lsFrames = sum (map (length . rlFrames) ls)
+                , lsFailures = failures
+                }
+
+checkLesson :: StoreApi -> FilePath -> RawLesson -> IO [LessonFailure]
+checkLesson store file rl =
+    concat <$> mapM (checkFrame store file rl) (rlFrames rl)
+
+checkFrame :: StoreApi -> FilePath -> RawLesson -> RawFrame -> IO [LessonFailure]
+checkFrame store file rl rf = do
+    setup <- runSetup store (rfGiven rf)
+    case setup of
+        Left why -> pure (failHere [why])
+        Right env -> do
+            opened <- runIn store env (rfOpen rf)
+            let openFailure = case opened of
+                    Left e
+                        | not (rfMayFail rf) ->
+                            Just ("open `" <> rfOpen rf <> "` failed: " <> renderError e)
+                    _ -> Nothing
+            wantOutcome <- case rfWant rf of
+                Nothing -> pure Nothing
+                Just w ->
+                    runIn store env w >>= \case
+                        Left e -> pure (Just (Left ("want `" <> w <> "` failed: " <> renderError e)))
+                        Right v -> pure (Just (Right (v, w)))
+            answerFailures <- case (rfWant rf, rfAnswer rf) of
+                (Nothing, Just _) ->
+                    pure ["answer: is set but want: is not — there is nothing to check it against"]
+                (Nothing, Nothing) -> pure []
+                (Just _, Just a) -> case wantOutcome of
+                    Just (Left _) -> pure []
+                    Just (Right (wv, wsrc)) ->
+                        runIn store env a >>= \case
+                            Left e -> pure ["answer `" <> a <> "` failed: " <> renderError e]
+                            Right av
+                                | matchValue av wv -> pure []
+                                | otherwise ->
+                                    pure
+                                        [ "answer `"
+                                            <> a
+                                            <> "` gave "
+                                            <> displayValue 8 av
+                                            <> ", wanted "
+                                            <> displayValue 8 wv
+                                            <> " (want `"
+                                            <> wsrc
+                                            <> "`)"
+                                        ]
+                    Nothing -> pure []
+                (Just w, Nothing) -> case wantOutcome of
+                    Just (Left _) -> pure []
+                    Just (Right (wv, wsrc)) -> case opened of
+                        Left e ->
+                            pure
+                                [ "open `"
+                                    <> rfOpen rf
+                                    <> "` failed, so want `"
+                                    <> w
+                                    <> "` ("
+                                    <> wsrc
+                                    <> ") could not be checked: "
+                                    <> renderError e
+                                ]
+                        Right ov
+                            | matchValue ov wv -> pure []
+                            | otherwise ->
+                                pure
+                                    [ "open `"
+                                        <> rfOpen rf
+                                        <> "` gave "
+                                        <> displayValue 8 ov
+                                        <> ", wanted "
+                                        <> displayValue 8 wv
+                                        <> " (want `"
+                                        <> wsrc
+                                        <> "`)"
+                                    ]
+                    Nothing -> pure []
+            let wantFailures = case wantOutcome of
+                    Just (Left why) -> [why]
+                    _ -> []
+            pure (failHere (maybeToList openFailure <> wantFailures <> answerFailures))
+  where
+    failHere whys =
+        [ LessonFailure
+            { lfFile = file
+            , lfLine = Nothing
+            , lfLesson = Just (rlNo rl)
+            , lfFrame = Just (rfNo rf)
+            , lfTitle = Just (rfTitle rf)
+            , lfWhy = why
+            }
+        | why <- whys
+        ]
+
+runSetup :: StoreApi -> [Text] -> IO (Either Text Env)
+runSetup store = go baseEnv
+  where
+    go env [] = pure (Right env)
+    go env (s : rest) =
+        runText store farDeadline env s >>= \case
+            Left e -> pure (Left ("given `" <> s <> "` failed: " <> renderError e))
+            Right (_, env') -> go env' rest
+
+runIn :: StoreApi -> Env -> Text -> IO (Either EvalError Value)
+runIn store env expr = fmap fst <$> runText store farDeadline env expr

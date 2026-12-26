@@ -334,12 +334,13 @@ JSON blob, thinned to at most 2,000 points with the full count shown.
 
 ## The game
 
-Forty-five puzzles in six chapters. Two were added after the first build:
+Fifty-one puzzles in seven chapters. Two were added after the first build:
 Ciphers (letters, codes, a Caesar cipher, trying every shift, counting
 letters, a Vigenère cipher) and Pythagoras and harmony (harmonics,
 intervals as ratios, stacking fifths, a scale from fifths, the comma, two
 notes as one wave, and Kayser's Lambdoma; the examples also give tone
-values in logs to base 2 and cents). The first four:
+values in logs to base 2 and cents). Number sequences (queries against the
+stored `sequences` table) is the latest chapter. The first four:
 
 1. **Arrays.** Small vectors: arithmetic, right-to-left reading, `til`,
    reduce and scan, `where`, sorting, `group`.

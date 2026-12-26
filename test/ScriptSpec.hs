@@ -15,6 +15,7 @@ import Helpers
 import System.Directory (doesFileExist)
 import System.Environment (lookupEnv)
 import Test.Hspec
+import Web.LessonFile (LessonFailure (..), LessonSummary (..), checkLessons, renderLessonFailure)
 
 withFashionStore :: (StoreApi -> Expectation) -> Expectation
 withFashionStore use = do
@@ -158,6 +159,145 @@ spec = do
             (n, failures) <- checkConformance store "# Sums\nx: 1 2\nsum x => 3\nsum x => 4\n1+\"a\" => !length\n# Fresh\nx => !name\n"
             n `shouldBe` 4
             map failLine failures `shouldBe` [4, 5]
+
+    describe "the lesson checker" $ do
+        let check src = do
+                store <- sampleStore
+                checkLessons store "test-lesson.txt" src
+            lessonLine header body =
+                T.unlines
+                    [ "# 1: A lesson"
+                    , "blurb: Made for the test."
+                    , header
+                    , body
+                    ]
+        it "passes a good lesson and counts its lessons and frames" $ do
+            s <-
+                check $
+                    T.unlines
+                        [ "# 9: A test lesson"
+                        , "blurb: Made for the test."
+                        , "## 1: A frame"
+                        , "given: x: 1 2 3"
+                        , "open: x"
+                        , "task: Make 1 2 3."
+                        , "want: 1 2 3"
+                        , "answer: x"
+                        , "## 2: Another"
+                        , "open: 1+1"
+                        , "want: 2"
+                        ]
+            lsLessons s `shouldBe` 1
+            lsFrames s `shouldBe` 2
+            lsFailures s `shouldBe` []
+        it "checks a shipped guide lesson file" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/guide/derivatives.txt"
+            s <- checkLessons store "examples/guide/derivatives.txt" src
+            lsLessons s `shouldBe` 1
+            lsFrames s `shouldBe` 7
+            lsFailures s `shouldBe` []
+        it "fails a malformed file naming the file, line and reason" $ do
+            s <- check "hello there\n"
+            case lsFailures s of
+                (f : _) -> do
+                    lfFile f `shouldBe` "test-lesson.txt"
+                    lfLine f `shouldBe` Just 1
+                    renderLessonFailure f `shouldSatisfy` T.isInfixOf "test-lesson.txt:1: unknown marker"
+                [] -> expectationFailure "one failure was expected"
+        it "fails a frame without an open line, naming its frame line and reason" $ do
+            s <-
+                check $
+                    T.unlines
+                        [ "# 1: A lesson"
+                        , "blurb: Made for the test."
+                        , "## 1: A frame"
+                        , "want: 1"
+                        ]
+            case lsFailures s of
+                (f : _) -> do
+                    lfLine f `shouldBe` Just 3
+                    renderLessonFailure f `shouldSatisfy` T.isInfixOf "test-lesson.txt:3:"
+                    renderLessonFailure f `shouldSatisfy` T.isInfixOf "has no open:"
+                [] -> expectationFailure "one failure was expected"
+        it "catches a want the opening line does not give" $ do
+            s <-
+                check $
+                    lessonLine "## 1: A frame" "open: 1+1\nwant: 3"
+            case lsFailures s of
+                (f : _) -> do
+                    lfLesson f `shouldBe` Just 1
+                    lfFrame f `shouldBe` Just 1
+                    let msg = renderLessonFailure f
+                    msg `shouldSatisfy` T.isInfixOf "lesson 1 frame 1 (A frame)"
+                    msg `shouldSatisfy` T.isInfixOf "gave 2"
+                    msg `shouldSatisfy` T.isInfixOf "wanted 3"
+                [] -> expectationFailure "one failure was expected"
+        it "checks the answer, not the opening line, when a frame has one" $ do
+            s <-
+                check $
+                    lessonLine "## 1: A frame" "open: 1+1\nwant: 3\nanswer: 1+2"
+            lsFailures s `shouldBe` []
+        it "catches a wrong reference answer" $ do
+            s <-
+                check $
+                    lessonLine "## 1: A frame" "open: 1+1\nwant: 3\nanswer: 1+1"
+            case lsFailures s of
+                (f : _) -> do
+                    renderLessonFailure f `shouldSatisfy` T.isInfixOf "answer `1+1` gave 2, wanted 3"
+                [] -> expectationFailure "one failure was expected"
+        it "forgives an opening error when mayfail is 1b" $ do
+            s <-
+                check $
+                    lessonLine
+                        "## 1: A frame"
+                        "given: x: 1.0\nopen: exp -x\nwant: exp neg 1.0\nanswer: exp neg x\nmayfail: 1b"
+            lsFailures s `shouldBe` []
+        it "reports an opening error when mayfail is not set" $ do
+            s <-
+                check $
+                    lessonLine
+                        "## 1: A frame"
+                        "given: x: 1.0\nopen: exp -x\nwant: exp neg 1.0\nanswer: exp neg x"
+            case lsFailures s of
+                (f : _) -> do
+                    renderLessonFailure f `shouldSatisfy` T.isInfixOf "open `exp -x` failed"
+                [] -> expectationFailure "one failure was expected"
+        it "checks the opening line against want when there is no answer" $ do
+            good <- check $ lessonLine "## 1: A frame" "open: 1+1\nwant: 2"
+            lsFailures good `shouldBe` []
+            bad <- check $ lessonLine "## 1: A frame" "open: 1+1\nwant: 3"
+            case lsFailures bad of
+                (f : _) ->
+                    renderLessonFailure f `shouldSatisfy` T.isInfixOf "gave 2, wanted 3"
+                [] -> expectationFailure "one failure was expected"
+        it "reports an answer with no want, since it cannot be checked" $ do
+            s <- check $ lessonLine "## 1: A frame" "open: 1+1\nanswer: 1+1"
+            case lsFailures s of
+                (f : _) ->
+                    renderLessonFailure f `shouldSatisfy` T.isInfixOf "answer: is set but want: is not"
+                [] -> expectationFailure "one failure was expected"
+        it "carries given definitions into open, want and answer" $ do
+            s <-
+                check $
+                    lessonLine
+                        "## 1: A frame"
+                        "given: f: {x*x}\ngiven: y: 3\nopen: f y\nwant: 9\nanswer: f y"
+            lsFailures s `shouldBe` []
+        it "reports every failing frame, not just the first" $ do
+            s <-
+                check $
+                    T.unlines
+                        [ "# 1: A lesson"
+                        , "blurb: Made for the test."
+                        , "## 1: First"
+                        , "open: 1"
+                        , "want: 2"
+                        , "## 2: Second"
+                        , "open: 1"
+                        , "want: 3"
+                        ]
+            length (lsFailures s) `shouldBe` 2
 
     describe "displayValue" $ do
         it "shows the first rows of a long table and says how many there are" $ do

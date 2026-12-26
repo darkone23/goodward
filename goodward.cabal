@@ -49,11 +49,14 @@ library
     Array.Value
     Web.Assets
     Web.Coach
+    Web.Companion
     Web.Explore
     Web.Glossary
     Web.Guide
     Web.LessonFile
     Web.Pages
+    Web.Primer
+    Web.Recursion
     Web.Render
     Web.Server
   other-modules:   Paths_goodward

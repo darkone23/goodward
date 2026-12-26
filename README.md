@@ -72,8 +72,10 @@ just verify           # fmt, lint, tests and every check, in one command
 ```
 
 The first `just run` generates the sample tables into `data/goodward.duckdb`
-(set `GOODWARD_DATA` to keep it elsewhere). The server listens on the
-loopback address only.
+— `trades`, `syms`, `auctions`, and the `sequences` table of twenty famous
+integer series plus the hailstone stopping times, seeded by the language's
+own one-liners (set `GOODWARD_DATA` to keep it elsewhere). The server
+listens on the loopback address only.
 
 On a Tailscale network, `just serve-ts` serves the console to the other
 machines of the tailnet: `HOST=ts` binds the machine's Tailscale address,
@@ -103,6 +105,7 @@ The same binary is a prompt, a script runner and a one-shot evaluator.
 goodward                      # a prompt; \h for help, \q or Ctrl-D to leave
 goodward -e '+/1+til 100'     # evaluate one expression and print it
 goodward run report.txt       # run a script; several files share one session
+goodward lesson my-lesson.txt # check a Guide lesson file without the test suite
 some-command | goodward run - # a script from standard input
 ```
 
@@ -115,6 +118,12 @@ A script is one statement a line. A line that starts with white space
 continues the one above; blank lines and lines starting with `/ ` are
 skipped. A definition prints nothing; anything else prints its value. The
 first failure stops the script, names the file and line, and exits non-zero.
+
+A lesson author can check a Guide lesson file in one command without the
+Haskell toolchain: `goodward lesson FILE` parses the text, runs every
+frame's Given lines, opening line, `want` and reference answer, and reports
+the passing counts or every failure with its frame and reason (parse errors
+name the file, line and reason).
 
 ```
 / win rate and spend by exchange
@@ -219,6 +228,14 @@ so no relu unit is born dead, and the whole file runs in a few seconds.
 
 ## The language on one screen
 
+The **Primer** page (`/primer`) is the full learner's reference: every rule,
+how words and adverbs combine, and the corner cases, with every example a
+click from the console and checked by the test suite. The **Recursion**
+page (`/recursion`) is its companion for SICP / *The Little Schemer*
+recursion habits: the step-plus-adverb shapes, the meaning of `{...}`,
+`?`, `@`, `/` and `\`, side-by-side translations, and the loop traps.
+This is the one-screen version.
+
 It reads right to left with no precedence: `2*3+4` is 14.
 
 Each glyph has two meanings, chosen by whether a noun stands on its left:
@@ -274,14 +291,23 @@ its first steps one click away, and a line worth keeping can be copied as
 a link or downloaded as a script. When a line fails, a short line under
 the error says the rule behind it, and offers a line to try. The
 **Quick start** page in the console takes one program apart a line at a
-time, for a reader with no background. The **Guide** page is a primer you
-can type in: short frames in the style of a teaching machine, each with a
+time, for a reader with no background. The **Primer** page is the language
+and syntax reference — how expressions combine and the corner cases worth
+knowing — every example one click into the console. The **Recursion** page
+is the translation guide for recursive habits from Scheme-shaped languages:
+the loop shapes, the special syntax (`?`, `{`, `@`, `/`, `\`), and the traps.
+The **Guide** page is a
+primer you can type in, with all ten lessons kept as text files in
+`examples/guide/`: short frames in the style of a teaching machine, each with a
 line that runs live while you edit it, a check that says whether it gives
 the value the frame asks for, a hint on a miss, what to notice on a hit, and
 a link to the next frame. The **Books** page is the map of the
 two books this language is being worked through — *The Little Learner* and
 *Dive into Deep Learning* — with every piece of code on it one click from
-the console. The **Explore** page is the room to play in: experiments whose
+the console; each map row also opens the companion file's section in the
+**companion reader** (`/companion/<file>/<section>`), where the prose sits
+beside runnable check cells that see the definitions above them and compare
+against the file's own `=>` value. The **Explore** page is the room to play in: experiments whose
 numbers are named knobs a hand can move — a descent's step size, a turtle's
 turning angle — and a worksheet of cells, each its own small session, so
 three what-ifs sit side by side and a sheet can be saved as a script.

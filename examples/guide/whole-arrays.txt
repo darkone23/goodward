@@ -1,0 +1,55 @@
+# 2: Whole arrays at a time
+blurb: A number meets a whole vector, and one stroke folds a verb across it.
+
+## 1: A number reaches every item
+> Run `1 2 3+10`. One verb works on the whole list at once.
+open: 1 2 3+10
+want: 11 12 13
+answer: 1 2 3+10
+hint: The 10 is added to each item, not to the list as a whole.
+notice: Try `1 2 3*2` or `10-1 2 3`; the same scalar extension works both ways.
+
+## 2: Counting up with til
+> `til 10` is 0 through 9. Make the numbers 1 to 10.
+open: 1+til 10
+task: Make 1 2 3 4 5 6 7 8 9 10.
+want: 1 2 3 4 5 6 7 8 9 10
+answer: 1+til 10
+hint: `til 10` starts at 0; `1+` adds one to every item.
+notice: The fencepost is visible: `til 10` has ten items, 0 through 9.
+
+## 3: Put a verb between every item
+> `+/` puts `+` between every item of the list. Add up 1 to 100.
+open: +/1+til 100
+task: Add up the numbers 1 to 100.
+want: 5050
+answer: +/1+til 100
+hint: The `/` adverb turns `+` into a fold.
+notice: One stroke turns a verb into a fold. There is no loop to write.
+
+## 4: The other stroke keeps every step
+> `+\` is a scan: like the fold, but it keeps every running total. Run it and watch the chart.
+open: +\1+til 10
+want: 1 3 6 10 15 21 28 36 45 55
+answer: +\1+til 10
+hint: Swap the `/` for a `\`.
+notice: Slash folds to one answer; backslash keeps the path. That is the totals against the walk.
+
+## 5: Ask which items pass
+> `x>3` gives a true-or-false for every item of x. `where` turns the trues into positions, and `@` picks those positions.
+given: x: 5 1 4 2 9 3
+open: x>3
+task: Keep the items of x greater than 3.
+want: 5 4 9
+answer: x@where x>3
+hint: Use `where` on the comparison and `@` to pick the positions from x.
+notice: `where` gives positions, not values. `x@where x>3` names them.
+
+## 6: Make your own verb
+> Curly brackets make a function of x. The adverb `'` applies a function to each item of a list.
+open: {x*x}'1+til 5
+task: Square each of the numbers 1 to 5.
+want: 1 4 9 16 25
+answer: {x*x}'1+til 5
+hint: The body is `x*x`; the `'` maps it over the list.
+notice: Try `{x+1}'1+til 5`: the same shape does a different job.

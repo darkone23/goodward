@@ -47,10 +47,13 @@ import Servant
 import System.Timeout (timeout)
 import Text.Read (readMaybe)
 import Web.Assets (appCss, appJs, themeCss)
+import Web.Companion
 import Web.Explore
 import Web.FormUrlEncoded (Form, lookupMaybe)
 import Web.Guide
 import Web.Pages
+import Web.Primer (primerView)
+import Web.Recursion (recursionView)
 import Web.Render
 
 data Session = Session
@@ -284,6 +287,13 @@ plainWord = T.take 32 . T.filter (\c -> isAsciiLower c || isAsciiUpper c || isDi
 fieldOf :: Form -> Text -> Text
 fieldOf form k = either (const "") (fromMaybe "") (lookupMaybe k form)
 
+{- | Whether the Learn page should hold answers back. Teacher mode rides in
+@?teacher=1@ on links and in a hidden field on the check form; anything
+other than a truthy value means ordinary learner mode.
+-}
+teacherOn :: Maybe Text -> Bool
+teacherOn = maybe False (\t -> T.toLower (T.strip t) `elem` ["1", "true", "on", "yes"])
+
 -- Content types -------------------------------------------------------------
 
 data HTML
@@ -320,6 +330,11 @@ type API =
         :<|> "eval" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "start" :> View
+        :<|> "primer" :> View
+        :<|> "recursion" :> View
+        :<|> "companion" :> Capture "file" Text :> View
+        :<|> "companion" :> Capture "file" Text :> Capture "section" Int :> View
+        :<|> "companion" :> Capture "file" Text :> Capture "section" Int :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "explore" :> View
         :<|> "explore" :> "run" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "explore" :> "cell" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
@@ -330,10 +345,12 @@ type API =
         :<|> "guide" :> Capture "lesson" Int :> Capture "frame" Int :> View
         :<|> "books" :> View
         :<|> "tables" :> View
-        :<|> "learn" :> View
-        :<|> "learn" :> Capture "id" Int :> View
+        :<|> "learn" :> QueryParam "teacher" Text :> View
+        :<|> "learn" :> "reset" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "learn" :> Capture "id" Int :> QueryParam "teacher" Text :> View
         :<|> "learn" :> Capture "id" Int :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "learn" :> Capture "id" Int :> "hint" :> Post '[HTML] (Html ())
+        :<|> "learn" :> Capture "id" Int :> "reveal" :> Post '[HTML] (Html ())
         :<|> "assets" :> "theme.css" :> Get '[CSS] ByteString
         :<|> "assets" :> "app.css" :> Get '[CSS] ByteString
         :<|> "assets" :> "app.js" :> Get '[JS] ByteString
@@ -345,13 +362,43 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> explore :<|> exploreRun :<|> exploreCell :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> puzzlePage :<|> check :<|> hint :<|> pure themeCss :<|> pure appCss :<|> pure appJs
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> exploreRun :<|> exploreCell :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
         session <- liftIO (readMVar (appSession app))
         pure (viewOr "/console" fromHtmx (consoleView (fromMaybe "" prefill) (sHistory session)))
     start fromHtmx = pure (viewOr "/start" fromHtmx quickStartView)
+    primer fromHtmx = pure (viewOr "/primer" fromHtmx primerView)
+    recursion fromHtmx = pure (viewOr "/recursion" fromHtmx recursionView)
+    companionIndex fileSlug fromHtmx = case findCompanionDoc fileSlug of
+        Nothing -> throwError err404
+        Just cf -> pure (viewOr ("/companion/" <> fileSlug) fromHtmx (companionIndexView cf))
+    companionSection fileSlug secNo fromHtmx = case findCompanionSection fileSlug secNo of
+        Nothing -> throwError err404
+        Just (cf, sec) -> pure (viewOr (companionHref fileSlug secNo) fromHtmx (companionView cf sec))
+    companionCheck fileSlug secNo form = case findCompanionSection fileSlug secNo of
+        Nothing -> throwError err404
+        Just (_, sec) ->
+            case (readMaybe (T.unpack (fieldOf form "cell")) :: Maybe Int) >>= findCompanionCell sec of
+                Nothing -> throwError err404
+                Just cc ->
+                    let src = fieldOf form "expr"
+                     in if T.null (T.strip src)
+                            then pure mempty
+                            else do
+                                (outcome, target) <- locked $ do
+                                    let runWithSetup expr =
+                                            freshRun app (T.intercalate "\n" (ccSetup cc <> [expr]))
+                                    o <- runWithSetup src
+                                    mt <- case o of
+                                        Right _ ->
+                                            runWithSetup (ccWant cc) >>= \case
+                                                Right (v, _, _) -> pure (Just v)
+                                                Left _ -> pure Nothing
+                                        Left _ -> pure Nothing
+                                    pure (o, mt)
+                                pure (companionResult src (ccWant cc) outcome target)
     -- the microworld page: the experiments are run at their defaults before
     -- the page is sent, so a card shows its picture at once. The store is
     -- read under the session lock, like every use of it. The visit mints
@@ -494,26 +541,38 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
             names <- storeTables store
             mapM (\n -> TableCard n <$> storeCount store n [] <*> (fromMaybe [] <$> storeSchema store n)) names
         pure (viewOr "/tables" fromHtmx (tablesView cards))
-    learn fromHtmx = do
+    learnPath on = "/learn" <> (if on then "?teacher=1" else "")
+    puzzlePath on i = "/learn/" <> T.pack (show i) <> (if on then "?teacher=1" else "")
+    learn teacher fromHtmx = do
+        let on = teacherOn teacher
         (progress, stored) <- locked ((,) <$> loadProgress (appHandle app) <*> storeTables store)
-        pure (viewOr "/learn" fromHtmx (learnView progress stored))
-    toLearn :: Handler a
-    toLearn = throwError err303{errHeaders = [("Location", "/learn")]}
+        pure (viewOr (learnPath on) fromHtmx (learnView on progress stored))
+    -- the reset button: forget the puzzles' progress, leave the sample
+    -- tables, the guide's ticks and worksheets alone. The redirect carries
+    -- teacher mode back to the refreshed view for the htmx request.
+    learnReset form = do
+        let on = teacherOn (Just (fieldOf form "teacher"))
+        _ <- locked (resetProgress (appHandle app))
+        throwError err303{errHeaders = [("Location", learnPath on)]}
+    toLearn :: Bool -> Handler a
+    toLearn on = throwError err303{errHeaders = [("Location", learnPath on)]}
     -- a puzzle that exists, is open, and whose tables are present
-    playable :: Int -> Handler (Puzzle, Progress)
-    playable i = case findPuzzle i of
+    playable :: Bool -> Int -> Handler (Puzzle, Progress)
+    playable on i = case findPuzzle i of
         Nothing -> throwError err404
         Just p -> do
             (progress, stored) <- locked ((,) <$> loadProgress (appHandle app) <*> storeTables store)
             if isOpen progress p && all (`elem` stored) (chapterNeeds (pzChapter p))
                 then pure (p, fromMaybe (Progress 0 False) (M.lookup i progress))
-                else toLearn
-    puzzlePage i fromHtmx = do
-        (p, progress) <- playable i
+                else toLearn on
+    puzzlePage i teacher fromHtmx = do
+        let on = teacherOn teacher
+        (p, progress) <- playable on i
         target <- locked (fromMaybe tooSlow <$> limited app (targetOf store p))
-        pure (viewOr "/learn" fromHtmx (puzzleView p progress target))
+        pure (viewOr (puzzlePath on i) fromHtmx (puzzleView on p progress target))
     check i form = do
-        (p, _) <- playable i
+        let on = teacherOn (Just (fieldOf form "teacher"))
+        (p, _) <- playable on i
         let src = either (const "") (fromMaybe "") (lookupMaybe "expr" form)
         if T.null (T.strip src)
             then pure mempty
@@ -523,9 +582,11 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                     recordTry (appHandle app) i (case result of Solved _ -> True; _ -> False)
                     progress <- loadProgress (appHandle app)
                     pure (result, fromMaybe (Progress 0 False) (M.lookup i progress))
-                pure (checkCard p progress src result)
+                pure (checkCard on p progress src result)
     tooSlow = Left (err LimitErr "took longer than 10 seconds")
     hint i = maybe (throwError err404) (pure . hintCard) (findPuzzle i)
+    -- teacher mode's explicit reveal: the answer card, asked for by hand
+    reveal i = maybe (throwError err404) (pure . answerCard) (findPuzzle i)
 
 {- | A token worth having: not empty (an empty gate is a gate anyone
 walks through), and made only of characters a cookie value can carry.

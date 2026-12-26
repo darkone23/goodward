@@ -1,0 +1,54 @@
+# 6: Wrong turns, met on purpose
+blurb: Five mistakes nearly everyone makes once. Each frame opens on the wrong line: run it, look at what it gives, and fix it by value.
+
+## 1: A join swallowed by a product
+> You want 6 4: the `2*3` first, then the `4` beside it. Run the line and see what it gives instead.
+open: 2*3,4
+task: Make 6 4 by adding parentheses.
+want: 6 4
+answer: (2*3),4
+hint: The comma takes the whole right side. Wrap the part the multiplication should happen to first.
+notice: With no precedence, `2*3,4` worked out `2*(3,4)`. Parenthesize anything on the right of a verb that is more than one noun.
+mayfail: 1b
+
+## 2: An index swallowed by a comparison
+> Is the first price under 150? The line answers something stranger than yes or no.
+given: w: 100 200 300
+open: w@0<150
+task: Make the answer a plain yes: 1b.
+want: 1b
+answer: (w@0)<150
+hint: The `<` took the whole right side: the line was `w@(0<150)`, an index by a boolean.
+notice: `w@0<150` is `w@(0<150)`. Say what you mean with parentheses, and check the strange answer against Steps.
+mayfail: 1b
+
+## 3: The minus after a word
+> The exponential of minus one. The line is refused - read the error, then make it say what you meant.
+given: x: 1.0
+open: exp -x
+task: Make the exponential of minus one.
+want: exp neg 1.0
+answer: exp neg x
+hint: After a word, a minus before anything at all subtracts: this is `exp` less `x`. There is a word for negating.
+notice: `exp -x` is `exp` less `x`; `exp neg x` negates first. The word `neg` is the minus that stays where you put it.
+mayfail: 1b
+
+## 4: z belongs to the function
+> A local named z makes the lambda take three arguments, even when you meant it as a local. Run the line and read the rank error.
+open: {z: x*x; x+z} 3
+task: Make it give 12: the square plus the number itself.
+want: 12
+answer: {v: x*x; x+v} 3
+hint: The names x, y and z belong to the function. A local needs a name that is not one of them.
+notice: The lambda mentioned `z`, so it took three arguments and was given one. Name a local anything else.
+mayfail: 1b
+
+## 5: An atom is not a one-item vector
+> One, matched against a list holding one. The answer is no - and the shape says why.
+open: 1~(,1)
+task: Make the match say yes.
+want: 1b
+answer: (,1)~(,1)
+hint: Match wants the same shape on both sides. The left side is an atom; the right side is a list of one.
+notice: `1~(,1)` is 0b: an atom is not a one-item vector. Most verbs accept an atom where a list is wanted - match is not one of them.
+mayfail: 1b

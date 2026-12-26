@@ -3,6 +3,7 @@ module WebSpec (spec, withWebApp, postForm, bodyOf, getHx) where
 import Array.Error
 import Array.Eval (prelude)
 import Array.Prim (prims)
+import Array.Puzzles qualified as PZ
 import Array.Sample
 import Array.Store.Api
 import Array.Store.DuckDB
@@ -26,11 +27,14 @@ import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
 import Web.Coach (Advice (..), coach)
+import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionSectionFor, parseCompanionFile)
 import Web.Explore (Experiment (..), experiments, fillWith)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
 import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw, parseLessons)
 import Web.Pages (MapEntry (..), booksSnippets, chapterMap, examples, quickStartProgram, quickStartSnippets)
+import Web.Primer (PrimerExample (..), PrimerTrap (..), primerExamples, primerTraps)
+import Web.Recursion (recursionExamples, recursionTraps)
 import Web.Server
 
 -- | The application over an in-memory database holding the five-row table @t@.
@@ -130,6 +134,36 @@ companionFiles =
     , "gann.txt"
     , "boas.txt"
     ]
+
+assertCompanionFile :: Text -> CompanionFile -> Expectation
+assertCompanionFile file cf = do
+    src <- TIO.readFile (T.unpack ("examples/" <> file))
+    let slug = T.takeWhile (/= '.') file
+        parsed = parseCompanionFile slug src
+        cells s = [c | CCheck c <- csItems s]
+        sourceChecks =
+            [ (T.strip (T.dropEnd 4 lhs), T.strip want)
+            | raw <- T.lines src
+            , let line = T.strip raw
+            , not (T.null line)
+            , not ("/" `T.isPrefixOf` line)
+            , not ("#" `T.isPrefixOf` line)
+            , let (lhs, want) = T.breakOnEnd " => " (line <> " ")
+            , not (T.null lhs)
+            ]
+    cfSections parsed `shouldBe` cfSections cf
+    [(ccCode c, ccWant c) | s <- cfSections cf, c <- cells s] `shouldBe` sourceChecks
+    map csNo (cfSections cf) `shouldBe` [1 .. length (cfSections cf)]
+    map csFile (cfSections cf) `shouldBe` replicate (length (cfSections cf)) slug
+    forM_ (cfSections cf) $ \s ->
+        map ccNo (cells s) `shouldBe` [0 .. length (cells s) - 1]
+
+assertCompanionLinks :: Expectation
+assertCompanionLinks =
+    forM_ (concatMap snd chapterMap) $ \entry ->
+        case companionSectionFor (meFile entry) of
+            Just _ -> pure ()
+            Nothing -> expectationFailure (T.unpack ("no companion section for " <> meFile entry))
 
 {- | The headers a check file carries: its title (@# …@) and its notes'
 first lines (@/ …@). Each is a section name the map may point at.
@@ -592,9 +626,17 @@ spec = do
                     case filter ((== 8) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 8
                         [] -> expectationFailure "the functions lesson did not land"
+                    case filter ((== 9) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 7
+                        [] -> expectationFailure "the derivatives lesson did not land"
+                    case filter ((== 10) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 6
+                        [] -> expectationFailure "the sine lesson did not land"
                 r <- getHx "/guide"
                 has "A series of integers" r
                 has "Functions, inside and out" r
+                has "Derivatives, hand and machine" r
+                has "Build sin from nothing" r
 
     describe "guarded" $
         it "keeps an unexpected exception as a reported failure" $ do
@@ -642,12 +684,17 @@ spec = do
         it "lists stored tables with their size and columns, and not the program's own" $ do
             _ <- postForm "/learn/1/check" [("expr", "1")]
             r <- getHx "/tables"
-            mapM_ (`has` r) ["trades", "1,000,000 rows", "price", "float", "auctions", "titles", "Query it"]
+            mapM_ (`has` r) ["trades", "1,000,000 rows", "price", "float", "auctions", "titles", "sequences", "Query it"]
             lacks "_progress" r
 
         it "shows the chapters and which puzzles are open" $ do
             r <- getHx "/learn"
-            mapM_ (`has` r) ["Arrays", "A trading day", "An ad exchange day", "The movie database", "Open", "Locked"]
+            mapM_ (`has` r) ["Arrays", "A trading day", "An ad exchange day", "The movie database", "Number sequences", "Open", "Locked", "Reset progress", "/learn/reset", "Teacher mode: off"]
+
+        it "reads the series table in the Learn chapter" $ do
+            get "/learn/46" >>= has "The table of series"
+            solved <- postForm "/learn/46/check" [("expr", "select value from sequences where name=\"fib\"")]
+            has "Solved." solved
 
         it "keeps a puzzle shut until the one before it is solved" $ do
             get "/learn/2" `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/learn"]}
@@ -674,6 +721,62 @@ spec = do
             has "not defined" first
             lacks "Show an answer" first
 
+        it "walks the hint ladder from a first hint to a concrete second hint before the answer" $ do
+            first <- postForm "/learn/1/check" [("expr", "1")]
+            mapM_ (`has` first) ["Hint:", "A number next to a vector"]
+            lacks "A stronger hint" first
+            lacks "Show an answer" first
+            second <- postForm "/learn/1/check" [("expr", "1")]
+            has "A stronger hint" second
+            has "Put the vector on the left" second
+            lacks "Show an answer" second
+            third <- postForm "/learn/1/check" [("expr", "1")]
+            has "Show an answer" third
+
+        it "ends a chapter with a recap of its words and an ungraded variation" $ do
+            app <- getState
+            let mine = filter ((== PZ.Ciphers) . PZ.pzChapter) PZ.puzzles
+            responses <-
+                mapM
+                    (\p -> postForm (TE.encodeUtf8 ("/learn/" <> T.pack (show (PZ.pzId p)) <> "/check")) [("expr", PZ.pzAnswer p)])
+                    mine
+            let lastResponse = last responses
+            mapM_ (`has` lastResponse) ["Chapter complete: Ciphers", "Words used", "vs", "ord", "Try your own variation:", "/console?expr=", "Back to the chapters"]
+            progressBefore <- liftIO (PZ.loadProgress (appHandle app))
+            get "/console?expr=1%2B1" `shouldRespondWith` 200
+            progressAfter <- liftIO (PZ.loadProgress (appHandle app))
+            liftIO $ progressAfter `shouldBe` progressBefore
+
+        it "holds the answer back in teacher mode until the teacher asks" $ do
+            page <- getHx "/learn?teacher=1"
+            mapM_ (`has` page) ["Teacher mode: on", "Answers are held back", "/learn/1?teacher=1"]
+            puzzle <- getHx "/learn/19?teacher=1"
+            mapM_ (`has` puzzle) ["Teacher mode: on", "Reveal answer", "Turn off"]
+            first <- postForm "/learn/19/check" [("expr", "1"), ("teacher", "1")]
+            second <- postForm "/learn/19/check" [("expr", "1"), ("teacher", "1")]
+            third <- postForm "/learn/19/check" [("expr", "1"), ("teacher", "1")]
+            has "A stronger hint" second
+            mapM_
+                (\r -> lacks "Show an answer" r >> lacks "select rate: avg won by exchange from auctions" r)
+                [first, second, third]
+            revealed <- postForm "/learn/19/reveal?teacher=1" []
+            has "select rate: avg won by exchange from auctions" revealed
+
+        it "resets only puzzle progress from Learn, leaving guide progress and sample tables alone" $ do
+            app <- getState
+            _ <- postForm "/guide/check" [("lesson", "1"), ("frame", "1"), ("expr", "2*3+4")]
+            _ <- postForm "/learn/1/check" [("expr", "1 2 3+10")]
+            liftIO (PZ.loadProgress (appHandle app) >>= \p -> M.member 1 p `shouldBe` True)
+            liftIO (loadGuideProgress (appHandle app) >>= \g -> M.null g `shouldBe` False)
+            postForm "/learn/reset" [] `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/learn"]}
+            liftIO (PZ.loadProgress (appHandle app) >>= (`shouldBe` M.empty))
+            liftIO (loadGuideProgress (appHandle app) >>= \g -> M.null g `shouldBe` False)
+            tables <- liftIO (storeTables (appStore app))
+            liftIO (tables `shouldSatisfy` elem "trades")
+            rows <- liftIO (storeCount (appStore app) "trades" [])
+            liftIO (rows `shouldSatisfy` (> 0))
+            get "/learn/2" `shouldRespondWith` 303
+
         it "says what to run when a chapter's data is missing" $ do
             _ <- postForm "/eval" [("expr", "drop titles")]
             _ <- postForm "/eval" [("expr", "drop trades")]
@@ -694,6 +797,64 @@ spec = do
             r <- getHx "/start"
             mapM_ (`has` r) ["Quick start", "a day&#39;s bidding report", "Open in the console", "If you know SQL", "/console?expr="]
             get "/start" >>= has "<html"
+
+        it "has a language and syntax primer, every example opening in the console" $ do
+            r <- getHx "/primer"
+            mapM_ (`has` r) ["Language and syntax primer", "read from the right", "A verb&#39;s meaning depends on its left", "Corner cases worth knowing", "Open in the console", "/console?expr="]
+            get "/primer" >>= has "<html"
+            get "/console" >>= has "href=\"/primer\""
+            get "/guide" >>= has "/primer"
+
+        it "runs every primer example and checks the value it gives" $ do
+            app <- getState
+            liftIO $ forM_ primerExamples $ \e -> do
+                got <- runWith (appStore app) (peNeeds e <> [peCode e])
+                want <- runWith (appStore app) (peNeeds e <> [peGives e])
+                case (got, want) of
+                    (Left why, _) -> expectationFailure (T.unpack (peCode e <> " failed: " <> renderError why))
+                    (_, Left why) -> expectationFailure (T.unpack (peGives e <> " failed: " <> renderError why))
+                    (Right v, Right w) ->
+                        matchValue v w `shouldBe` True
+
+        it "the primer's corner cases are really corner cases" $ do
+            app <- getState
+            liftIO $ forM_ primerTraps $ \t -> do
+                right <- runWith (appStore app) (ptNeeds t <> [ptRight t])
+                wrong <- runWith (appStore app) (ptNeeds t <> [ptWrong t])
+                case right of
+                    Left e -> expectationFailure (T.unpack (ptRight t <> " failed: " <> renderError e))
+                    Right rv -> case wrong of
+                        Left _ -> pure ()
+                        Right wv -> matchValue wv rv `shouldBe` False
+
+        it "has a recursion guide, every example opening in the console" $ do
+            r <- getHx "/recursion"
+            mapM_ (`has` r) ["Recursion in Goodward", "The Rosetta stone", "Shape 1", "Shape 2", "Corner cases worth knowing", "Open in the console", "/console?expr="]
+            get "/recursion" >>= has "<html"
+            get "/console" >>= has "href=\"/recursion\""
+            get "/primer" >>= has "/recursion"
+            get "/guide" >>= has "/recursion"
+
+        it "runs every recursion guide example and checks the value it gives" $ do
+            app <- getState
+            liftIO $ forM_ recursionExamples $ \e -> do
+                got <- runWith (appStore app) (peNeeds e <> [peCode e])
+                want <- runWith (appStore app) (peNeeds e <> [peGives e])
+                case (got, want) of
+                    (Left why, _) -> expectationFailure (T.unpack (peCode e <> " failed: " <> renderError why))
+                    (_, Left why) -> expectationFailure (T.unpack (peGives e <> " failed: " <> renderError why))
+                    (Right v, Right w) -> matchValue v w `shouldBe` True
+
+        it "the recursion guide's corner cases are really corner cases" $ do
+            app <- getState
+            liftIO $ forM_ recursionTraps $ \t -> do
+                right <- runWith (appStore app) (ptNeeds t <> [ptRight t])
+                wrong <- runWith (appStore app) (ptNeeds t <> [ptWrong t])
+                case right of
+                    Left e -> expectationFailure (T.unpack (ptRight t <> " failed: " <> renderError e))
+                    Right rv -> case wrong of
+                        Left _ -> pure ()
+                        Right wv -> matchValue wv rv `shouldBe` False
 
         it "runs the quick start's program and every piece of it" $ do
             app <- getState
@@ -717,6 +878,47 @@ spec = do
                 case r of
                     Right _ -> pure ()
                     Left e -> expectationFailure (T.unpack (line <> " failed: " <> renderError e))
+
+        it "parses every companion file into sections from its own => lines" $ do
+            getHx "/companion/learner" >>= has "Learning from data"
+            liftIO $ do
+                length companionDocs `shouldBe` length companionFiles
+                forM_ (zip companionFiles companionDocs) (uncurry assertCompanionFile)
+                case companionDocs of
+                    (learner : _) -> do
+                        length (cfSections learner) `shouldBe` 13
+                        map csTitle (cfSections learner) `shouldSatisfy` ("1. A line" `elem`)
+                    [] -> expectationFailure "no companion files parsed"
+                assertCompanionLinks
+
+        it "renders a companion section and checks its cells with the definitions in order" $ do
+            r <- getHx "/companion/learner"
+            mapM_ (`has` r) ["Learning from data", "1. A line", "13. Choosing among several", "/companion/learner/13"]
+            get "/companion/learner/1" >>= has "<html"
+            page <- getHx "/companion/learner/1"
+            mapM_ (`has` page) ["A line", "(line 7.3) 1.0 0.0", "7.3", "/companion/learner/1/check"]
+            -- a later section carries its earlier definitions in the code shown
+            getHx "/companion/learner/3" >>= \p3 -> mapM_ (`has` p3) ["l2: {[target]", "obj: (l2 line)", "33.21"]
+            ok <- postForm "/companion/learner/1/check" [("cell", "0"), ("expr", "(line 7.3) 1.0 0.0")]
+            has "data-guide-verdict=\"yes\"" ok
+            has "7.3" ok
+            miss <- postForm "/companion/learner/1/check" [("cell", "0"), ("expr", "1+1")]
+            has "data-guide-verdict=\"not-yet\"" miss
+            -- a check in section 3 needs the definitions from sections 1 and 3
+            ok3 <- postForm "/companion/learner/3/check" [("cell", "0"), ("expr", "obj 0 0.0")]
+            has "data-guide-verdict=\"yes\"" ok3
+            has "33.21" ok3
+            miss3 <- postForm "/companion/learner/3/check" [("cell", "0"), ("expr", "1")]
+            has "data-guide-verdict=\"not-yet\"" miss3
+            get "/companion/nope/1" `shouldRespondWith` 404
+            get "/companion/learner/999" `shouldRespondWith` 404
+            postForm "/companion/learner/1/check" [("cell", "999"), ("expr", "1")] `shouldRespondWith` 404
+
+        it "links the books page to the companion reader" $ do
+            r <- getHx "/books"
+            mapM_ (`has` r) ["Read a companion section", "/companion/learner/1", "Read this section", "learner (13 sections)"]
+            page <- getHx "/companion/learner/1"
+            mapM_ (`has` page) ["← The books", "/companion/learner/2"]
 
         it "maps every chapter to a line the companion file checks, and runs it" $ do
             app <- getState

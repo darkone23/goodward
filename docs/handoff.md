@@ -2,19 +2,316 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (371 test examples, 232 conformance checks), `grad` is
-exact, the study companion is in, and the teaching surfaces grew: the
+proves all of it (402 test examples, 232 conformance checks), `grad` is
+exact, the study companion is in, the companion reader turns each
+companion-file section into a live checked page linked from the Books page,
+the sample data now includes the
+`sequences` table of famous series seeded by the language's own one-liners
+with a **Number sequences** Learn chapter, the Primer and a recursion guide
+check every example, and `goodward lesson FILE` checks lesson files
+without the test suite; the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
 starts in one click, `/explore` is a microworld — experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
 language met on purpose as Guide lesson 6, the Guide now remembers
-which frames have said yes, and the first standalone lesson written as
-text, A series of integers, teaches the famous sequences** —
+which frames have said yes, and the Guide's lesson library is ten deep —
+the last four written as text files, from A series of integers through
+Derivatives, hand and machine and Build sin from nothing** —
 and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the teaching surfaces are described in
 `docs/teaching.md`.
+
+## The roadmap's first lessons, and the chart's axes (26 December)
+
+Two items from `docs/roadmap.md`'s pedagogy program landed, bringing the
+library to ten deep (P1):
+
+- **Lesson 9, Derivatives, hand and machine** (`examples/guide/derivatives.txt`).
+  The slope of a line and of `x*x` by `grad`, the power rule mapped into a
+  table over 1..5, a task on the slope of the cube, the chain rule met
+  through two compositions (`f` square, `g` add one; then `g` multiply by
+  three), and `grad[{log x};1.0e-7]` giving 10000000.0 exactly — the scale
+  where a finite difference would lose it. Every line probed at the prompt
+  before the file was written.
+- **Lesson 10, Build sin from nothing** (`examples/guide/sine.txt`). The
+  factorial by product fold; the Taylor terms built two ways and found
+  equal — a ratio scan `x**\(1.0,r)` and the direct formula; the partial
+  sums on the line chart; the claim `1.0e-9>abs (last sums t)-sin x` at
+  1b (the actual gap 7.6e-13); the error trail shrinking by roughly a
+  factor of twenty a step; and a task at x = 2 where three terms fail and
+  nine pass at 4.27e-12.
+
+Both files are embedded in `Web.LessonFile.lessonSources`, the startup
+uniqueness guard still holds, and the every-frame loop checks all 56 guide
+frames. WebSpec pins the two lessons' frame counts and their titles on the
+Guide.
+
+The maths friend's remark that the chart axes were often odd — "walk
+downhill has an up and to the right graph" — was the descent's symmetric
+walk living on y = x: with auto-scaled unlabeled axes, no points, and no
+direction, the phase plot read as a line climbing away. Path charts now
+name their axes `x` and `y`, draw a subtle grid, mention the step in the
+tooltip, and mark the **start** and **end** points, so the diagonal walk
+shows where it began and where it went; the value axes stay y against x.
+
+## The language and syntax primer (26 December)
+
+A learner-facing reference page, `/primer` (`src/Web/Primer.hs`), added
+because the rules and especially the corner cases were spread across the
+Guide and the learnables and assumed too much prior jargon. It is written
+for a reader with no trading, music, or data-science background. Nine
+sections:
+
+1. **Read from the right** — right to left, no precedence, a verb takes
+   its whole right side, parentheses are the only grouping.
+2. **Nouns** — numbers, floats (dot before an exponent), Booleans, text,
+   dates, vector/comma/semicolon/parenthesis list grammar, atom vs
+   one-item vector, the empty list.
+3. **A verb's meaning depends on its left** — the monadic/dyadic glyph
+   table and examples of the same glyph doing both jobs.
+4. **Adverbs** — `/` fold and repeat, `\` scan, `'` each and pairwise,
+   `[n;seed]` and `[test;seed]`.
+5. **Functions and names** — `name: expression`, words of the language
+   cannot be redefined, the x/y/z parameter rule (including nested and
+   local names), explicit `{[a;b] ...}`, locals and free names, brackets
+   for a lambda's arguments, last statement is the result.
+6. **Indexes, Booleans, choices, shapes** — zero-based `@`, comparisons,
+   `where`, `?[test;a;b]`, `shape`/`trans`/`reshape`.
+7. **How shapes meet** — scalar extension, equal-length vectors, and the
+   two matrix-with-vector broadcasts, with the length error named.
+8. **Corner cases worth knowing** — a wrong/right/why table of ten traps
+   (swallowed joins and comparisons, vector lengths, lambda arity and the
+   y-trap, minus after a word, atom vs one-item vector, `count ,/x`,
+   `1e-7`).
+9. **Where a line runs makes a difference** — console scripts, Guide
+   frames' fresh sessions, Explore's shared sheet vs fresh experiments,
+   and script/check/lesson file rules.
+
+Every example carries optional setup lines and a value written as an
+expression; WebSpec runs each and compares by value (the same rule as the
+Guide loop). The trap table is tested both ways: the right column runs,
+and the wrong column either errors or gives a value that does not match
+the right column. The page joins the nav beside Quick start and Guide;
+the Guide and Quick start both link to it. Test suite: 374 examples.
+
+## The series table in the store (26 December)
+
+P2 landed: the sample data the console opens on now has a `sequences`
+table — columns `name`, `idx`, `value` — holding twenty famous integer
+series and the hailstone stopping times.
+
+- **Seeded by the language's own one-liners.** `Array.Sample.sequenceSeeds`
+  pairs each series' name with an index one-liner and a value one-liner
+  (for example `fib` with `{x,sum -2#x}/[11;0 1]`, `primes` with the trial
+  division one-liner from the series lesson, `catalan` from factorials,
+  `hailstone` with the Collatz walk counted for starts 1 to 100). The table
+  is built by evaluating both one-liners in the language's own evaluator
+  over an in-memory store; a failed expression, a non-integer vector, or
+  mismatched index/value lengths stops startup naming the series.
+- **What is in it.** 325 rows across `counting`, `squares`, `cubes`,
+  `triangles`, `tetrahedral`, `square_pyramidal`, `powers2`, `powers3`,
+  `factorials`, `fib`, `lucas`, `tribonacci`, `catalan`, `primes`,
+  `pentagonal`, `hexagonal`, `oblong`, `mersenne`, `repunit`, and
+  `hailstone`. For the first nineteen `idx` counts from zero; for
+  `hailstone`, `idx` is the starting number 1–100 and `value` its steps to
+  1 (97 takes 118 steps, the longest under 100).
+- **Queries like any table.** `select value from sequences where
+  name="fib"`, `select n: count value by name from sequences`, `select
+  total: sum value by name from sequences`, and the longest hailstone
+  query all work. `ensureSampleData` rebuilds `sequences` if it is missing
+  or has the wrong schema; `just reset-data` regenerates it (and now
+  prints it in the list of sample tables); `sampleTables` includes it so
+  `/tables` lists it.
+- **The Number sequences Learn chapter** (puzzles 46–51) rides on it:
+  selecting fib, counting terms, totalling each series, the longest
+  hailstone walk, the series with the most terms, and powers above 100.
+  `PuzzlesSpec` now pins 51 puzzles in seven chapters; `SampleSpec` checks
+  every one of the 20 series' stored index and value columns against its
+  one-liners, the cross-series queries, and regeneration after reset;
+  `WebSpec` checks the chapter is listed and puzzle 46 solves against the
+  table.
+- Docs updated: README sample data, `docs/teaching.md` (chapter 46–51),
+  `docs/design.md`, `docs/wishlist.md`, `docs/roadmap.md` (P2 marked
+  landed). Test suite: 376 examples.
+
+## The recursion guide (26 December)
+
+A side item raised while reading *The Little Learner*'s early pages: its
+recursion is Scheme-shaped (a function calling itself under a lazy `if`),
+while Goodward is k/q-shaped — recursion is a step plus an adverb, and the
+syntax (`?`, `{`, `@`, `/`, `\`) is unfamiliar. A dedicated learner-facing
+page, `/recursion` (`src/Web/Recursion.hs`), now makes the translation
+explicit. It joins the nav beside Primer, and Primer and the Guide link to
+it.
+
+The page has nine sections:
+
+1. **The pieces, named plainly** — `{...}` as the step, `;` inside braces
+   vs parentheses, `?[test;a;b]` as an eager value chooser (not `if`),
+   `@` indexing with its whole-right-side rule, and a table of every `/`
+   and `\` form (count, test, fixed-point, fold, scan, map) with what the
+   step receives.
+2. **The Rosetta stone** — a table and runnable examples of the five
+   shapes: do it n times, countdown trail, tail recursion while a test
+   holds, watching its states, fold with accumulator, map, and repeat
+   until settled.
+3. **Shape 1 — do a step n times** — `f/[n;seed]`; building a list by
+   growing the state (`{x,count x}/[5;()]` → `0 1 2 3 4`); factorial with a
+   pair state `(n;acc)` and its `\` trail as the call stack written down;
+   Fibonacci growing a list; the shorter built-in alternatives named.
+4. **Shape 2 — repeat while a test holds (tail recursion)** — the test is
+   the continuation condition (negation of the base case); remainder
+   `{[n;d] {x-d}/[{d<=x};n]}`; Euclid gcd with pair state; Collatz with
+   `?` inside the step used correctly.
+5. **Shape 3 — repeat until it settles** — `f/seed` and `f\seed`, Newton's
+   method settling at `sqrt 2`, integer halving settling at 0, the
+   matchValue rule and the 100,000-round cap.
+6. **Shape 4 — recursion over a list is fold or map** — `'` for map,
+   `f/[seed;items]` for accumulator folds, `{y,x}` prepend vs `{x,y}`
+   append, sum of squares, reverse, fold-filter, scan running total, and
+   the built-in words that replace hand recursion.
+7. **Shape 5 — non-tail recursion: accumulate or keep the trail** —
+   building on the way back out becomes growing the state or using `\`.
+8. **Which word already does it?** — a table mapping intentions (`+/`,
+   `+\`, `'`, `where`, count/test/fixed-point/fold) to the loop or word.
+9. **Corner cases worth knowing** — a wrong/right/why trap table: eager
+   `?` branches, count-vs-seed bracket order, base-case test polarity,
+   `>` vs `>=` boundaries, `x@0-1` as `x@(0-1)`, right-to-left arithmetic
+   in the step, and `[seed;items]` vs `[items;seed]` fold order.
+
+The page reuses the Primer's checked-section renderer (`sectionsView`);
+every example is a console link and WebSpec checks every quoted value by
+value, and checks every trap row both ways (right column runs, wrong
+column errors or differs). `sectionsView` was factored out of
+`Web.Primer` so the two pedagogy pages share one renderer. WebSpec adds
+three tests for the recursion guide.
+
+## The author's tool (26 December)
+
+P4 landed: `goodward lesson FILE` checks a lesson file without building the
+test suite. The reusable logic lives in `Web.LessonFile`:
+
+- `checkLessons :: StoreApi -> FilePath -> Text -> IO LessonSummary`
+  parses with `parseLessons`, then for each frame runs its `given:` lines
+  in a fresh session, evaluates `open:`, `want:` and `answer:` by the
+  same `matchValue` rule as the Guide, and collects every failure.
+- A parse error becomes `FILE:LINE: reason`. A frame failure reads
+  `FILE: lesson L frame F (title): reason` and names the offending line,
+  what it gave and what was wanted. A `mayfail: 1b` opening error is
+  forgiven (still checking the answer); a frame with `want:` and no
+  `answer:` compares the opening line against the want; an `answer:` with
+  no `want:` is reported as uncheckable; failures in several frames are
+  all reported.
+- `app/Main.hs`: `goodward lesson FILE` reads the file (clear error if it
+  cannot), uses an in-memory store so the data file is never touched, and
+  prints the line above or `FILE: N frames in M lessons hold` (singular
+  wordings for 1) with exit 0. Missing/extra arguments and the usage line
+  are handled; the usage list names the command.
+- `test/ScriptSpec.hs`: 13 examples cover a good lesson, a shipped lesson
+  file, malformed shape with file/line/reason, missing `open:`, wrong
+  want, task frame (open differs, answer matches), wrong answer, mayfail
+  forgiven, non-mayfail opening error, want without answer, answer without
+  want, given scope, and multiple failures reported.
+- `fourmolu` and `hlint` clean; verified by `just verify` (392 examples,
+  0 failures; 232 conformance; 22 example checks; 17 Euler checks).
+
+## The companion reader (26 December)
+
+P3 landed: the companion files now have a live section reader,
+`/companion/<file>/<section>` (`src/Web/Companion.hs`, embedded at build
+time from `examples/*.txt`).
+
+- **Parsing.** Each of the nine companion files the chapter map walks is
+  split into sections at prose blocks (`/ N.` numbered blocks in
+  `learner.txt`; ordinary prose blocks in the other files), with `# Title`
+  gates resetting definitions exactly as the check file does. Every code
+  line is kept in order; a line with ` => ` becomes a check cell carrying
+  the statements before it in its gate as its setup, so a cell in
+  `learner.txt` §3 sees `line` from §1 and a cell after a `#` chapter heading
+  starts from the prelude. Section titles are short forms of the first
+  prose line; `companionSectionFor` resolves `file.txt §loc` map fields
+  (`§3` by number, or `§Title` by substring) to a section.
+- **Reader pages.** `/companion/<file>` lists the sections;
+  `/companion/<file>/<section>` shows the title, chapter, prose, and each
+  definition/statement as code, with every check an editable textarea,
+  `Run & check` posting to `/companion/<file>/<section>/check`, the file's
+  own `=>` want shown beside it, and `Open in the console ↗` carrying the
+  setup lines. Checks run the setup lines plus the edited expression via
+  `freshRun` under the session lock, evaluate the want under the same
+  setup, and render through the Guide's result card (`guideResult`) so the
+  verdict, value, chart and steps match the rest of the teaching surfaces.
+  Prev/next section links and a Books breadcrumb surround the page.
+- **Books page.** Every chapter-map row now has `Read this section ↗` when
+  `companionSectionFor` resolves its `meFile`, and a new "Read a companion
+  section" strip lists all nine files with their section counts, linking to
+  their indexes.
+- **Tests.** WebSpec parses every file from disk and asserts the parsed
+  sections equal the embedded ones, the list of every cell's `(code, want)`
+  equals the file's own non-comment `=>` lines in order, section/cell
+  numbering is complete, and every chapter-map entry resolves. Route tests
+  fetch the learner index/section, check the prose/code/want appear, run the
+  Books → learner §1 → check round trip (right and wrong answers), run
+  learner §3's `obj 0 0.0 => 33.21` to prove earlier definitions reached the
+  cell, and check 404s for unknown file/section/cell.
+- Docs updated: README page list, `docs/teaching.md`,
+  `docs/roadmap.md` (P3 marked landed), `docs/wishlist.md` (item 10 marked
+  landed), this handoff. Test suite: 395 examples (2 pending — the
+  real-pixel files yield when their data is not present).
+
+## The last in-code lessons moved to files (26 December)
+
+P7 landed. The six Guide lessons that still lived as Haskell records in
+`Web.Guide.hs` are now faithful text files in `examples/guide/`:
+
+- lesson 1, **The rule of the room** — `rule-of-the-room.txt` (3 frames)
+- lesson 2, **Whole arrays at a time** — `whole-arrays.txt` (6 frames)
+- lesson 3, **Your own words, and repetition** — `your-own-words.txt` (4)
+- lesson 4, **Questions to a table** — `questions-to-a-table.txt` (5)
+- lesson 5, **Slopes and a first model** — `slopes-and-a-model.txt` (3)
+- lesson 6, **Wrong turns, met on purpose** — `wrong-turns.txt` (5, all
+  `mayfail: 1b`)
+
+Every frame's prose, setup, opening line, task, want, answer, hint, notice
+and mayfail flag was preserved; `Web.LessonFile.lessonSources` lists the
+files in lesson order 1–10. `Web.Guide` no longer has `codeLessons` or the
+old `blank` helper: `lessons` is simply the parsed files, still guarded by
+the unique lesson/frame check. The every-frame WebSpec loop, the wrong-turn
+test, the hint test and the `goodward lesson FILE` checks all cover the
+migrated files; there is now no Haskell in the Guide's lessons at all.
+
+Docs updated: `README.md`, `docs/teaching.md`, `docs/roadmap.md` (P7 marked
+landed), this handoff.
+
+## The Learn page polished (26 December)
+
+P5 / wishlist item 9 landed:
+
+- **Hint ladder.** `Puzzle` gained `pzHint2` (a concrete second hint for all
+  51 puzzles, ids unchanged). A first miss shows `pzHint`; a second miss
+  shows `A stronger hint: <pzHint2>`; the third miss in learner mode reveals
+  the existing `Show an answer` card. The Hint button still returns the
+  first hint.
+- **Chapter recap.** `chapterWords :: Chapter -> [Text]` and
+  `chapterVariation :: Chapter -> Text` live in `Array.Puzzles`. Solving the
+  last puzzle of a chapter renders a recap card: words-used pills, an
+  ungraded "Try your own variation" link opening the console prefilled, and
+  the way back to chapters. PuzzlesSpec checks every variation line
+  evaluates; WebSpec confirms opening it leaves progress alone.
+- **Progress reset.** `resetProgress :: StoreHandle -> IO ()` deletes only
+  `_progress`; a `Reset progress` form posts `/learn/reset` and redirects.
+  WebSpec checks sample tables and `_guide_progress` are untouched.
+- **Teacher mode.** `?teacher=1` is read on `/learn` and `/learn/:id`,
+  preserved on Learn/puzzle/next/recap/reset/locked links and in check hidden
+  fields, and surfaced with a clear indicator/toggle. In teacher mode misses
+  still climb the hint ladder but never auto-reveal; a `Reveal answer`
+  button posts `/learn/:id/reveal` to show the reference answer on request.
+  Normal mode is unchanged. (Teacher mode is a query parameter carried
+  through Learn navigation, not a cookie; the reveal endpoint itself trusts
+  the UI button.)
+- Tests: PuzzlesSpec 9 examples, WebSpec Learn/game 35 examples; fourmolu and
+  hlint clean.
 
 ## The study companion (25 December)
 
@@ -271,6 +568,45 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The Learn page polished (26 December).** P5: second-hint ladder,
+  chapter recap with ungraded variation, reset that clears only `_progress`,
+  and a `?teacher=1` mode that holds the answer back behind Reveal answer.
+  Details above.
+- **The last in-code lessons moved to files (26 December).** P7: lessons
+  1–6 migrated from `Web.Guide` to six `examples/guide/*.txt` files in
+  lesson order 1–10; all frames preserved, `codeLessons` removed, startup
+  uniqueness guard unchanged. Details above.
+- **The companion reader (26 December).** P3: `/companion/<file>/<section>`
+  renders each companion-file section as a live page, with prose, ordered
+  definitions, and editable check cells against the file's own `=>` value;
+  the Books page links every map row and lists all nine files. WebSpec
+  cross-checks every section's cells against the files and runs the
+  Books → reader → check round trip. Details above.
+- **The author's tool (26 December).** P4: `goodward lesson FILE` parses a
+  lesson file, runs every frame's given/open/want/answer in a fresh
+  session and reports passing counts or every failure naming file, frame
+  and reason; tested by 13 ScriptSpec examples. Details above.
+- **The recursion guide (26 December).** `/recursion` in the nav: nine
+  sections translating recursive habits and the special syntax (`?`, `{`,
+  `@`, `/`, `\`) into Goodward's step-plus-adverb shapes, every example
+  run by WebSpec and every trap tested both ways. Details above.
+- **The series table in the store (26 December).** P2: a `sequences` table
+  of twenty famous integer series plus hailstone stopping times, seeded
+  by the language's own one-liners and checked against them, regenerated
+  by `just reset-data`, with the Number sequences Learn chapter (puzzles
+  46–51) querying it. Details above.
+- **The language and syntax primer (26 December).** `/primer`
+  (`src/Web/Primer.hs`): nine sections on grammar, combining rules and
+  corner cases for a learner with no prior domain background, every
+  example a console link and every value checked by WebSpec; the trap
+  table is tested both ways. Nav entry, links from Guide and Quick
+  start. Details above.
+- **Two more lesson files — the library ten deep — and path axes that
+  show their ends (26 December).** `derivatives.txt` (lesson 9) and
+  `sine.txt` (lesson 10) are checked by the every-frame loop; the path
+  chart names x and y, explains the step in its tooltip, and marks its
+  start and end so the descent's diagonal reads as a walk. Details in
+  "The roadmap's first lessons, and the chart's axes" above.
 - **Functions, inside and out — the second standalone lesson (26
   December).** Written as text in `examples/guide/functions.txt`, lesson
   8: the parameters a lambda takes from the names it mentions (arity is
@@ -692,23 +1028,17 @@ The teaching list below is the immediate view; the forward program —
 pedagogy and computation together, with reasons and the deliberate
 not-doing — is `docs/roadmap.md`.
 
-0. **More Guide lessons, in files now** (item 7) — reading a chart, your
-   own CSV, the what-if with a query, a book chapter as frames, and the
-   other famous series (the squares, the Catalan trail, perfect numbers,
-   the primes by sieve). A lesson is text in `examples/guide/`; the
-   checks come free with the every-frame loop.
-1. **The companion reader** (item 10) — a book section as a worksheet
-   that starts itself; the lesson-file parser's shape is a start for it.
-2. **Migrate the in-code lessons** into lesson files, one at a time, once
-   a few more file lessons settle what a frame needs.
-3. **Learn page polish** (item 9) — the hint ladder, chapter recaps, a
-   progress reset, a teacher toggle.
-4. **Parked, named, with reasons**: see "The study companion" above —
+0. **More Guide lessons, in files now** (item 7) — lessons 9 (derivatives)
+   and 10 (building sin) have landed; your own CSV, a book chapter as
+   frames, and the other famous series (the squares, the Catalan trail,
+   perfect numbers, the primes by sieve) remain. A lesson is text in
+   `examples/guide/`; the checks come free with the every-frame loop.
+1. **Parked, named, with reasons**: see "The study companion" above —
    complex numbers (a design conversation first), the derived puzzle
    chapters, and the perf pushdown.
-5. **The perf list** (measured, lower priority): group-aggregate pushdown
+2. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
-6. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
+3. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
    reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
    convolutional chapters remain open.
 

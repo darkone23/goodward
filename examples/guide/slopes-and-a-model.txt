@@ -1,0 +1,22 @@
+# 5: Slopes and a first model
+blurb: The slope of a function, a walk down it, and scores turned into chances.
+
+## 1: The slope of x squared
+> `grad[f;x]` returns the slope of f at x, exactly where the chain of arithmetic holds.
+open: grad[{x*x};3]
+task: Find the slope of x*x at 3.
+want: 6.0
+answer: grad[{x*x};3]
+hint: Write `grad[{x*x};3]`.
+notice: The slope of x*x is 2x, so at 3 it is 6.
+
+## 2: Walk downhill
+> Walk downhill from 1 1, fifty steps, and keep every step of the way with the scan.
+open: {x-0.01*grad[{+/x*x};x]}\[50;1.0 1.0]
+notice: Each point is where the walk stood; drawn, they are the walk itself, from 1 1 toward 0 0. Try 10 steps, then 200 — or trade the scan for the fold `/` and see only the place you ended.
+
+## 3: Scores become chances
+> A softmax turns scores into chances that add to one. Subtract the greatest first so large scores cannot overflow.
+given: sm: {[z] e: exp z-max z; e%sum e}
+open: sm 0.3 1.2 -0.7
+notice: Replace 1.2 with 1200.0: the chances stay between 0 and 1, with no overflow.

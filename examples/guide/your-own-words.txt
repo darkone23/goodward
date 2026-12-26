@@ -1,0 +1,31 @@
+# 3: Your own words, and repetition
+blurb: Name a function, repeat a step, and seed a simulation so it runs the same way twice.
+
+## 1: A function with a name
+> A definition keeps a value under a name. Here `sq` is the square function; use it.
+given: sq: {x*x}
+open: sq 12
+task: Call sq on 12.
+want: 144
+answer: sq 12
+hint: Write `sq 12` in the box.
+notice: A named function is used like a word. To map it over a list, use `sq'1+til 5`.
+
+## 2: Repeat a step
+> Under `/`, a one-argument function repeats. Under `\`, every value along the way is kept.
+open: {x*2}\[5;1]
+task: Double five times, keeping every step, starting from 1.
+want: 1 2 4 8 16 32
+answer: {x*2}\[5;1]
+hint: The `5` is the number of times and the `1` is the start.
+notice: Change 5 to 10: the same line keeps a longer trail.
+
+## 3: A seeded simulation
+> Random numbers come from a visible seed, so the same simulation can be rerun exactly. Run this four-item draw.
+open: rand[7;4]
+notice: Change the seed 7 to 8 and run again; put 7 back and the same four numbers return.
+
+## 4: Walk downhill
+> `grad[f;x]` gives the slope of f at x. Each step moves against the slope. Run fifty steps on `x*x` from 1 1.
+open: {x-0.01*grad[{+/x*x};x]}/[50;1.0 1.0]
+notice: The answer is where the walk ended — each coordinate scaled by 0.98, fifty times over. Run it as a scan (`\` for `/`) and the chart draws the whole walk.

@@ -6,6 +6,7 @@ import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Value
 import Control.Exception (try)
+import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -61,10 +62,35 @@ spec = beforeAll_ (pure ()) $ do
     it "regenerates a sample table whose columns are out of date" $ withSystemTempDirectory "goodward" $ \dir -> do
         h <- openStore (dir </> "old.duckdb")
         runSql h "CREATE TABLE auctions(date DATE, bid DOUBLE)" []
+        runSql h "CREATE TABLE sequences(name TEXT)" []
         ensureSampleData h
         schema <- storeSchema (duckStore h) "auctions"
         fmap (elem "site" . map fst) schema `shouldBe` Just True
+        seqSchema <- storeSchema (duckStore h) "sequences"
+        seqSchema `shouldBe` Just [("name", TText), ("idx", TInt), ("value", TInt)]
         closeStore h
+
+    it "seeds the sequences table from the language's own one-liners" $ withSample $ \h -> do
+        let q = gives h
+        "cols sequences" `q` "(\"name\";\"idx\";\"value\")"
+        "count select from sequences" `q` "325"
+        "count select from sequences where name=\"fib\"" `q` "13"
+        "(select value from sequences where name=\"fib\")@\"value\"" `q` "{x,sum -2#x}/[11;0 1]"
+        "max (select value from sequences where name=\"hailstone\")@\"value\"" `q` "118"
+        "(select idx from sequences where name=\"hailstone\", value=118)@\"idx\"" `q` ",97"
+        forM_ sequenceSeeds $ \seed -> do
+            let named = ssName seed
+                byName col = "(select " <> col <> " from sequences where name=\"" <> named <> "\")@\"" <> col <> "\""
+            ("count select from sequences where name=\"" <> named <> "\"") `q` ("count " <> ssValue seed)
+            byName "idx" `q` ssIndex seed
+            byName "value" `q` ssValue seed
+        -- cross-series queries ride on the same table
+        "count select from sequences where name=\"fib\", value>10" `q` "6"
+        "(select value from sequences where name=\"hailstone\", idx=1)@\"value\"" `q` ",0"
+        Right (seqBefore, _) <- runText (duckStore h) farDeadline baseEnv "sum (select value from sequences)@\"value\""
+        resetSampleData h
+        Right (seqAfter, _) <- runText (duckStore h) farDeadline baseEnv "sum (select value from sequences)@\"value\""
+        matchValue seqBefore seqAfter `shouldBe` True
 
     it "imports the movie files, keeping unrated and undated titles as nulls" $ withSample $ \h -> do
         let q = gives h

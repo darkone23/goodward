@@ -25,6 +25,7 @@ import System.FilePath (takeDirectory, (</>))
 import System.IO (hFlush, hIsTerminalDevice, hPutStrLn, stderr, stdin, stdout)
 import System.IO.Error (ioeGetErrorString)
 import System.Process (readProcess)
+import Web.LessonFile (LessonSummary (..), checkLessons, renderLessonFailure)
 import Web.Server (application, guarded, mkApp, usableToken)
 
 pad :: Int -> String -> String
@@ -39,6 +40,7 @@ usage =
         , "  goodward run FILE...         run script files in one session; - reads standard input"
         , "  goodward -e EXPR             evaluate one expression and print it"
         , "  goodward check [--times] [--data] FILE  check a file of `expression => expected` lines; --times shows how long each took; --data uses the stored tables"
+        , "  goodward lesson FILE         check a lesson file: every frame's open, want and answer"
         , "  goodward serve               serve the web console (PORT, default 8080; HOST the address, ts for the tailnet)"
         , "  goodward import-movies DIR   import downloaded movie files as table `titles`"
         , "  goodward import-images DIR   import Fashion-MNIST IDX files as tables `fashion` and `fashion_test`"
@@ -107,6 +109,34 @@ dispatch =
                     -- the definition is checked against a store of its own, never the data file
                     h <- openStore ":memory:"
                     runCheck (duckStore h) `finally` closeStore h
+        ["lesson", file] -> do
+            r <- try (TIO.readFile file)
+            case r of
+                Left (e :: IOException) -> do
+                    hPutStrLn stderr ("could not read " <> file <> ": " <> ioeGetErrorString e)
+                    exitFailure
+                Right text -> do
+                    -- a lesson is checked against a store of its own, never the data file
+                    h <- openStore ":memory:"
+                    summary <- checkLessons (duckStore h) file text `finally` closeStore h
+                    mapM_ (TIO.putStrLn . renderLessonFailure) (lsFailures summary)
+                    if null (lsFailures summary)
+                        then do
+                            let nf = lsFrames summary
+                                nl = lsLessons summary
+                                fword = if nf == 1 then "frame" else "frames"
+                                lword = if nl == 1 then "lesson" else "lessons"
+                                verb = if nf == 1 then "holds" else "hold"
+                            putStrLn (file <> ": " <> show nf <> " " <> fword <> " in " <> show nl <> " " <> lword <> " " <> verb)
+                        else exitFailure
+        ["lesson"] -> do
+            hPutStrLn stderr "goodward lesson: needs a lesson FILE"
+            hPutStrLn stderr usage
+            exitFailure
+        ("lesson" : _) -> do
+            hPutStrLn stderr "goodward lesson: expects one FILE"
+            hPutStrLn stderr usage
+            exitFailure
         ["serve"] -> serve
         ["repl"] -> repl
         [] -> repl

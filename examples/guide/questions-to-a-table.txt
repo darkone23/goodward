@@ -1,0 +1,35 @@
+# 4: Questions to a table
+blurb: A table is a value; `select` names the columns, `where` narrows the rows, and `by` groups.
+
+## 1: A table is a value
+> `trades` holds a million rows. `count` asks how many.
+open: count trades
+task: Count the rows of trades.
+want: 1000000
+answer: count trades
+hint: Write `count trades`.
+notice: The count is the number of rows, whether the table has four columns or forty.
+
+## 2: Ask for one day
+> A `select` reads the columns it needs and applies `where` while scanning. Count one day's trades.
+open: count select from trades where date=2026.01.05
+task: Count the trades on 2026.01.05.
+want: 200000
+answer: count select from trades where date=2026.01.05
+hint: `count` wraps the whole select.
+notice: The where clause cut a fifth of the table before the rest loaded; compare with the frame above.
+
+## 3: Group and aggregate
+> `by sym` makes one group per symbol. Total the size for each symbol and run it.
+open: select sum size by sym from trades
+notice: Each row is one group. In a grouped select every column is a key or an aggregate like `sum`.
+
+## 4: Name a computed column
+> A calculated column can be named. `spend: ...` means the result is called spend. Run the report for one day of auctions.
+open: select spend: (sum paid)%1000 by exchange from auctions where date=2026.01.05
+notice: Lost auctions have null paid, and sum skips nulls, so the arithmetic stays honest.
+
+## 5: Read the plan
+> `explain` shows what the query plans to do before it does it. Run it on a day of auctions.
+open: explain select from auctions where date=2026.01.05
+notice: Leading comparisons with constants go to DuckDB while it scans; the evaluator keeps the rest.

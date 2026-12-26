@@ -1,0 +1,57 @@
+# 9: Derivatives, hand and machine
+blurb: The slope of a function by the books' algebra and by grad at the same point — the power rule felt as a table, the chain rule met through a composition.
+
+## 1: The slope of a line
+> A line's slope is the same everywhere. Ask `grad` for the slope of `3*x+1` at 2.
+open: grad[{3*x+1};2]
+want: 3.0
+answer: grad[{3*x+1};2]
+notice: `3*x+1` rises 3 for each 1 across, so the slope is 3.0. The algebra and the machine agree.
+
+## 2: The slope of x squared
+> The slope of `x*x` changes with x: it is `2*x`. Check at 3.
+open: grad[{x*x};3]
+want: 6.0
+answer: grad[{x*x};3]
+notice: At 3 the tangent's slope is 2×3 = 6.0 — the power rule, checked by the machine that carries the slope exactly along its chain.
+
+## 3: The power rule as a table
+> Map `grad` over the inputs 1 to 5 and read the rule off the five answers.
+open: {grad[{x*x};x]}'1+til 5
+want: 2.0 4.0 6.0 8.0 10.0
+answer: {grad[{x*x};x]}'1+til 5
+notice: The outputs are 2, 4, 6, 8, 10 — exactly `2*x` at each input. The table is the power rule written by the evaluator.
+
+## 4: A cube's slope
+> The slope of `x*x*x` is `3*x*x`. Make the line give its slope at 2.
+open: grad[{x*x*x};1]
+task: Make the line give the slope of x cubed at 2 — 12.0.
+want: 12.0
+answer: grad[{x*x*x};2]
+hint: Change the 1 to 2.
+notice: At 2, 3×2² = 12.0. The machine carries the power through the multiplication exactly.
+
+## 5: The chain rule, through a composition
+> Let `f` square its argument and `g` add one. Composed, `f g x` is `(x+1)²`. Ask for its slope at 3.
+given: f: {x*x}
+given: g: {x+1}
+open: grad[{f g x};3]
+want: 8.0
+answer: grad[{f g x};3]
+notice: `(x+1)²` is `x²+2x+1`, whose slope is `2x+2` = 8 at 3. The chain rule says the same: `f'(g(3))·g'(3) = 2·4·1 = 8`. The machine did exactly what the algebra says.
+
+## 6: The inner slope counts too
+> Now let `g` multiply by 3. The outer slope is unchanged, but the inner slope is 3 — the chain multiplies by it.
+given: f: {x*x}
+given: g: {3*x}
+open: grad[{f g x};2]
+want: 36.0
+answer: grad[{f g x};2]
+notice: `(3x)² = 9x²`, whose slope is `18x` = 36 at 2. The chain rule: `f'(g(2))·g'(2) = 2·6·3 = 36`.
+
+## 7: Exact at a scale the nudge would lose
+> The slope of `log x` is `1%x`. At a tiny x that is a huge number, and the exact chain gets it exactly where a finite difference would be swallowed by rounding.
+open: grad[{log x};1.0e-7]
+want: 10000000.0
+answer: grad[{log x};1.0e-7]
+notice: 1/(1e-7) = 10000000.0, to the digit. `grad` carries slopes exactly through the arithmetic and the elementary words; where a verb severs the chain it is counted and the call falls back to a small nudge.

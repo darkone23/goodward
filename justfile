@@ -60,7 +60,7 @@ fmt:
 lint:
     hlint src app test
 
-# Regenerate the sample tables (trades, syms, auctions) from the fixed seed
+# Regenerate the sample tables (trades, syms, auctions, sequences) from the fixed seed
 reset-data:
     cabal run -v0 goodward -- reset-data
 

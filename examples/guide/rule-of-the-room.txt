@@ -1,0 +1,28 @@
+# 1: The rule of the room
+blurb: Everything is read right to left, and there is no precedence. Three small frames.
+
+## 1: No precedence
+> Run the line. `2*3+4` is not 20: the addition happens first, then the multiplication.
+open: 2*3+4
+want: 14
+answer: 2*3+4
+hint: Read from the right: 3+4 is 7, then 2*7.
+notice: The rightmost verb acts first: `3+4` becomes 7, then `2*7` gives 14.
+
+## 2: Parentheses make the order
+> Parentheses are the only precedence there is. Make 10 from this line by adding parentheses.
+open: 2*3+4
+task: Make 10 by adding parentheses.
+want: 10
+answer: (2*3)+4
+hint: Wrap the 2*3 so it happens first.
+notice: `(2*3)+4` is 6+4=10. Without parentheses the rule of the room gives 14.
+
+## 3: A word takes its whole right side
+> `%` alone is reciprocal. So what is `%2+2`?
+open: %2+2
+task: Make the reciprocal of 4.
+want: 0.25
+answer: %2+2
+hint: The reciprocal takes the whole expression to its right, so it is 1 divided by (2+2).
+notice: `%2+2` is `%(2+2)`, not `(%2)+2`. Wrap the part a verb should not swallow.
