@@ -436,12 +436,19 @@ function drawSpec(elId, spec, animate) {
     if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
     const small = rows.length <= 9 && cols <= 9;
     const legendMax = hi === lo ? lo + 1 : hi;
+    const xl = Array.isArray(spec.labels) && spec.labels.length === cols ? spec.labels : null;
+    const yl = Array.isArray(spec.yLabels) && spec.yLabels.length === rows.length ? spec.yLabels : null;
+    const xdata = Array.from({ length: cols }, (_, j) => (xl ? xl[j] : j));
+    const ydata = rows.map((_, i) => (yl ? yl[i] : i));
+    const where = (p) => (xl || yl)
+      ? (xl ? 'x ' + xl[p.value[0]] : 'column ' + p.value[0]) + ', ' + (yl ? 'y ' + yl[p.value[1]] : 'row ' + p.value[1])
+      : 'row ' + p.value[1] + ', column ' + p.value[0];
     chart.setOption({
       animation: animate, animationDuration: 200,
       grid: squareGrid(cols, rows.length, { l: 64, r: 18, t: 44, b: 34 }),
-      tooltip: { formatter: (p) => 'row ' + p.value[1] + ', column ' + p.value[0] + ': ' + (+p.value[2].toFixed(4)) },
-      xAxis: { type: 'category', position: 'top', data: Array.from({ length: cols }, (_, j) => j), name: spec.xName || '', nameLocation: 'middle', nameGap: 30, nameTextStyle: axisText, axisTick: quiet, axisLine: quiet, splitArea: quiet, axisLabel: axisText },
-      yAxis: { type: 'category', inverse: true, data: rows.map((_, i) => i), name: spec.yName || '', nameLocation: 'middle', nameGap: 44, nameRotate: 90, nameTextStyle: axisText, axisTick: quiet, axisLine: quiet, splitArea: quiet, axisLabel: axisText },
+      tooltip: { formatter: (p) => where(p) + ': ' + (+p.value[2].toFixed(4)) },
+      xAxis: { type: 'category', position: 'top', data: xdata, name: spec.xName || '', nameLocation: 'middle', nameGap: 30, nameTextStyle: axisText, axisTick: quiet, axisLine: quiet, splitArea: quiet, axisLabel: { ...axisText, hideOverlap: true } },
+      yAxis: { type: 'category', inverse: true, data: ydata, name: spec.yName || '', nameLocation: 'middle', nameGap: 44, nameRotate: 90, nameTextStyle: axisText, axisTick: quiet, axisLine: quiet, splitArea: quiet, axisLabel: { ...axisText, hideOverlap: true } },
       visualMap: { show: true, min: lo, max: legendMax, calculable: false, orient: 'horizontal', left: 'center', bottom: 0, itemWidth: 100, itemHeight: 8, text: [String(number(legendMax)), String(number(lo))], textStyle: { color: '#6b7280', fontSize: 10 }, inRange: { color: ['#fdf0e7', '#f4a26b', orange] } },
       series: [{ type: 'heatmap', data: cells, label: { show: small, color: '#1f2937', formatter: (p) => +p.value[2].toFixed(3) }, itemStyle: { borderColor: '#fff', borderWidth: 1 } }],
     });

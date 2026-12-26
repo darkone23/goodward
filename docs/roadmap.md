@@ -340,6 +340,16 @@ as it runs — and today they are a static table plus a play button.
 WebSpec pins the step markup, rule names, source highlight hooks and the
 chart-lifecycle fix; reduced motion still yields through the chart path.
 
+### Grid axes (landed 26 December): physical coordinates for `grid`
+
+`grid` still shades a list of rows with zero-based index labels, and now
+also accepts `("data";"x";"y";"xName";"yName")!(rows;xs;ys;"re";"im")`.
+`chartFor` validates the coordinate vector lengths, attaches `labels` and
+`yLabels` plus the axis names, and the square-cell heat chart labels its
+axes and tooltips with the physical values. The escape-time picture and
+the `x-mandel` experiment carry `re`/`im` rather than row and column
+indices. WebSpec pins the plain fallback and the axis-bearing grid.
+
 ### P3 follow-up (landed 26 December): the data companions in the reader
 
 **Landed.** The two Fashion-MNIST companions (`softmax-fashion.txt`,

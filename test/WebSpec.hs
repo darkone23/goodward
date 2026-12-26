@@ -404,6 +404,8 @@ spec = do
             mapM_ (`has` t) ["\"kind\":\"bar\"", "\"xName\":\"sym\"", "\"yName\":\"price\""]
             h <- eval' "grid ((1 2);(3 4))"
             mapM_ (`has` h) ["\"xName\":\"column\"", "\"yName\":\"row\""]
+            g <- eval' "grid ((\"data\";\"x\";\"y\";\"xName\";\"yName\")!((1 2;3 4);-1.0 1.0;2.0 1.0;\"re\";\"im\"))"
+            mapM_ (`has` g) ["\"kind\":\"heat\"", "\"xName\":\"re\"", "\"yName\":\"im\"", "\"labels\":[\"-1.0\",\"1.0\"]", "\"yLabels\":[\"2.0\",\"1.0\"]"]
 
         it "keeps its charts honest about scale, origin, colour and zero-based indices" $ do
             js <- get "/assets/app.js"
@@ -904,13 +906,12 @@ spec = do
                 has "The sequel to A series of integers" r
                 has "Complex numbers, by pairs" r
                 has "Escape time, a set drawn by a function" r
-            it "draws the escape-time picture as a heat grid" $ do
+            it "draws the escape-time picture as a heat grid with its real and imaginary axes" $ do
                 let target = [(l, f) | l <- lessons, leNo l == 14, f <- leFrames l, frNo f == 4]
                 case target of
                     [(_, f)] -> do
                         r <- postForm "/guide/check" [("lesson", "14"), ("frame", "4"), ("expr", frExpr f)]
-                        has "data-guide-verdict=\"explore\"" r
-                        has "\"kind\":\"heat\"" r
+                        mapM_ (`has` r) ["data-guide-verdict=\"explore\"", "\"kind\":\"heat\"", "\"xName\":\"re\"", "\"yName\":\"im\"", "\"labels\":[\"-2.0\",\"-1.75\"", "\"yLabels\":[\"2.0\",\"1.75\""]
                     _ -> liftIO (expectationFailure "lesson 14 frame 4 was not found")
 
     describe "guarded" $

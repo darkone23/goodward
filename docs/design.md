@@ -366,7 +366,11 @@ the end of a line can promise more than the data):
 - **Colour needs a key.** A heat grid's shading is explained by a small
   colour scale stating its numeric minimum and maximum; missing cells stay
   blank. Rows and columns are labelled from zero, matching the language's
-  indices.
+  indices — unless the grid is handed a dictionary with physical axes:
+  `("data";"x";"y";"xName";"yName")!(rows;xs;ys;"re";"im")` carries the
+  coordinate labels and names, so the Mandelbrot grid shows its real and
+  imaginary parts rather than sample indices. A plain list of rows keeps
+  the zero-based index labels.
 - **Data-ink, not chartjunk.** One accent colour, light gridlines, no boxes
   or shadows inside the plot, direct start/end labels rather than a legend
   for one series, and marks on the observed points of a short series.

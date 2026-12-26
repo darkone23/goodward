@@ -148,6 +148,21 @@ disappears, a lot of the time") was found and fixed:
   and the chart-lifecycle hooks. `just verify` green at **435 tests**
   (243 conformance, 22 example, 17 Euler).
 
+## Grid views carry physical axes (26 December)
+
+The optional grid-axis follow-up landed: `grid` still takes a plain list of
+rows (zero-based index labels), and now also accepts a dictionary with
+`data`, `x`, `y` and optional `xName`/`yName`. `chartFor` validates axis
+vectors against the row and column counts, attaches `labels`/`yLabels` and
+the axis names to the heat spec, and the JS heat chart draws those
+coordinate labels on its square cells and uses them in tooltips. The
+escape-time lesson (frame 4) and the `x-mandel` Explore experiment now pass
+`re` and `im` as the axes, so the Mandelbrot picture names its real and
+imaginary spans instead of row/column samples. WebSpec checks both the
+plain fallback labels and the physical-axis dictionary, plus the lesson's
+rendered heat spec; docs (design, teaching, README) updated.
+`just verify` green at **435 tests**.
+
 ## The minus rule checked against q (26 December)
 
 A review of whitespace sensitivity kept the established q rule rather than
@@ -833,6 +848,10 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Grid views carry physical axes (26 December).** `grid` accepts a
+  dictionary of data, x, y and optional axis names; the Mandelbrot lesson
+  and Explore experiment now label the heat chart re/im instead of sample
+  indices; plain grids keep zero-based index labels. Details above.
 - **Steps that explain themselves, and charts that stay drawn (26
   December).** W15: each step now names its rule, carries its source span,
   highlights the source subexpression on click/Enter/Space, and plays the
@@ -1332,17 +1351,17 @@ not-doing — is `docs/roadmap.md`.
    famous series (the Catalan trail, perfect numbers, the primes by sieve)
    remain. A lesson is text in `examples/guide/`; the checks come free with
    the every-frame loop.
-1. **The conversation and optional grid axes** — the C2 phase 2
-   conversation (value shape vs pairs convention, literal syntax,
-   `grad` through complex) before any evaluator change; optional grid axis
-   values so a grid can carry physical coordinates (re/im for Mandelbrot)
-   rather than sample indices. Then the derived puzzle chapters and the
-   perf pushdown — all still parked with reasons.
+1. **The C2 conversation** — value shape vs pairs convention, literal
+   syntax, `grad` through complex: decide before any evaluator change.
+   Then the derived puzzle chapters and the perf pushdown — all still
+   parked with reasons.
 2. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
 3. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
    reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
    convolutional chapters remain open.
+4. **More Guide lessons** — a book chapter as frames and the other famous
+   series remain candidates; the format and checks are free.
 
 The web learning path lives at `/books` (see above); if you extend it,
 every snippet there must be run in WebSpec before it ships — the page

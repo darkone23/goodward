@@ -78,6 +78,8 @@ data Chart = Chart
     -- ^ for a grid or stacked waves: one list of numbers per row
     , chartXName :: Text
     , chartYName :: Text
+    , chartYLabels :: [Text]
+    -- ^ for a grid whose rows carry physical y labels; [] means index rows
     }
 
 chartJson :: Chart -> A.Value
@@ -86,6 +88,7 @@ chartJson c =
         [ "kind" .= chartKind c
         , "name" .= chartName c
         , "labels" .= chartLabels c
+        , "yLabels" .= chartYLabels c
         , "values" .= chartValues c
         , "rows" .= chartRows c
         , "xName" .= chartXName c
@@ -376,19 +379,24 @@ chartFor :: Value -> Maybe Chart
 chartFor = \case
     -- a way of looking was asked for: see the words grid, circle, waves and ruler
     v | Just (view, payload) <- viewOf v -> case (view, payload) of
-        ("grid", VList rows) | Just nums <- mapM vectorNumbers (V.toList rows), not (null nums) -> Just (Chart "heat" "value" [] [] Nothing nums "column" "row")
-        ("waves", VList rows) | Just nums <- mapM vectorNumbers (V.toList rows), not (null nums) -> Just (Chart "waves" "value" [] [] (thinNote nums) (map thinRow nums) "index" "wave")
-        ("circle", VDict k (VVec c)) | Just ys <- numbers c -> Just (Chart "circle" "value" (map label (items k)) ys Nothing [] "turn" "value")
-        ("circle", VVec c) | Just ys <- numbers c -> Just (Chart "circle" "value" (map (const "") ys) ys Nothing [] "turn" "value")
-        ("ruler", VDict k (VVec c)) | Just ys <- numbers c -> Just (Chart "ruler" "value" (map label (items k)) ys Nothing [] "position" "value")
-        ("ruler", VVec c) | Just ys <- numbers c -> Just (Chart "ruler" "value" (map (const "") ys) ys Nothing [] "position" "value")
+        ("grid", payload')
+            | Just (rowsVal, mx, my, mxName, myName) <- gridPayload payload'
+            , VList rows <- rowsVal
+            , Just nums <- mapM vectorNumbers (V.toList rows)
+            , not (null nums) ->
+                Just (gridChart nums mx my mxName myName)
+        ("waves", VList rows) | Just nums <- mapM vectorNumbers (V.toList rows), not (null nums) -> Just (Chart "waves" "value" [] [] (thinNote nums) (map thinRow nums) "index" "wave" [])
+        ("circle", VDict k (VVec c)) | Just ys <- numbers c -> Just (Chart "circle" "value" (map label (items k)) ys Nothing [] "turn" "value" [])
+        ("circle", VVec c) | Just ys <- numbers c -> Just (Chart "circle" "value" (map (const "") ys) ys Nothing [] "turn" "value" [])
+        ("ruler", VDict k (VVec c)) | Just ys <- numbers c -> Just (Chart "ruler" "value" (map label (items k)) ys Nothing [] "position" "value" [])
+        ("ruler", VVec c) | Just ys <- numbers c -> Just (Chart "ruler" "value" (map (const "") ys) ys Nothing [] "position" "value" [])
         ("turtle", VList vs)
             | V.length vs == 2
             , VVec xs <- vs V.! 0
             , VVec ys <- vs V.! 1
             , Just px <- numbers xs
             , Just py <- numbers ys ->
-                Just (Chart "turtle" "value" [] [] Nothing [px, py] "x" "y")
+                Just (Chart "turtle" "value" [] [] Nothing [px, py] "x" "y" [])
         _ -> chartFor payload
     -- a list of two-number vectors is a list of points: the walk downhill,
     -- a function's pairs — drawn y against x, the input on the axis where
@@ -423,7 +431,7 @@ chartFor = \case
             step = (n + chartLimit - 1) `div` chartLimit
             thinPs = if step <= 1 then pts else [p | (i, p) <- zip [0 :: Int ..] pts, i `mod` step == 0]
             note = if step <= 1 then Nothing else Just ("the path is drawn from 1 point in every " <> thousands step <> ", of " <> thousands n)
-         in Chart "path" "value" [] (map (\(x, y) -> A.toJSON [x, y]) thinPs) note [] "x" "y"
+         in Chart "path" "value" [] (map (\(x, y) -> A.toJSON [x, y]) thinPs) note [] "x" "y" []
     chart :: Text -> Text -> Text -> Text -> [Text] -> [A.Value] -> Chart
     chart kind name xname yname ls ys =
         let n = length ys
@@ -431,4 +439,36 @@ chartFor = \case
             thin :: [a] -> [a]
             thin xs = if step <= 1 then xs else [x | (i, x) <- zip [0 :: Int ..] xs, i `mod` step == 0]
             note = if step <= 1 then Nothing else Just ("chart shows 1 point in every " <> thousands step <> ", of " <> thousands n)
-         in Chart kind name (thin ls) (thin ys) note [] xname yname
+         in Chart kind name (thin ls) (thin ys) note [] xname yname []
+    -- A grid may be a bare list of rows, or a dictionary carrying the
+    -- physical coordinates and names of its axes:
+    -- ("data";"x";"y";"xName";"yName")!(rows;xs;ys;"re";"im").
+    gridPayload :: Value -> Maybe (Value, Maybe Value, Maybe Value, Maybe Value, Maybe Value)
+    gridPayload = \case
+        VList rows -> Just (VList rows, Nothing, Nothing, Nothing, Nothing)
+        VDict k v ->
+            let kvs = zip (items k) (items v)
+                get name = case [x | (key, x) <- kvs, keyName key == Just name] of
+                    (x : _) -> Just x
+                    [] -> Nothing
+             in case get "data" of
+                    Just rows -> Just (rows, get "x", get "y", get "xName", get "yName")
+                    Nothing -> Nothing
+        _ -> Nothing
+    keyName = \case
+        VText t -> Just t
+        _ -> Nothing
+    axisLabels = \case
+        VVec c -> Just (map label (colItems c))
+        _ -> Nothing
+    gridChart rowsValues mx my mxName myName =
+        let ncols = case rowsValues of (r : _) -> length r; [] -> 0
+            nrows = length rowsValues
+            xl = fromMaybe [] (mx >>= axisLabels)
+            yl = fromMaybe [] (my >>= axisLabels)
+            xl' = if length xl == ncols then xl else []
+            yl' = if length yl == nrows then yl else []
+            nameOf def maybeName = fromMaybe def (maybeName >>= keyName)
+            xname = nameOf (if null xl' then "column" else "x") mxName
+            yname = nameOf (if null yl' then "row" else "y") myName
+         in Chart "heat" "value" xl' [] Nothing rowsValues xname yname yl'

@@ -164,7 +164,7 @@ experiments =
         "x-mandel"
         "The Mandelbrot set"
         "The set drawn by z squared plus c, carried as pairs of reals and counted by a fold. Each cell is the number of steps before its orbit leaves radius 2; move the span and the step budget and watch the boundary sharpen. The lesson Escape time builds every line of it."
-        "cmul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}\nmodulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}\nstep: {[c] {[z] cmul[z;z]+c}}\nesc: {[c;n] n&+/2.0>=modulus' (step[c])\\[n;0.0 0.0]}\nrow: {[re;y;n] {[c] esc[c;n]}' trans (re;(count re)#y)}\negrid: {[re;im;n] {[y] row[re;y;n]}'im}\nre: -{{span}}+((2*{{span}})%18)*til 19\nim: {{span}}-((2*{{span}})%18)*til 19\ngrid egrid[re;im;{{steps}}]"
+        "cmul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}\nmodulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}\nstep: {[c] {[z] cmul[z;z]+c}}\nesc: {[c;n] n&+/2.0>=modulus' (step[c])\\[n;0.0 0.0]}\nrow: {[re;y;n] {[c] esc[c;n]}' trans (re;(count re)#y)}\negrid: {[re;im;n] {[y] row[re;y;n]}'im}\nre: -{{span}}+((2*{{span}})%18)*til 19\nim: {{span}}-((2*{{span}})%18)*til 19\ngrid ((\"data\";\"x\";\"y\";\"xName\";\"yName\")!(egrid[re;im;{{steps}}];re;im;\"re\";\"im\"))"
         [ Knob "span" "span" "0.5" "2" "0.1" "1.5"
         , Knob "steps" "steps" "4" "24" "2" "12"
         ]

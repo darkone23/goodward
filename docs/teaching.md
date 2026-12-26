@@ -191,10 +191,11 @@ ordinary words — `i` squared is -1 by the same `mul`, and the scan of
 turns draws a square on the path chart. The eighth, **Escape time, a set
 drawn by a function**, iterates z squared plus c on pairs, counts the steps
 before escape, checks the three-by-three escape-time grid value for value,
-and draws the Mandelbrot set on the grid view; the same experiment sits on
-`/explore` with span and step-budget knobs. No complex value shape or
-literal syntax is added: the pairs are a convention the lesson proves
-before the design conversation decides anything more.
+and draws the Mandelbrot set on the grid view, with the grid carrying its
+real and imaginary axes (a dictionary of data, x, y and axis names); the
+same experiment sits on `/explore` with span and step-budget knobs. No
+complex value shape or literal syntax is added: the pairs are a convention
+the lesson proves before the design conversation decides anything more.
 
 Beside the Guide is the **Language and syntax primer** (`/primer`,
 `src/Web/Primer.hs`): the learner's reference for how the language is put

@@ -344,7 +344,9 @@ Ways of looking: five words say how the web page should draw a value,
 without changing it. `waves` draws each list of a list as its own wave, one
 above the next. `circle` places numbers from 0 to 1 round a circle (one
 turn of the circle is one octave, or one day, or one of anything that comes
-round again). `grid` shades a list of lists as cells. `ruler` marks numbers
+round again). `grid` shades a list of lists as cells — or a dictionary of
+`data`, `x`, `y` and optional `xName`/`yName` when the axes have physical
+coordinates, as the Mandelbrot picture does. `ruler` marks numbers
 from 0 to 1 along a line. `turtle` takes the turns a turtle makes, in
 degrees, and draws the path it walks from where it stands: `turtle 4#90`
 is a square, and `turtle 200#89` is the spiral that turns 89 degrees at

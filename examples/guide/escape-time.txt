@@ -46,8 +46,8 @@ given: row: {[re;y;n] {[c] esc[c;n]}' trans (re;(count re)#y)}
 given: egrid: {[re;im;n] {[y] row[re;y;n]}'im}
 given: re: -2.0+0.25*til 17
 given: im: 2.0-0.25*til 17
-open: grid egrid[re;im;12]
-notice: Those cells that reach the cap of 12 are the points that stayed inside radius 2 — the Mandelbrot set on a 17-by-17 sampling. `im` runs downward from 2.0 so the upper half-plane sits at the top, and every cell is the same fold over pairs checked above. Change re and im on the Explore page's Mandelbrot experiment and watch the set become sharper.
+open: grid (("data";"x";"y";"xName";"yName")!(egrid[re;im;12];re;im;"re";"im"))
+notice: Those cells that reach the cap of 12 are the points that stayed inside radius 2 — the Mandelbrot set on a 17-by-17 sampling. The grid's axes carry the real and imaginary parts themselves — `re` across and `im` down from 2.0 — so the upper half-plane sits at the top and every cell is the same fold over pairs checked above. Change re and im on the Explore page's Mandelbrot experiment and watch the set become sharper.
 
 ## 5: Find a point that stays inside
 > The line below gives the escape time of 1+i, which leaves early. Change the parameter so the escape time reaches the cap of 10.
