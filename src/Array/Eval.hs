@@ -29,7 +29,7 @@ import Array.Store.Api
 import Array.Syntax (exprNames)
 import Array.Value
 import Control.Exception (try)
-import Control.Monad (foldM, when)
+import Control.Monad (foldM, forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT, throwE)
@@ -70,6 +70,10 @@ data Ctx = Ctx
     , ctxTrace :: Maybe (IORef [(Expr, Value)])
     {- ^ when set, each application made by the expression itself is noted
     here with its value, newest first: the steps of the evaluation
+    -}
+    , ctxNotes :: Maybe (IORef [Text])
+    {- ^ when set, quiet teaching notes — a @grad@ that fell back to
+    nudging, say — are noted here, newest first
     -}
     }
 
@@ -266,11 +270,11 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim name, [x])
         | hasDual x
         , not (S.member name slopeWords1) ->
-            liftR (severR ()) >> run1 name (stripDuals x)
+            liftR (severR name) >> run1 name (stripDuals x)
     (FPrim name, [x, y])
         | hasDual x || hasDual y
         , not (S.member name slopeWords2) ->
-            liftR (severR ()) >> run2 name (stripDuals x) (stripDuals y)
+            liftR (severR name) >> run2 name (stripDuals x) (stripDuals y)
     (FPrim name, [x]) -> run1 name x
     (FPrim name, [x, y]) -> run2 name x y
     (FPrim name, _) -> liftR (bad RankErr name "takes one or two arguments")
@@ -440,17 +444,21 @@ gradient :: Ctx -> Fun -> Value -> Eval Value
 gradient ctx f point = do
     leaves <- maybe (liftR (bad TypeErr "grad" ("cannot take a slope at a " <> typeName point))) pure (leavesOf point)
     exactSlopes ctx f point >>= \case
-        Just slopes -> pure slopes
-        Nothing -> nudgeSlopes ctx f point leaves
+        (Just slopes, _) -> pure slopes
+        (Nothing, severed) -> do
+            slopes <- nudgeSlopes ctx f point leaves
+            note ctx (gradFallbackNote severed)
+            pure slopes
 
 {- | The exact slope: each part of the point is wrapped in a dual, the
 function runs forward once, and the graph it made is walked backward —
 one pass, whatever the number of parameters. Nothing when the chain was
-severed on the way: then the slope is measured by nudging, as before.
+severed on the way, with the names of the verbs that severed it: then the
+slope is measured by nudging, as before.
 -}
-exactSlopes :: Ctx -> Fun -> Value -> Eval (Maybe Value)
+exactSlopes :: Ctx -> Fun -> Value -> Eval (Maybe Value, [Text])
 exactSlopes ctx f point = do
-    before <- liftIO severCount
+    before <- liftIO severCounts
     let nargs = case f of
             FLambda ps _ _ -> length ps
             _ -> 1
@@ -460,13 +468,38 @@ exactSlopes ctx f point = do
                 then let built = map dualize (items point) in (map fst built, concatMap snd built)
                 else let (w, pp) = dualize point in ([w], pp)
     out <- applyFun ctx{ctxTrace = Nothing} f args
-    after <- liftIO severCount
+    after <- liftIO severCounts
+    let severed =
+            [ verb
+            | (verb, n) <- M.toList after
+            , n > M.findWithDefault 0 verb before
+            ]
     case out of
         VDual dOut
-            | after == before
+            | null severed
             , 1 <- countValue (dPrimal dOut) ->
-                Just <$> walkSlopes ctx dOut point parts
-        _ -> pure Nothing
+                (,severed) . Just <$> walkSlopes ctx dOut point parts
+        _ -> pure (Nothing, severed)
+
+{- | The quiet line a learner meets when @grad@ had to measure by nudging:
+which verb broke the exact chain (when one did), and what the number above
+is. One honest sentence, not a warning banner.
+-}
+gradFallbackNote :: [Text] -> Text
+gradFallbackNote severed =
+    "`grad` "
+        <> why
+        <> " — so it measured each number by nudging instead; the gradient above is that finite-difference estimate, good to about eight figures for smooth functions."
+  where
+    why = case severed of
+        [] -> "could not carry a slope through the function's answer (a shape-only word detached it, or the answer does not depend on the point)"
+        [one] -> "could not carry the chain through `" <> one <> "`"
+        many -> "could not carry the chain through " <> T.intercalate ", " (map quoted many)
+    quoted v = "`" <> v <> "`"
+
+-- | Note a quiet teaching line under the result, when a surface keeps them.
+note :: Ctx -> Text -> Eval ()
+note ctx msg = forM_ (ctxNotes ctx) $ \ref -> liftIO (modifyIORef' ref (msg :))
 
 {- | The point with each part wrapped in a dual, and each part's serial
 and primal, in the order of the parts. A list of vectors is a matrix,

@@ -119,9 +119,43 @@ function showNote(text) {
 
 // ---- Explore: the worksheet and the experiments ----------------------------
 
-// The worksheet's cells are added, removed and saved entirely in the page;
-// each cell posts its own text to the sheet's one shared session, and the
-// server keeps only that session's names — the console sees none of it.
+// The worksheet's cells are kept in the session's sheet on the server: a
+// reload resumes their text and order. Each cell still posts its own text
+// to the sheet's one shared session; the console sees none of it.
+function sheetCells() {
+  return [...document.querySelectorAll('#sheet .cell textarea')].map((ta) => ta.value);
+}
+
+async function saveSheet() {
+  const sheet = document.getElementById('sheet');
+  if (!sheet || !sheet.dataset.sheet) return;
+  const params = new URLSearchParams({ sheet: sheet.dataset.sheet, cells: JSON.stringify(sheetCells()) });
+  try {
+    await fetch('/explore/sheet', {
+      method: 'POST',
+      headers: { 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+  } catch (err) { /* the previous saved sheet stays until the server answers */ }
+}
+
+function saveSheetSoon() {
+  clearTimeout(window._sheetSaveTimer);
+  window._sheetSaveTimer = setTimeout(saveSheet, 300);
+}
+
+document.addEventListener('input', (e) => {
+  if (e.target.matches('#sheet .cell textarea')) saveSheetSoon();
+});
+
+// Attach the whole sheet's cells to a run so a successful cell saves the
+// sheet as it stands; a failed cell saves nothing.
+document.body.addEventListener('htmx:configRequest', (e) => {
+  if (e.detail && e.detail.path === '/explore/cell') {
+    e.detail.parameters.cells = JSON.stringify(sheetCells());
+  }
+});
+
 document.addEventListener('click', (e) => {
   if (e.target.closest('#add-cell')) {
     const sheet = document.getElementById('sheet');
@@ -134,17 +168,18 @@ document.addEventListener('click', (e) => {
     const added = sheet.lastElementChild;
     const ta = added && added.querySelector('textarea');
     if (ta) ta.focus();
+    saveSheetSoon();
     return;
   }
   const remove = e.target.closest('.cell-remove');
   if (remove) {
     remove.closest('.cell').remove();
+    saveSheetSoon();
     return;
   }
   const save = e.target.closest('[data-save-sheet]');
   if (!save) return;
-  const cells = document.querySelectorAll('#sheet .cell');
-  const lines = [...cells].map((c) => c.querySelector('textarea').value);
+  const lines = sheetCells();
   const text = lines.join('\n').replace(/\n+$/, '\n');
   const blob = new Blob([text], { type: 'text/plain' });
   const a = document.createElement('a');

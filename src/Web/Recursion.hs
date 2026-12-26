@@ -208,4 +208,6 @@ recursionView = div_ [class_ "prose-column"] $ do
         " has the rest of the grammar, and the "
         a_ [href_ "/guide", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Guide"
         " walks the same ideas as frames."
+    p_ [class_ "text-xs print-hide mt-2"] $
+        a_ [href_ "/print/recursion", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Print this reference booklet"
     sectionsView recursionSections

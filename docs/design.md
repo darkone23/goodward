@@ -83,6 +83,12 @@ Language edition `GHC2021`, `-Wall`, warnings fail the build in `just test`.
 
 ## The language
 
+**Parsing.** `src/Array/Parse.hs` is a small megaparsec 9.7 parser-combinator
+grammar, not a PEG engine: the term/verb shapes follow ksimple, `try` is
+kept to the few lookaheads that need it, and `ParseSpec` plus the
+conformance file pin every shape. Keeping it an explicit combinator
+grammar is the deliberate choice; a typed-PEG dependency is not planned.
+
 Evaluation is right to left, and no verb binds tighter than another:
 `2*3+4` is 14.
 
@@ -501,6 +507,112 @@ the forward pass made — about 2–3 times a forward pass, independent of
 parameter count. The walk allocates (immutable links, a fresh
 accumulation table per evaluation) — allocation is the price of keeping
 the language's values pure, paid per step, not per parameter.
+
+## The exact-chain audit
+
+C1's audit, written 26 December and checked by `test/ExactSpec.hs`:
+every verb a differentiated body may meet is classified, and a small
+expression for each verb proves the table against the live evaluator.
+The audit reads the seven differentiating companion files
+(`exact.txt`, `learner.txt`, `linear.txt`, `softmax.txt`,
+`softmax-wide.txt`, `mlp.txt`, `iris.txt`), extracts every verb they
+use, and fails if the table below does not name it. Each row's checked
+expressions assert a known exact slope (or, for a severed verb, the
+nudged one), observe the live sever counter, and require a quiet
+teaching note whenever `grad` falls back to nudging. The audit found
+two real bugs on the way: `xlog`'s shares had the base and argument
+mixed up (its derivative was wrong), and monadic `@`/`first` returned a
+dual unchanged instead of taking its first item (so `first` always
+fell back to the nudge). Both are fixed and pinned by the audit.
+
+Four verdicts, kept honest:
+
+- **exact** — the chain carries a slope, with a share named in the
+  table (or folds the pointwise shares).
+- **detached** — the answer carries no slope by nature (a mask, a
+  count, a comparison), so the dual detaches silently; the chain
+  survives through any other use of the point.
+- **severed** — the chain breaks; `severR` counts the verb, `grad`
+  falls back to nudging, and a coach line names the verb and says the
+  gradient is a finite-difference estimate, good to about eight figures
+  for smooth functions.
+- **plain** — seeded or index data, called with a plain count in the
+  files. It is not a slope word; if a dual reaches one, the evaluator's
+  guard severs and counts it the same way.
+
+| Verb | Valence | Verdict | Why / share |
+|---|---|---|---|
+| `+` | dyad | exact | `dual2` with empty shares; the language's own addition kernel |
+| `-` | monad, dyad | exact | `SNeg`; dyadic subtraction takes `dual2` directly with `[SNeg]` on the right |
+| `*` | dyad | exact | `SMul` of the other side |
+| `%` | monad, dyad | exact | reciprocal `SDiv x*x` then `SNeg`; divide `SDiv y` left and `SDiv y*y`, `SMul x`, `SNeg` right |
+| `xexp` | dyad | exact | `SMul y*p` with `SDiv x` on the base; `SMul p*log x` on the exponent |
+| `xlog` | dyad | exact | base `SMul log y`, `SNeg`, `SDiv x*(log x)^2`; argument `SDiv y`, `SDiv log x` |
+| `exp` | monad | exact | `SMul exp x` |
+| `log` | monad | exact | `SDiv x` |
+| `sqrt` | monad | exact | `SDiv 2*sqrt x` |
+| `sin` | monad | exact | `SMul cos x` |
+| `cos` | monad | exact | `SMul -sin x` |
+| `tan` | monad | exact | `SMul 1+tan^2 x` |
+| `tanh` | monad | exact | `SMul 1-tanh^2 x` |
+| `sinh` | monad | exact | `SMul cosh x` |
+| `cosh` | monad | exact | `SMul sinh x` |
+| `asin` | monad | exact | `SDiv sqrt(1-x^2)` |
+| `acos` | monad | exact | `SDiv sqrt(1-x^2)` then `SNeg` |
+| `atan` | monad | exact | `SDiv 1+x^2` |
+| `abs` | monad | exact | `SMul sign x` (0 at zero) |
+| `neg` | monad | exact | prelude `-x`: `SNeg` |
+| `sum` | monad | exact | whole dual `Back d []`; a list of duals folds `+` with the language's shares |
+| `avg` | monad | exact | `SDiv count` on the whole dual; a list folds `+` and divides by the count |
+| `min` | monad | exact | `SMul` of the winner mask (ties choose the first) |
+| `max` | monad | exact | `SMul` of the winner mask |
+| `&` | dyad | exact | minimum: `SMul` of each side's winner mask |
+| `\|` | dyad | exact | maximum: `SMul` of each side's winner mask |
+| `mm` | dyad | exact | `SMul` for vector-vector, `SOuter`/`SMm` for matrix-vector and matrix-matrix; batched rows route one node and distribute with `STake` |
+| `trans` | monad | exact | `STrans`; a list holding duals inside severs through `trans` |
+| `@` | monad, dyad | exact | `dualAt`: `SRow` scatter on an item, gather on a vector of indices, valid indexes keep the chain; out-of-range or non-whole indexes sever as `@` |
+| `first` | monad | exact | prelude `@x`; the monadic `@` takes item 0 with `SRow` |
+| `#` | monad | detached | count is shape-only; the answer carries no slope, the chain survives through other uses |
+| `#` | dyad | exact | take gathers `SRow` edges back into a dual; negative/repeating counts scatter correctly |
+| `,` | monad, dyad | severed | enlist/join have no share; `severR` counts `,` |
+| `distinct` | monad | severed | prelude `?x`; the mask/index result has no slope, `severR` counts `?` |
+| `?` | monad, dyad | severed | distinct/find return selection data; `severR` counts `?` |
+| `<` | monad, dyad | severed / detached | monadic grade severs at `<`; dyadic less is a comparison and detaches |
+| `>` | monad, dyad | severed / detached | monadic grade severs at `>`; dyadic greater detaches |
+| `<` / `>` / `=` | dyad, `<=` | detached | comparison masks carry no slope; `dual2` detaches them silently |
+| `=` | monad | severed | group builds a dictionary of positions; `severR` counts `=` |
+| `~` | monad, dyad | detached | not/match are Boolean data; `dual1`/`dual2` detach |
+| `&` | monad | detached | `where` takes a Boolean mask (comparisons detach first); if a dual ever reaches `&` the guard severs it |
+| `\|` | monad | severed | reverse reorders data; `severR` counts `\|` |
+| `in` | dyad | detached | membership finds positions in the mask; the answer carries no slope |
+| `_` | monad | detached | floor is shape/step data; `dual1` detaches silently |
+| `floor` | monad | detached | prelude `_x`; same as `_` monad |
+| `dropout` | dyad/3-arg | exact | prelude `(p<=rand[s;count x])*x%(1-p)`: the mask is plain, `*`, `%` carry the chain; `count` detaches silently |
+| `rand` | monad, dyad | plain | seeded data from a plain count; not a slope word; a dual reaching it severs at the guard |
+| `gauss` | monad | plain | prelude over `rand` and Box-Muller; seeded data, called with a plain count; not a slope word |
+| `til` | monad | plain | prelude `!x` builds an index vector; not differentiable; a dual reaching `!` severs at the guard |
+| `rank` | monad | severed | prelude `#shape x`; `shape` breaks the chain, `severR` counts `shape` |
+| `shape` | monad | severed | shape is metadata; `severR` counts `shape` |
+| `reshape` | dyad | severed | reshaping data severs; `severR` counts `reshape` |
+| `lsq` | dyad | severed | least-squares fit is a solver, not a chain of elementary kernels; `severR` counts `lsq` |
+| `idesc` | monad | severed | prelude `>x`; grade severs at `>` |
+| `grad` | dyad | exact | the evaluator's own slope operator; it dualises the point and walks the chain, or nudges and notes the fallback |
+
+The rest of the language's verbs either work only on tables, text, views
+or queries (`tables`, `load`, `save`, `drop`, `select`, `update`,
+`explain`, `flip`, `cols`, `meta`, `xasc`, `xdesc`, `lj`, `value`, `vs`,
+`sv`, `ord`, `chr`, `upper`, `lower`, `grid`, `circle`, `waves`,
+`ruler`, `turtle`) or are the remaining shape/statistic words (`last`,
+`sums`, `mins`, `maxs`, `deltas`, `prev`, `next`, `med`, `dev`, `wavg`,
+`cor`, `bin`, `mavg`, `msum`, `mmax`, `mmin`, `^`, `!`, `_` dyad, `?`
+and the rest not named above). None is in the slope-word sets: if a
+dual ever reaches one, the evaluator's guard calls `severR` with its
+name and `grad` falls back to nudging with the same coaching note.
+Every severing verb's fallback line says which word broke the chain and
+that the number shown is the nudge's finite-difference estimate; it is
+one sentence under the value, never a warning banner. Example:
+`grad[{sum distinct x};1.0 2.0 3.0]` says `grad` could not carry the
+chain through `?` and measured each number by nudging instead.
 
 ## Next steps for the planner
 

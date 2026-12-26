@@ -1,6 +1,7 @@
 module Main (main) where
 
 import EvalSpec qualified
+import ExactSpec qualified
 import ParseSpec qualified
 import PuzzlesSpec qualified
 import QuerySpec qualified
@@ -16,6 +17,7 @@ main = hspec $ do
     describe "Values" ValueSpec.spec
     describe "Parser" ParseSpec.spec
     describe "Evaluator" EvalSpec.spec
+    describe "Exact slopes" ExactSpec.spec
     describe "Queries" QuerySpec.spec
     describe "DuckDB store" StoreSpec.spec
     describe "Sample data" SampleSpec.spec

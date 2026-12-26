@@ -116,9 +116,11 @@ dispatch =
                     hPutStrLn stderr ("could not read " <> file <> ": " <> ioeGetErrorString e)
                     exitFailure
                 Right text -> do
-                    -- a lesson is checked against a store of its own, never the data file
+                    -- a lesson is checked against a store of its own, never the data file;
+                    -- DuckDB `:memory:` is file-capable for `load`, and a lesson may query
+                    -- the stored `sequences` table
                     h <- openStore ":memory:"
-                    summary <- checkLessons (duckStore h) file text `finally` closeStore h
+                    summary <- (ensureSequencesData h >> checkLessons (duckStore h) file text) `finally` closeStore h
                     mapM_ (TIO.putStrLn . renderLessonFailure) (lsFailures summary)
                     if null (lsFailures summary)
                         then do

@@ -31,7 +31,7 @@ b2: kk#0.0
 / different network, and the hand pass below differentiates THIS one.
 loss: {[p] u: {x+p@1}'(x mm p@0); s: {x+p@3}'((0|u) mm p@2); sum {+/x*x}'(s-(oh't))}
 
-/ The exact gradient against the nudged one, four parts. distinct
+/ The exact gradient against the nudged one, four parts. reverse (|p)
 / severs the chain, so ln forces the nudge while loss takes the exact
 / path - the same objective, two measures, agreeing to a thousandth
 nab: grad[loss;(w1;b1;w2;b2)]

@@ -39,7 +39,7 @@ import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
 import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw)
-import Web.Render (renderErrorCard, renderResult)
+import Web.Render (renderErrorCard, renderResultWithNotes)
 
 data Lesson = Lesson
     { leTitle :: Text
@@ -265,6 +265,10 @@ guideView :: M.Map (Int, Int) Bool -> Lesson -> Frame -> Html ()
 guideView solved l current = div_ [class_ "prose-column"] $ do
     h2_ [class_ "text-xl font-medium text-gray-900"] "Guide"
     para "A primer you can type in. Each frame is one small idea: read it, run the line, change something, and see what happens. Every answer comes from the real evaluator, and every check is the language's own match."
+    p_ [class_ "text-xs print-hide mt-2"] $ do
+        a_ [href_ ("/print/guide/" <> T.pack (show (leNo l))), class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Print this lesson"
+        " · "
+        a_ [href_ ("/print/guide/" <> T.pack (show (leNo l)) <> "/answers"), class_ "text-gray-500 hover:text-gray-900 hover:underline"] "Answer key"
     p_ [class_ "text-sm text-gray-700 mt-2"] $ do
         "Need the grammar rules and their corner cases on one page? The "
         a_
@@ -436,13 +440,13 @@ guideView solved l current = div_ [class_ "prose-column"] $ do
 verdict (yes, not yet, or explore). Wrapped with a data attribute so the
 tests, and the page's own styles if they want it, can tell the verdict.
 -}
-guideResult :: Text -> Frame -> Maybe (Lesson, Frame) -> Either EvalError (Value, Double, [(Text, Value)]) -> Maybe Value -> Html ()
+guideResult :: Text -> Frame -> Maybe (Lesson, Frame) -> Either EvalError (Value, Double, [(Text, Value)], [Text]) -> Maybe Value -> Html ()
 guideResult src frame next outcome target =
     case outcome of
         Left e -> div_ [attr "data-guide-verdict" "error"] (renderErrorCard src e)
-        Right (v, ms, steps) ->
+        Right (v, ms, steps, notes) ->
             div_ [attr "data-guide-verdict" verdict] $ do
-                renderResult v ms steps
+                renderResultWithNotes v ms steps notes
                 case (frExpected frame, target) of
                     (Just _, Just t)
                         | matchValue v t -> success
@@ -450,7 +454,7 @@ guideResult src frame next outcome target =
                     _ -> noticeCard
   where
     verdict = case (outcome, frExpected frame, target) of
-        (Right (v, _, _), Just _, Just t) -> if matchValue v t then "yes" else "not-yet"
+        (Right (v, _, _, _), Just _, Just t) -> if matchValue v t then "yes" else "not-yet"
         _ -> "explore"
     success =
         div_ [class_ "mt-3 rounded bg-good-50 p-3 text-sm text-good-900"] $ do

@@ -121,9 +121,10 @@ first failure stops the script, names the file and line, and exits non-zero.
 
 A lesson author can check a Guide lesson file in one command without the
 Haskell toolchain: `goodward lesson FILE` parses the text, runs every
-frame's Given lines, opening line, `want` and reference answer, and reports
-the passing counts or every failure with its frame and reason (parse errors
-name the file, line and reason).
+frame's Given lines, opening line, `want` and reference answer over a
+file-capable in-memory DuckDB store (with the `sequences` table seeded),
+and reports the passing counts or every failure with its frame and reason
+(parse errors name the file, line and reason).
 
 ```
 / win rate and spend by exchange
@@ -297,7 +298,7 @@ knowing — every example one click into the console. The **Recursion** page
 is the translation guide for recursive habits from Scheme-shaped languages:
 the loop shapes, the special syntax (`?`, `{`, `@`, `/`, `\`), and the traps.
 The **Guide** page is a
-primer you can type in, with all ten lessons kept as text files in
+primer you can type in, with all twelve lessons kept as text files in
 `examples/guide/`: short frames in the style of a teaching machine, each with a
 line that runs live while you edit it, a check that says whether it gives
 the value the frame asks for, a hint on a miss, what to notice on a hit, and
@@ -309,8 +310,14 @@ the console; each map row also opens the companion file's section in the
 beside runnable check cells that see the definitions above them and compare
 against the file's own `=>` value. The **Explore** page is the room to play in: experiments whose
 numbers are named knobs a hand can move — a descent's step size, a turtle's
-turning angle — and a worksheet of cells, each its own small session, so
-three what-ifs sit side by side and a sheet can be saved as a script.
+turning angle — and a worksheet of cells kept side by side in one sheet
+session; a sheet keeps its cells and order across reloads, can be saved as
+a script, and has a clearly-labelled Forget this sheet control. The
+**Teaching** page (`/teach`) is the lector's local view of puzzle and Guide
+progress, saved sheets and recent console history, with separate resets for
+each. Guide lessons and companion sections have printable student copies
+(with writing space) and answer keys, and the Primer and Recursion guide
+print as reference booklets.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
 `div mod in like null`, `flip cols meta xasc xdesc lj value trans`, `tables`, `load`,

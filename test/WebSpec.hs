@@ -14,7 +14,7 @@ import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
-import Data.List (intersect)
+import Data.List (nub)
 import Data.Map.Strict qualified as M
 import Data.Maybe (maybeToList)
 import Data.Text (Text)
@@ -28,7 +28,7 @@ import Test.Hspec
 import Test.Hspec.Wai
 import Web.Coach (Advice (..), coach)
 import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionSectionFor, parseCompanionFile)
-import Web.Explore (Experiment (..), experiments, fillWith)
+import Web.Explore (Experiment (..), experiments, fillWith, loadSheetCells, loadSheetSummaries)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
 import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw, parseLessons)
@@ -83,9 +83,20 @@ has, lacks :: Text -> SResponse -> WaiExpectation st
 has needle r = liftIO (bodyOf r `shouldSatisfy` T.isInfixOf needle)
 lacks needle r = liftIO (bodyOf r `shouldSatisfy` (not . T.isInfixOf needle))
 
-{- | A sheet id from a fresh explore page — the id a real visit carries in
-its cells, hidden. Every visit mints its own.
--}
+-- | The JSON array the page posts for a sheet's cells.
+cellsJson :: [Text] -> Text
+cellsJson xs = "[" <> T.intercalate "," (map quote xs) <> "]"
+  where
+    quote x = "\"" <> T.concatMap esc x <> "\""
+    esc '"' = "\\\""
+    esc '\\' = "\\\\"
+    esc '\n' = "\\n"
+    esc c = T.singleton c
+
+postCells :: Text -> [Text] -> WaiSession st SResponse
+postCells sheet cells = postForm "/explore/sheet" [("sheet", sheet), ("cells", cellsJson cells)]
+
+-- | The stable sheet id a visit carries in its cells, hidden.
 freshSheet :: WaiSession st Text
 freshSheet = do
     r <- getHx "/explore"
@@ -95,7 +106,7 @@ freshSheet = do
 
 -- The sheet ids a rendered explore page carries (its cells and its template).
 sheetIdsOf :: Text -> [Text]
-sheetIdsOf b = [T.takeWhile isDigit p | p <- drop 1 (T.splitOn "value=\"sheet" b)]
+sheetIdsOf b = ["sheet" <> T.takeWhile isDigit p | p <- drop 1 (T.splitOn "value=\"sheet" b)]
 
 -- | A small lesson file the parser test reads, exercising every field.
 good :: Text
@@ -179,6 +190,33 @@ eval' src = postForm "/eval" [("expr", src)]
 
 evalPreview' :: Text -> WaiSession st SResponse
 evalPreview' src = postForm "/preview" [("expr", src)]
+
+htmlEsc :: Text -> Text
+htmlEsc = T.concatMap esc
+  where
+    esc '&' = "&amp;"
+    esc '<' = "&lt;"
+    esc '>' = "&gt;"
+    esc '"' = "&quot;"
+    esc '\'' = "&#39;"
+    esc c = T.singleton c
+
+teachSetup :: WaiSession st Text
+teachSetup = do
+    _ <- postForm "/learn/1/check" [("expr", "11 12 13")]
+    _ <- postForm "/guide/check" [("lesson", "1"), ("frame", "1"), ("expr", "2*3+4")]
+    sheet <- freshSheet
+    _ <- postForm "/explore/cell" [("expr", "t1: 777"), ("scope", "c1"), ("sheet", sheet), ("cells", cellsJson ["t1: 777"])]
+    _ <- eval' "99+1"
+    pure sheet
+
+sampleTablesSurvive :: App -> Expectation
+sampleTablesSurvive app = do
+    tables <- storeTables (appStore app)
+    forM_ ["trades", "syms", "auctions", "sequences"] $ \t ->
+        (t `elem` tables) `shouldBe` True
+    rows <- storeCount (appStore app) "trades" []
+    rows `shouldSatisfy` (> 0)
 
 spec :: Spec
 spec = do
@@ -448,6 +486,18 @@ spec = do
                 Just a -> adviceLine a `shouldSatisfy` T.isInfixOf "derive the slope by hand"
                 Nothing -> expectationFailure "no coaching for a wide point"
 
+    -- A grad that falls back from the exact chain to nudging says so,
+    -- naming the word that broke it, in one quiet line under the value.
+    describe "when grad falls back to nudging" $
+        withState webApp $ do
+            it "names the severing word and says the gradient was measured" $ do
+                r <- eval' "grad[{sum distinct x};1.0 2.0 3.0]"
+                mapM_ (`has` r) ["coach-note", "could not carry the chain through", ">?</code>", "nudging", "finite-difference estimate", "1.0 1.0 1.0"]
+            it "stays quiet when the exact chain holds" $ do
+                r <- eval' "grad[{x*x};3]"
+                has "6.0" r
+                lacks "coach-note" r
+
     -- The console's first steps: an invitation on a fresh page, and a way to
     -- keep or send a line once it is worth keeping.
     describe "the console's first steps" $
@@ -532,10 +582,8 @@ spec = do
                 sheet <- freshSheet
                 postForm "/explore/cell" [("expr", "sum 1234 4321"), ("scope", "c1"), ("sheet", sheet)] >>= has "5555"
             it "keeps one sheet's names out of another" $ do
-                sheetA <- freshSheet
-                sheetB <- freshSheet
-                _ <- postForm "/explore/cell" [("expr", "q2: 2468"), ("scope", "c1"), ("sheet", sheetA)]
-                postForm "/explore/cell" [("expr", "q2"), ("scope", "c2"), ("sheet", sheetB)] >>= has "not defined"
+                _ <- postForm "/explore/cell" [("expr", "q2: 2468"), ("scope", "c1"), ("sheet", "sheetA")]
+                postForm "/explore/cell" [("expr", "q2"), ("scope", "c2"), ("sheet", "sheetB")] >>= has "not defined"
             it "a cell that fails leaves the sheet as it was" $ do
                 sheet <- freshSheet
                 _ <- postForm "/explore/cell" [("expr", "w1: 414141"), ("scope", "c1"), ("sheet", sheet)]
@@ -561,26 +609,166 @@ spec = do
             it "believes a sheet only as far as it is a plain word" $ do
                 _ <- postForm "/explore/cell" [("expr", "m1: 313131"), ("scope", "c1"), ("sheet", "a b/c")]
                 postForm "/explore/cell" [("expr", "m1"), ("scope", "c2"), ("sheet", "abc")] >>= has "313131"
-            it "a fresh page mints a fresh sheet" $ do
+            it "keeps one stable sheet id across reloads" $ do
                 r1 <- getHx "/explore"
                 r2 <- getHx "/explore"
-                let ids1 = sheetIdsOf (bodyOf r1)
-                    ids2 = sheetIdsOf (bodyOf r2)
+                let ids1 = nub (sheetIdsOf (bodyOf r1))
+                    ids2 = nub (sheetIdsOf (bodyOf r2))
                 liftIO $ do
-                    ids1 `shouldSatisfy` not . null
-                    ids2 `shouldSatisfy` not . null
-                    null (ids1 `intersect` ids2) `shouldBe` True
+                    ids1 `shouldSatisfy` ((== 1) . length)
+                    ids1 `shouldBe` ids2
+            it "resumes saved cells and their order across a reload" $ do
+                sheet <- freshSheet
+                _ <- postCells sheet ["a: 11", "b: a+1\nb", ""]
+                r <- getHx "/explore"
+                let b = bodyOf r
+                liftIO $ do
+                    T.isInfixOf "a: 11" b `shouldBe` True
+                    T.isInfixOf "b: a+1" b `shouldBe` True
+                    let (_, afterA) = T.breakOn "a: 11" b
+                    T.isInfixOf "b: a+1" afterA `shouldBe` True
+                has "Forget this sheet" r
+            it "saves cells from a successful run and leaves them alone on a failing cell" $ do
+                app <- getState
+                sheet <- freshSheet
+                _ <- postForm "/explore/cell" [("expr", "x: 5"), ("scope", "c1"), ("sheet", sheet), ("cells", cellsJson ["x: 5", "x+1"])]
+                liftIO (loadSheetCells (appHandle app) sheet >>= (`shouldBe` ["x: 5", "x+1"]))
+                _ <- postForm "/explore/cell" [("expr", "1 2+1 2 3"), ("scope", "c2"), ("sheet", sheet), ("cells", cellsJson ["bad"])]
+                liftIO (loadSheetCells (appHandle app) sheet >>= (`shouldBe` ["x: 5", "x+1"]))
+                postForm "/explore/cell" [("expr", "x"), ("scope", "c3"), ("sheet", sheet)] >>= has "5"
+            it "Forget this sheet clears only that sheet's cells and names" $ do
+                app <- getState
+                sheet <- freshSheet
+                _ <- postCells sheet ["a: 1"]
+                _ <- postForm "/explore/cell" [("expr", "a: 41"), ("scope", "c1"), ("sheet", sheet)]
+                _ <- postForm "/explore/cell" [("expr", "o: 9"), ("scope", "c1"), ("sheet", "other"), ("cells", cellsJson ["o: 9"])]
+                postForm "/explore/reset" [("sheet", sheet)] `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/explore"]}
+                liftIO (loadSheetCells (appHandle app) sheet >>= (`shouldBe` []))
+                liftIO (loadSheetCells (appHandle app) "other" >>= (`shouldBe` ["o: 9"]))
+                postForm "/explore/cell" [("expr", "a"), ("scope", "c1"), ("sheet", sheet)] >>= has "not defined"
+                postForm "/explore/cell" [("expr", "o"), ("scope", "c1"), ("sheet", "other")] >>= has "9"
+            it "saves the worksheet in the page's script" $ do
+                js <- get "/assets/app.js"
+                mapM_ (`has` js) ["sheetCells", "/explore/sheet", "htmx:configRequest"]
             it "keeps only the newest few sheets" $ do
-                _ <- postForm "/explore/cell" [("expr", "e1: 1"), ("scope", "c1"), ("sheet", "s1")]
+                app <- getState
+                _ <- postForm "/explore/cell" [("expr", "e1: 1"), ("scope", "c1"), ("sheet", "s1"), ("cells", cellsJson ["e1: 1"])]
                 forM_ ["2", "3", "4", "5"] $ \n -> do
-                    _ <- postForm "/explore/cell" [("expr", "e" <> n <> ": 1"), ("scope", "c1"), ("sheet", "s" <> n)]
+                    _ <- postForm "/explore/cell" [("expr", "e" <> n <> ": 1"), ("scope", "c1"), ("sheet", "s" <> n), ("cells", cellsJson ["e" <> n <> ": 1"])]
                     pure ()
                 postForm "/explore/cell" [("expr", "e1"), ("scope", "c9"), ("sheet", "s1")] >>= has "not defined"
                 postForm "/explore/cell" [("expr", "e5*11111"), ("scope", "c9"), ("sheet", "s5")] >>= has "11111"
+                sheets <- liftIO (loadSheetSummaries (appHandle app))
+                liftIO $ do
+                    length sheets `shouldBe` 4
+                    map fst sheets `shouldBe` ["s5", "s4", "s3", "s2"]
             it "serves the wrong turns as a lesson" $ do
                 r <- get "/guide/6/1"
                 has "swallowed by a product" r
                 get "/guide/6/5" >>= has "atom is not a one-item vector"
+
+    -- The lector's page: one local view of progress in each area, with
+    -- separate resets that clear only their own state.
+    describe "the lector's page" $
+        withState sampleApp $ do
+            it "is linked quietly from the console and lists every area accurately" $ do
+                get "/console" >>= has "href=\"/teach\""
+                sheet <- teachSetup
+                r <- getHx "/teach"
+                mapM_
+                    (`has` r)
+                    [ "Teaching"
+                    , "Puzzles: 1 of 51 solved"
+                    , "Guide: 1 of"
+                    , "1 saved sheet"
+                    , sheet
+                    , "Recent console history"
+                    , "99+1"
+                    , "Reset puzzle progress"
+                    , "Reset guide progress"
+                    , "Reset worksheet sheets"
+                    , "/print/primer"
+                    , "/books"
+                    ]
+            it "resets puzzle progress only" $ do
+                app <- getState
+                sheet <- teachSetup
+                postForm "/teach/reset/puzzles" [] `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/teach"]}
+                liftIO (PZ.loadProgress (appHandle app) >>= (`shouldBe` M.empty))
+                guide <- liftIO (loadGuideProgress (appHandle app))
+                liftIO (M.null guide `shouldBe` False)
+                liftIO (loadSheetCells (appHandle app) sheet >>= (`shouldBe` ["t1: 777"]))
+                liftIO (sampleTablesSurvive app)
+            it "resets guide progress only" $ do
+                app <- getState
+                sheet <- teachSetup
+                postForm "/teach/reset/guide" [] `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/teach"]}
+                liftIO (loadGuideProgress (appHandle app) >>= (`shouldBe` M.empty))
+                p <- liftIO (PZ.loadProgress (appHandle app))
+                liftIO (M.member 1 p `shouldBe` True)
+                liftIO (loadSheetCells (appHandle app) sheet >>= (`shouldBe` ["t1: 777"]))
+                liftIO (sampleTablesSurvive app)
+            it "resets worksheet sheets only" $ do
+                app <- getState
+                sheet <- teachSetup
+                postForm "/teach/reset/sheets" [] `shouldRespondWith` 303{matchHeaders = ["Location" <:> "/teach"]}
+                liftIO (loadSheetCells (appHandle app) sheet >>= (`shouldBe` []))
+                liftIO (loadSheetSummaries (appHandle app) >>= (`shouldBe` []))
+                p <- liftIO (PZ.loadProgress (appHandle app))
+                liftIO (M.member 1 p `shouldBe` True)
+                guide <- liftIO (loadGuideProgress (appHandle app))
+                liftIO (M.null guide `shouldBe` False)
+                liftIO (sampleTablesSurvive app)
+            it "does not disturb the console session" $ do
+                _ <- eval' "keepme: 4321"
+                _ <- getHx "/teach"
+                eval' "keepme" >>= has "4321"
+
+    -- Paper: a student copy with writing space, an answer key that differs
+    -- only by the revealed answers, and reference booklets that print.
+    describe "the printed workbook" $
+        withState sampleApp $ do
+            it "offers Print this lesson and Print this section from the live pages" $ do
+                guide <- getHx "/guide/1/1"
+                mapM_ (`has` guide) ["Print this lesson", "/print/guide/1", "/print/guide/1/answers"]
+                companion <- getHx "/companion/learner/1"
+                mapM_ (`has` companion) ["Print this section", "/print/companion/learner/1", "/print/companion/learner/1/answers"]
+            it "prints every Guide frame's values on the key and blanks on the student copy" $
+                forM_ lessons $ \l -> do
+                    let base = "/print/guide/" <> T.pack (show (leNo l))
+                    student <- getHx (TE.encodeUtf8 base)
+                    key <- getHx (TE.encodeUtf8 (base <> "/answers"))
+                    let sb = bodyOf student
+                        kb = bodyOf key
+                    liftIO $ do
+                        T.isInfixOf "write-space" sb `shouldBe` True
+                        T.isInfixOf "Answer:" sb `shouldBe` False
+                        forM_ (leFrames l) $ \f -> do
+                            T.isInfixOf (htmlEsc (frExpr f)) sb `shouldBe` True
+                            T.isInfixOf (htmlEsc (frExpr f)) kb `shouldBe` True
+                            forM_ (frExpected f) $ \w -> T.isInfixOf (htmlEsc w) kb `shouldBe` True
+                            forM_ (frAnswer f) $ \a -> T.isInfixOf (htmlEsc a) kb `shouldBe` True
+            it "prints every companion check's value on the key and a blank on the student copy" $
+                forM_ companionDocs $ \cf -> forM_ (cfSections cf) $ \sec -> do
+                    let base = "/print/companion/" <> cfSlug cf <> "/" <> T.pack (show (csNo sec))
+                    student <- getHx (TE.encodeUtf8 base)
+                    key <- getHx (TE.encodeUtf8 (base <> "/answers"))
+                    let sb = bodyOf student
+                        kb = bodyOf key
+                        checks = [c | CCheck c <- csItems sec]
+                    liftIO $
+                        forM_ checks $ \c -> do
+                            T.isInfixOf (htmlEsc (ccCode c)) sb `shouldBe` True
+                            T.isInfixOf (htmlEsc (ccCode c)) kb `shouldBe` True
+                            T.isInfixOf (htmlEsc (ccWant c)) kb `shouldBe` True
+                            T.isInfixOf "write-space" sb `shouldBe` True
+            it "prints the reference booklets and styles paper deliberately" $ do
+                getHx "/primer" >>= has "/print/primer"
+                getHx "/recursion" >>= has "/print/recursion"
+                getHx "/print/primer" >>= \r -> mapM_ (`has` r) ["Reference booklet", "read from the right"]
+                getHx "/print/recursion" >>= has "Recursion in Goodward"
+                css <- get "/assets/app.css"
+                mapM_ (`has` css) ["@media print", ".write-space", ".print-hide"]
 
     -- The lesson-file format: guide lessons as plain text, parsed at
     -- startup, checked by the same loop that checks every frame.
@@ -620,6 +808,7 @@ spec = do
             it "the shipped lesson files parse and land on the guide" $ do
                 liftIO (fileRaw `shouldSatisfy` not . null)
                 liftIO $ do
+                    length lessons `shouldBe` 12
                     case filter ((== 7) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 9
                         [] -> expectationFailure "the series lesson did not land"
@@ -632,11 +821,19 @@ spec = do
                     case filter ((== 10) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 6
                         [] -> expectationFailure "the sine lesson did not land"
+                    case filter ((== 11) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 6
+                        [] -> expectationFailure "the your-own-data lesson did not land"
+                    case filter ((== 12) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 9
+                        [] -> expectationFailure "the series sequel lesson did not land"
                 r <- getHx "/guide"
                 has "A series of integers" r
                 has "Functions, inside and out" r
                 has "Derivatives, hand and machine" r
                 has "Build sin from nothing" r
+                has "Your own data" r
+                has "The sequel to A series of integers" r
 
     describe "guarded" $
         it "keeps an unexpected exception as a reported failure" $ do

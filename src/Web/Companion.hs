@@ -327,6 +327,10 @@ companionView cf sec = div_ [class_ "prose-column"] $ do
     h2_ [class_ "text-xl font-medium text-gray-900 mt-1"] (toHtml (csTitle sec))
     p_ [class_ "text-xs text-gray-500"] $
         toHtml ("Section " <> T.pack (show (csNo sec)) <> " of " <> T.pack (show (length (cfSections cf))) <> " · every check gives the value the file's own => line states, with the definitions above it already run.")
+    p_ [class_ "text-xs print-hide mt-1"] $ do
+        a_ [href_ ("/print/companion/" <> cfSlug cf <> "/" <> T.pack (show (csNo sec))), class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Print this section"
+        " · "
+        a_ [href_ ("/print/companion/" <> cfSlug cf <> "/" <> T.pack (show (csNo sec)) <> "/answers"), class_ "text-gray-500 hover:text-gray-900 hover:underline"] "Answer key"
     forM_ (csItems sec) item
     nav_ [class_ "flex items-center justify-between mt-6 border-t border-gray-200 pt-3 text-sm"] $ do
         case prevSection of
@@ -421,7 +425,7 @@ companionIndexView cf = div_ [class_ "prose-column"] $ do
 {- | The result fragment for a companion check cell: a pass says so with the
 value and steps; a miss shows the value and invites another edit.
 -}
-companionResult :: Text -> Text -> Either EvalError (Value, Double, [(Text, Value)]) -> Maybe Value -> Html ()
+companionResult :: Text -> Text -> Either EvalError (Value, Double, [(Text, Value)], [Text]) -> Maybe Value -> Html ()
 companionResult src want outcome target =
     case outcome of
         Left e -> div_ [makeAttributes "data-guide-verdict" "error"] (renderErrorCard src e)

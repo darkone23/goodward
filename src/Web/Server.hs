@@ -25,8 +25,9 @@ import Array.Value
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar
 import Control.Exception (AsyncException (..), Exception (fromException), SomeException, bracket, displayException, evaluate, throwIO, try)
-import Control.Monad (forM, join)
+import Control.Monad (forM, forM_, join)
 import Control.Monad.IO.Class (liftIO)
+import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
@@ -53,8 +54,10 @@ import Web.FormUrlEncoded (Form, lookupMaybe)
 import Web.Guide
 import Web.Pages
 import Web.Primer (primerView)
+import Web.Print (printCompanionView, printGuideView, printReferenceView)
 import Web.Recursion (recursionView)
 import Web.Render
+import Web.Teach (teachView)
 
 data Session = Session
     { sEnv :: Env
@@ -67,6 +70,8 @@ data Session = Session
     one lock: the store has one connection, and every evaluation holds
     it whole.
     -}
+    , sSheet :: Text
+    -- ^ this session's stable worksheet identity; a reload resumes its cells
     }
 
 data App = App
@@ -79,7 +84,8 @@ data App = App
 -- | A fresh session over a store, with the 10-second limit.
 mkApp :: StoreHandle -> IO App
 mkApp h = do
-    session <- newMVar (Session baseEnv [] [])
+    sheet <- mintSheetId
+    session <- newMVar (Session baseEnv [] [] sheet)
     pure (App (duckStore h) h session 10)
 
 {- | Evaluate text in the session. The session is held for the whole
@@ -134,6 +140,8 @@ data Outcome = Outcome
     -- ^ the last statement's value, or the statement that failed and why
     , oSteps :: [(Text, Value)]
     -- ^ the steps of the last statement
+    , oNotes :: [Text]
+    -- ^ the quiet teaching notes the last statement left
     , oMillis :: Double
     }
 
@@ -174,14 +182,14 @@ evalRun commit app src = modifyMVar (appSession app) $ \session -> do
     let ms = realToFrac (diffUTCTime t1 t0) * 1000
         history = take 50 (src : filter (/= src) (sHistory session))
         late = diffUTCTime t1 t0 > secs
-        failed stmt e = (if commit then session{sHistory = history} else session, Outcome (Left (stmt, e)) [] ms)
+        failed stmt e = (if commit then session{sHistory = history} else session, Outcome (Left (stmt, e)) [] [] ms)
     pure $ case r of
         Left (stmt, e)
             | late && errKind e == StoreErr -> failed stmt (err LimitErr ("took longer than " <> saySeconds secs))
             | otherwise -> failed stmt e
-        Right (v, steps)
-            | commit -> (session{sEnv = env, sHistory = history}, Outcome (Right v) steps ms)
-            | otherwise -> (session, Outcome (Right v) steps ms)
+        Right (v, steps, notes)
+            | commit -> (session{sEnv = env, sHistory = history}, Outcome (Right v) steps notes ms)
+            | otherwise -> (session, Outcome (Right v) steps notes ms)
 
 {- | Run statements in order, one a line, in an environment: every
 statement but the last plainly, the last one with its steps. The answer is
@@ -191,14 +199,14 @@ work of showing a value — rendering it — is finished inside the deadline,
 not later while the page renders. One loop serves the console's session, a
 worksheet's sheet, and a fresh run, which is why they answer alike.
 -}
-runStatements :: StoreApi -> Deadline -> Env -> [(Int, Text)] -> IO (Either (Text, EvalError) (Value, [(Text, Value)]), Env)
+runStatements :: StoreApi -> Deadline -> Env -> [(Int, Text)] -> IO (Either (Text, EvalError) (Value, [(Text, Value)], [Text]), Env)
 runStatements store deadline = go
   where
     go env [] = pure (Left ("", err ParseErr "nothing to run"), env)
     go env [(_, stmt)] =
-        runTextSteps store deadline env stmt >>= \case
+        runTextTraced store deadline env stmt >>= \case
             Left e -> pure (Left (stmt, e), env)
-            Right (v, env', steps) -> forced v >> pure (Right (v, steps), env')
+            Right (v, env', steps, notes) -> forced v >> pure (Right (v, steps, notes), env')
     go env ((_, stmt) : rest) =
         runText store deadline env stmt >>= \case
             Left e -> pure (Left (stmt, e), env)
@@ -216,7 +224,7 @@ time it took. Nothing is kept: the console's session is untouched, which
 is what a Guide frame, an experiment knob and a puzzle target all need.
 The caller holds the session lock while the store is read.
 -}
-freshRun :: App -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)]))
+freshRun :: App -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)], [Text]))
 freshRun app src = do
     t0 <- getCurrentTime
     let secs = appTimeout app
@@ -226,7 +234,7 @@ freshRun app src = do
     t1 <- getCurrentTime
     let ms = realToFrac (diffUTCTime t1 t0) * 1000
     pure $ case outcome of
-        Right (Just (Right (v, steps), _)) -> Right (v, ms, steps)
+        Right (Just (Right (v, steps, notes), _)) -> Right (v, ms, steps, notes)
         Right (Just (Left (_, e), _)) -> Left e
         Right Nothing -> slow
         Left e -> Left (err SysErr (T.pack (displayException e)))
@@ -236,7 +244,7 @@ what they name, so the bound is what keeps a long afternoon from growing
 without end; the newest sheets survive, an idle one yields its place.
 -}
 maxSheets :: Int
-maxSheets = 4
+maxSheets = maxSheetCount
 
 {- | Run one worksheet cell in its sheet's session. A sheet is the page's
 one shared session, like the script the sheet saves: it starts from the
@@ -244,10 +252,11 @@ prelude, a name one cell defines every later run can use, and it is all or
 nothing — a cell that fails leaves the sheet as it was. The console's own
 session is never touched. The sheet joins the session record, newest
 first, 'maxSheets' kept — the session MVar is held throughout, so this is
-also the one lock the store asks for.
+also the one lock the store asks for. Cells that arrive with a run are
+saved only when the run succeeds, under the same lock.
 -}
-evalSheet :: App -> Text -> Text -> IO Outcome
-evalSheet app sheet src = modifyMVar (appSession app) $ \session -> do
+evalSheet :: App -> Text -> Text -> Maybe [Text] -> IO Outcome
+evalSheet app sheet src cells = modifyMVar (appSession app) $ \session -> do
     t0 <- getCurrentTime
     let secs = appTimeout app
         deadline = Deadline (addUTCTime secs t0)
@@ -263,16 +272,17 @@ evalSheet app sheet src = modifyMVar (appSession app) $ \session -> do
     let ms = realToFrac (diffUTCTime t1 t0) * 1000
         kept = take maxSheets ((sheet, env) : filter ((/= sheet) . fst) (sSheets session))
         late = diffUTCTime t1 t0 > secs
-        failed stmt e = (session, Outcome (Left (stmt, e)) [] ms)
-    pure $ case r of
+        failed stmt e = (session, Outcome (Left (stmt, e)) [] [] ms)
+    case r of
         Left (stmt, e)
-            | late && errKind e == StoreErr -> failed stmt (err LimitErr ("took longer than " <> saySeconds secs))
-            | otherwise -> failed stmt e
-        Right (v, steps) -> (session{sSheets = kept}, Outcome (Right v) steps ms)
+            | late && errKind e == StoreErr -> pure (failed stmt (err LimitErr ("took longer than " <> saySeconds secs)))
+            | otherwise -> pure (failed stmt e)
+        Right (v, steps, notes) -> do
+            forM_ cells (saveSheetCells (appHandle app) sheet)
+            pure (session{sSheets = kept}, Outcome (Right v) steps notes ms)
 
 {- | A sheet id for a page being served: the digits of the moment it was
-served. Two visits never share a sheet, and a reload starts the sheet
-over — the same way the page resets its cells.
+served, minted once per session and kept stable across reloads.
 -}
 mintSheetId :: IO Text
 mintSheetId = ("sheet" <>) . T.filter isDigit . T.pack . show <$> getCurrentTime
@@ -338,11 +348,23 @@ type API =
         :<|> "explore" :> View
         :<|> "explore" :> "run" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "explore" :> "cell" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "explore" :> "sheet" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "explore" :> "reset" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> View
         :<|> "guide" :> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> "reset" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "guide" :> Capture "lesson" Int :> Capture "frame" Int :> View
+        :<|> "teach" :> View
+        :<|> "teach" :> "reset" :> "puzzles" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "teach" :> "reset" :> "guide" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "teach" :> "reset" :> "sheets" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
+        :<|> "print" :> "guide" :> Capture "lesson" Int :> View
+        :<|> "print" :> "guide" :> Capture "lesson" Int :> "answers" :> View
+        :<|> "print" :> "companion" :> Capture "file" Text :> Capture "section" Int :> View
+        :<|> "print" :> "companion" :> Capture "file" Text :> Capture "section" Int :> "answers" :> View
+        :<|> "print" :> "primer" :> View
+        :<|> "print" :> "recursion" :> View
         :<|> "books" :> View
         :<|> "tables" :> View
         :<|> "learn" :> QueryParam "teacher" Text :> View
@@ -362,7 +384,7 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> exploreRun :<|> exploreCell :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> books :<|> tables :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
@@ -394,19 +416,21 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                                     mt <- case o of
                                         Right _ ->
                                             runWithSetup (ccWant cc) >>= \case
-                                                Right (v, _, _) -> pure (Just v)
+                                                Right (v, _, _, _) -> pure (Just v)
                                                 Left _ -> pure Nothing
                                         Left _ -> pure Nothing
                                     pure (o, mt)
                                 pure (companionResult src (ccWant cc) outcome target)
     -- the microworld page: the experiments are run at their defaults before
     -- the page is sent, so a card shows its picture at once. The store is
-    -- read under the session lock, like every use of it. The visit mints
-    -- its own sheet id, so a reload starts the worksheet over.
+    -- read under the session lock, like every use of it. The session's
+    -- stable sheet id is kept, and its saved cells resume on a reload.
     explore fromHtmx = do
-        sheetId <- liftIO mintSheetId
-        cards <- locked (forM experiments $ \x -> (,) x <$> freshRun app (fillKnobs x))
-        pure (viewOr "/explore" fromHtmx (exploreView sheetId cards))
+        (sheetId, cards, cells) <- lockedS $ \session -> do
+            cards <- forM experiments $ \x -> (,) x <$> freshRun app (fillKnobs x)
+            cells <- loadSheetCells (appHandle app) (sSheet session)
+            pure (sSheet session, cards, cells)
+        pure (viewOr "/explore" fromHtmx (exploreView sheetId cards cells))
     -- one experiment knob move: run in a fresh session, keep nothing,
     -- answer only the asking card. The scope is a word the client made up
     -- for its own element ids, and only a plain word is believed.
@@ -419,7 +443,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                 r <- locked (freshRun app src)
                 pure $ case r of
                     Left e -> renderErrorCard src e
-                    Right (v, ms, steps) -> renderResultScoped scope v ms steps
+                    Right (v, ms, steps, notes) -> renderResultScopedWithNotes scope v ms steps notes
     -- one worksheet cell: it runs in the sheet's own session — the page's
     -- one shared session, so a name one cell defines, a later cell can use,
     -- and a cell that fails leaves the sheet as it was. The sheet id is the
@@ -429,13 +453,30 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
         let src = fieldOf form "expr"
             scope = plainWord (fieldOf form "scope")
             sheet = plainWord (fieldOf form "sheet")
+            cells = parseCells (fieldOf form "cells")
         if T.null (T.strip src) || T.null sheet
             then pure mempty
             else do
-                outcome <- liftIO (evalSheet app sheet src)
+                outcome <- liftIO (evalSheet app sheet src cells)
                 pure $ case oResult outcome of
                     Left (stmt, e) -> renderErrorCard stmt e
-                    Right v -> renderResultScoped scope v (oMillis outcome) (oSteps outcome)
+                    Right v -> renderResultScopedWithNotes scope v (oMillis outcome) (oSteps outcome) (oNotes outcome)
+    -- the sheet's edits: the worksheet saves its cells and order, under the
+    -- one lock; a reload resumes them.
+    exploreSheet form = do
+        let sheet = plainWord (fieldOf form "sheet")
+        case (sheet, parseCells (fieldOf form "cells")) of
+            (s, Just cells) | not (T.null s) ->
+                lockedS $ \_ -> saveSheetCells (appHandle app) s cells
+            _ -> pure ()
+        pure mempty
+    -- Forget this sheet: clear only that sheet's saved cells and names.
+    exploreReset form = do
+        let sheet = plainWord (fieldOf form "sheet")
+        liftIO $ modifyMVar_ (appSession app) $ \session -> do
+            forgetSheet (appHandle app) sheet
+            pure session{sSheets = filter ((/= sheet) . fst) (sSheets session)}
+        throwError err303{errHeaders = [("Location", "/explore")]}
     -- the guide's ticks come from the store, under the same lock as
     -- everything else that reads it
     guide fromHtmx = case firstFrame of
@@ -465,11 +506,11 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                             pure $ case outcome of
                                 Left e | errKind e == ParseErr -> mempty
                                 Left e -> renderPreviewCard src e
-                                Right (v, ms, steps) -> div_ [attr "data-guide-verdict" "preview"] (previewNote <> renderResult v ms steps)
+                                Right (v, ms, steps, notes) -> div_ [attr "data-guide-verdict" "preview"] (previewNote <> renderResultWithNotes v ms steps notes)
             Nothing -> throwError err404
     -- a frame is evaluated in a fresh session: its Given lines, then the
     -- expression the learner wrote. Nothing here changes the console session.
-    runInFresh :: StoreApi -> [Text] -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)]))
+    runInFresh :: StoreApi -> [Text] -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)], [Text]))
     runInFresh _st setup expr = freshRun app (T.intercalate "\n" (setup <> [expr]))
     guideCheck form = do
         (whereFrame, src) <- guideFields form
@@ -485,13 +526,13 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                                 mt <- case (frExpected f, o) of
                                     (Just want, Right _) ->
                                         runInFresh store (frSetup f) want >>= \case
-                                            Right (v, _, _) -> pure (Just v)
+                                            Right (v, _, _, _) -> pure (Just v)
                                             Left _ -> pure Nothing
                                     _ -> pure Nothing
                                 -- a check that says yes is remembered, so the
                                 -- frame carries its tick from here on
                                 case (o, mt) of
-                                    (Right (v, _, _), Just t) | matchValue v t -> liftIO (recordGuideFrame (appHandle app) ln fn True)
+                                    (Right (v, _, _, _), Just t) | matchValue v t -> liftIO (recordGuideFrame (appHandle app) ln fn True)
                                     _ -> pure ()
                                 pure (o, mt)
                             pure (guideResult src f (nextFrame ln fn) outcome target)
@@ -502,6 +543,38 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
     guideReset _form = do
         _ <- locked (resetGuideProgress (appHandle app))
         throwError err303{errHeaders = [("Location", "/guide")]}
+    teach fromHtmx = do
+        (progress, guideProgress, sheets, sheetId, history) <- lockedS $ \session -> do
+            p <- loadProgress (appHandle app)
+            g <- loadGuideProgress (appHandle app)
+            s <- loadSheetSummaries (appHandle app)
+            pure (p, g, s, sSheet session, sHistory session)
+        pure (viewOr "/teach" fromHtmx (teachView progress guideProgress sheets sheetId history))
+    teachResetPuzzles _form = do
+        _ <- locked (resetProgress (appHandle app))
+        throwError err303{errHeaders = [("Location", "/teach")]}
+    teachResetGuide _form = do
+        _ <- locked (resetGuideProgress (appHandle app))
+        throwError err303{errHeaders = [("Location", "/teach")]}
+    teachResetSheets _form = do
+        liftIO $ modifyMVar_ (appSession app) $ \session -> do
+            resetAllSheets (appHandle app)
+            pure session{sSheets = []}
+        throwError err303{errHeaders = [("Location", "/teach")]}
+    printGuide ln fromHtmx = case findLesson ln of
+        Just l -> pure (viewOr ("/print/guide/" <> T.pack (show ln)) fromHtmx (printGuideView False l))
+        Nothing -> throwError err404
+    printGuideKey ln fromHtmx = case findLesson ln of
+        Just l -> pure (viewOr ("/print/guide/" <> T.pack (show ln) <> "/answers") fromHtmx (printGuideView True l))
+        Nothing -> throwError err404
+    printCompanion fileSlug secNo fromHtmx = case findCompanionSection fileSlug secNo of
+        Just (cf, sec) -> pure (viewOr ("/print/companion/" <> fileSlug <> "/" <> T.pack (show secNo)) fromHtmx (printCompanionView False cf sec))
+        Nothing -> throwError err404
+    printCompanionKey fileSlug secNo fromHtmx = case findCompanionSection fileSlug secNo of
+        Just (cf, sec) -> pure (viewOr ("/print/companion/" <> fileSlug <> "/" <> T.pack (show secNo) <> "/answers") fromHtmx (printCompanionView True cf sec))
+        Nothing -> throwError err404
+    printPrimer fromHtmx = pure (viewOr "/print/primer" fromHtmx (printReferenceView "Reference booklet: language and syntax" primerView))
+    printRecursion fromHtmx = pure (viewOr "/print/recursion" fromHtmx (printReferenceView "Reference booklet: recursion" recursionView))
     books fromHtmx = pure (viewOr "/books" fromHtmx booksView)
     evalRoute form = do
         let src = either (const "") (fromMaybe "") (lookupMaybe "expr" form)
@@ -512,7 +585,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                 session <- liftIO (readMVar (appSession app))
                 let shown = case oResult o of
                         Left (stmt, e) -> renderErrorCard stmt e
-                        Right v -> renderResult v (oMillis o) (oSteps o)
+                        Right v -> renderResultWithNotes v (oMillis o) (oSteps o) (oNotes o)
                     scrubs = case oResult o of
                         Left (_, e) | errKind e == ParseErr -> mempty
                         _ -> scrubRow src
@@ -530,11 +603,17 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                     Left (_, e)
                         | errKind e == ParseErr -> mempty
                         | otherwise -> renderPreviewCard src e
-                    Right v -> previewNote <> renderResult v (oMillis o) (oSteps o) <> scrubRow src
+                    Right v -> previewNote <> renderResultWithNotes v (oMillis o) (oSteps o) (oNotes o) <> scrubRow src
 
     -- the store has one connection, so every use of it holds the session
     locked :: IO a -> Handler a
-    locked act = liftIO (withMVar (appSession app) (const act))
+    locked = lockedS . const
+    lockedS :: (Session -> IO a) -> Handler a
+    lockedS act = liftIO (withMVar (appSession app) act)
+    parseCells :: Text -> Maybe [Text]
+    parseCells raw
+        | T.null (T.strip raw) = Nothing
+        | otherwise = either (const Nothing) Just (A.eitherDecodeStrict' (TE.encodeUtf8 raw) :: Either String [Text])
     store = appStore app
     tables fromHtmx = do
         cards <- locked $ do

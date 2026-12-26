@@ -2,8 +2,9 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (402 test examples, 232 conformance checks), `grad` is
-exact, the study companion is in, the companion reader turns each
+proves all of it (422 test examples, 232 conformance checks), `grad` is
+exact with an audited fallback, the study companion is in, the companion
+reader turns each
 companion-file section into a live checked page linked from the Books page,
 the sample data now includes the
 `sequences` table of famous series seeded by the language's own one-liners
@@ -15,13 +16,132 @@ starts in one click, `/explore` is a microworld — experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
 language met on purpose as Guide lesson 6, the Guide now remembers
-which frames have said yes, and the Guide's lesson library is ten deep —
-the last four written as text files, from A series of integers through
-Derivatives, hand and machine and Build sin from nothing** —
+which frames have said yes, and the Guide's lesson library is twelve deep —
+the last six written as text files, from A series of integers through
+Derivatives, hand and machine, Build sin from nothing, Your own data and
+The sequel to A series of integers** —
 and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the teaching surfaces are described in
 `docs/teaching.md`.
+
+## The printed workbook, the lector's page, and a sheet that keeps its cells (26 December)
+
+Three more of iteration 2's items landed together:
+
+- **P6, the printed workbook.** `Web.Print` renders printable views from
+  the same parsed sources: `/print/guide/:lesson[/answers]` and
+  `/print/companion/:file/:section[/answers]`, plus `/print/primer` and
+  `/print/recursion` for the reference booklets. Student copies keep every
+  frame's prose, setup, task, line, hint and notice with a writing blank;
+  answer keys are the same sheet with each `want`/answer revealed, so the
+  variants differ only by the answers. Links sit on the Guide and
+  companion pages, `@media print` hides chrome and links and sizes the
+  writing space deliberately. `WebSpec` iterates every Guide frame and
+  every companion check and checks the student blank / key value against
+  the source text.
+- **P8, the lector's page.** `/teach` (`Web.Teach`), linked quietly from
+  the footer, shows puzzle solved/tried/tries counts, Guide checkable
+  frames checked, saved worksheet sheets with cell counts and current
+  sheet id, and recent console history. Separate reset forms call
+  `resetProgress`, `resetGuideProgress` and `resetAllSheets`, each clearing
+  only its own area (never the sample tables); links lead to the printed
+  reference booklet and companion index. WebSpec checks the counts, each
+  reset in isolation, and that the page does not disturb the console
+  session.
+- **C3, resume the worksheet.** `Web.Explore` now persists cells in the
+  hidden `_sheet_cells(sheet, pos, src, touched)` table, capped to four
+  newest sheets; `Session.sSheet` holds one stable sheet id minted at
+  startup. `GET /explore` resumes the saved cells in order; `POST
+  /explore/sheet` saves edits/add/remove; a successful `POST /explore/cell`
+  (carrying the sheet's cells) saves under the one lock while a failing
+  cell saves nothing; `POST /explore/reset` forgets only that sheet's cells
+  and env. The page has **Forget this sheet**, and `assets/app.js`
+  autosaves edits/order and attaches the cells to a cell run. Existing
+  "fresh page mints a fresh sheet" test is replaced by the new contract:
+  one stable id across reloads, saved order, cap, per-sheet isolation,
+  failing cell and console untouched.
+- Docs: README, `docs/roadmap.md` (P6, P8, C3 marked landed),
+  `docs/wishlist.md` headings, this handoff. `just verify` is green at
+  **422 tests** (232 conformance, 22 example, 17 Euler).
+
+## The exact-chain audit (26 December, iteration 2's C1)
+
+`docs/roadmap.md`'s second iteration opened with C1, the exact-chain
+audit, and it landed:
+
+- **The table** is now in `docs/design.md` under **The exact-chain
+  audit** — every verb the seven differentiating companion files use,
+  plus the rest of the slope vocabulary (the trig words, `xexp`, `xlog`,
+  `neg`), classified **exact** with its share, **detached** (masks,
+  counts, comparisons), **severed** (where `severR` counts the verb), or
+  **plain** (seeded/index data). Every severing word is named with its
+  reason; the guard's remaining-word rule is stated beside the table.
+- **The checked run** is `test/ExactSpec.hs`: it reads the seven files
+  and fails unless the table names every verb they use; for every table
+  row it runs a small boolean check asserting the exact slope against a
+  known value (or the nudge for severed rows), reads the per-verb
+  `severCounts` before and after to observe exactly the expected
+  severing verbs, and requires one coaching note on a severed row and
+  none otherwise. `fourmolu`/`hlint` clean.
+- **Two real bugs it caught and fixed.** `xlog`'s shares had its base
+  and argument derivatives mixed up (`grad[{2.0 xlog x};8.0]` gave
+  −0.0417 instead of 0.1803); and monadic `@`/`first` returned a whole
+  dual unchanged instead of taking its first item, so every `first`
+  gradient silently fell back to the nudge (now `dualAt` with `SRow`).
+- **The coach line.** `grad` now records severed verb names; when it
+  falls back, every surface (console, Guide, companion reader, Explore)
+  renders one quiet `coach-note` under the value: which verb broke the
+  chain (or that a shape-only word detached it / the answer does not
+  depend on the point), that each number was measured by nudging, and
+  that the value is a finite-difference estimate good to about eight
+  figures for smooth functions. `WebSpec` checks the console shows it
+  and stays quiet when the chain holds. `Array.Lang.runTextTraced` and
+  `Web.Render.renderResultWithNotes` carry the notes; existing APIs keep
+  their signatures.
+- **Parser note.** `docs/design.md` now states plainly that
+  `src/Array/Parse.hs` is megaparsec parser combinators following
+  ksimple, not a PEG, and stays so (no `typed-peg` dependency).
+- Docs updated: `examples/exact.txt`'s stale "distinct" note corrected
+  to `|p`, `examples/learner.txt`'s slopes note brought current,
+  `docs/design.md`, `docs/roadmap.md` (C1 marked landed), this handoff.
+  `just verify` was green at that landing at 407 tests (3 ExactSpec + 2
+  WebSpec examples added; later landings take the tree to 422).
+
+## The lesson library beyond ten (26 December, iteration 2's P9)
+
+P9's first two lessons landed, bringing the Guide to twelve lessons and 71
+frames:
+
+- **Lesson 11, Your own data** (`examples/guide/your-own-data.txt`, 6 frames)
+  loads the tiny fixture `examples/your-own-data.csv` (seven days of dates,
+  float prices and whole-number units) with `load`, counts the rows, shows
+  the inferred dates, averages the price to 12.0, selects the days above
+  12.0 (all columns, checked against a row gather; then a two-column select
+  as a task), and asks the week's revenue, 8400.0, as a what-if if every
+  price rises 10% — 9240.0. Every frame has an exact `want`/`answer` checked
+  by the every-frame loop and by `goodward lesson`.
+- **Lesson 12, The sequel to A series of integers**
+  (`examples/guide/series-sequel.txt`, 9 frames) covers the squares, square
+  pyramidal numbers (checked against the stored `sequences` table), Fibonacci
+  ratios closing on the golden ratio — 30 steps within 6.46e-13, and a task
+  where 20 steps fail the 1e-9 limit and 30 pass — perfect numbers from
+  divisor sums (6, 28, 496 below 500), and Collatz stopping times by walk
+  and from the table's `hailstone` rows (the longest start under 100 is 97,
+  at 118 steps). Queries against `sequences` are used where they carry the
+  table's own seeded values.
+- **The prerequisite.** `goodward lesson` already opened a DuckDB
+  `:memory:` store — file-capable for `load` — and now seeds the `sequences`
+  table first via `Array.Sample.ensureSequencesData`, so the new lessons pass
+  both `goodward lesson FILE` and the every-frame WebSpec loop on `sampleApp`
+  (which has the sample tables). The CSV fixture is listed in
+  `extra-source-files`.
+  WebSpec pins twelve lessons, the two new titles and their frame counts (6
+  and 9); ScriptSpec checks both shipped files through `checkLessons` on a
+  file-capable store, one over DuckDB `:memory:` with `load` and one with
+  `sequences` seeded. Docs updated: `docs/roadmap.md` (P9 marked landed for
+  the two lessons), `docs/teaching.md`, `docs/wishlist.md`, `README.md`, this
+  handoff.
 
 ## The roadmap's first lessons, and the chart's axes (26 December)
 
@@ -568,6 +688,13 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The lesson library beyond ten (26 December).** P9's first two lessons:
+  lesson 11 **Your own data** loads `examples/your-own-data.csv` with
+  `load`; lesson 12 **The sequel to A series of integers** covers squares,
+  pyramidal numbers, the golden ratio at 1e-9, perfect numbers and Collatz
+  stopping times, querying `sequences` where helpful. `goodward lesson`
+  seeds `sequences` over its file-capable DuckDB `:memory:` store. Details
+  above.
 - **The Learn page polished (26 December).** P5: second-hint ladder,
   chapter recap with ungraded variation, reset that clears only `_progress`,
   and a `?teacher=1` mode that holds the answer back behind Reveal answer.

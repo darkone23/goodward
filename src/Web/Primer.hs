@@ -247,6 +247,8 @@ primerView = div_ [class_ "prose-column"] $ do
         " teaches the same ideas one frame at a time. For recursion patterns specifically, the "
         a_ [href_ "/recursion", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "recursion guide"
         " is the Rosetta stone."
+    p_ [class_ "text-xs print-hide mt-2"] $
+        a_ [href_ "/print/primer", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Print this reference booklet"
     sectionsView primerSections
 
 {- | Render a list of primer-shaped sections (headings, prose, examples,
@@ -299,7 +301,7 @@ sectionsView = mapM_ section
                     code_ [class_ "mono text-xs text-gray-700"] (toHtml (peGives e))
                 a_
                     [ href_ (consoleLink (T.intercalate "\n" (peNeeds e <> [peCode e])))
-                    , class_ "text-xs text-accent-600 hover:text-accent-700 hover:underline"
+                    , class_ "print-hide text-xs text-accent-600 hover:text-accent-700 hover:underline"
                     ]
                     "Open in the console ↗"
     consoleLink :: Text -> Text

@@ -12,11 +12,11 @@
 # or paste the lines into the prompt one at a time, which is the better way
 # to learn from it.
 #
-# Two honest differences from the book. Slopes here are measured by nudging
-# each number up and down a little (the word grad), where the book builds an
-# exact method; the answers agree to about eight figures. And the names are
-# this language's, not Scheme's: where the book writes (line x), this file
-# writes line x.
+# Two honest differences from the book. Slopes here come from grad, which is
+# exact where the chain holds (a dual graph walked backward); where a verb
+# severs the chain it falls back to nudging each number up and down a
+# little, good to about eight figures. And the names are this language's,
+# not Scheme's: where the book writes (line x), this file writes line x.
 
 # The course
 / 1. A line. Give it some x values and it hands back a function that is

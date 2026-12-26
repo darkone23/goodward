@@ -1,0 +1,55 @@
+# 11: Your own data
+blurb: Load a tiny CSV of one week's sales, count its rows, average it, pick out the days that matter, and turn a price change into a what-if.
+
+## 1: Load the file
+> `load "examples/your-own-data.csv"` reads a local CSV and returns a table. Give it a name, and count the week's rows.
+given: t: load "examples/your-own-data.csv"
+open: count t
+want: 7
+answer: count t
+notice: Seven rows, one for each day. `load` inferred the columns from the header: `day` as a date, `price` as a float, `units` as a whole number.
+
+## 2: Dates and floats
+> Ask for the `day` column. The file wrote dates as text; `load` read them as dates.
+given: t: load "examples/your-own-data.csv"
+open: t@"day"
+want: 2026.01.05 2026.01.06 2026.01.07 2026.01.08 2026.01.09 2026.01.10 2026.01.11
+answer: t@"day"
+notice: The days run from 2026.01.05 to 2026.01.11. A date value can be compared (`day>2026.01.08`) and subtracted (`2026.01.11-2026.01.05` is 6).
+
+## 3: The average price
+> The price column is floats — `avg` adds them and divides by the count.
+given: t: load "examples/your-own-data.csv"
+open: avg t@"price"
+want: 12.0
+answer: avg t@"price"
+notice: Seven prices add to 84.0 and divide by 7, giving 12.0. The average of whole numbers is a float too: `avg t@"units"` is 100.0.
+
+## 4: Select the days that matter
+> `where` keeps the rows whose price is above 12.0. A select returns a table, and gathering rows with `@` builds the same one.
+given: t: load "examples/your-own-data.csv"
+open: select from t where price>12.0
+want: t@where (t@"price")>12.0
+answer: select from t where price>12.0
+notice: Three days clear 12.0: January 8, 10 and 11. `select from t` keeps all columns; the `where` clause filtered rows before the table was built.
+
+## 5: Choose the columns
+> A select names its columns. Make this one show the day and the price of those three expensive days.
+given: t: load "examples/your-own-data.csv"
+open: select day, units from t where price>12.0
+task: Show `day` and `price` for the days whose price is above 12.0.
+want: flip ("day";"price")!(2026.01.08 2026.01.10 2026.01.11;12.75 13.5 13.75)
+answer: select day, price from t where price>12.0
+hint: Replace `units` with `price` in the column list after `select`.
+notice: The same three days, now with just the two columns asked for. The want builds that table from two vectors to check the select from the outside.
+
+## 6: A what-if
+> A question about the data becomes a what-if by changing the expression, not the file. Revenue is price times units, summed.
+given: t: load "examples/your-own-data.csv"
+given: base: sum (t@"price")*t@"units"
+open: base
+task: Raise every price by 10% and make the line give the new revenue: 9240.0.
+want: 9240.0
+answer: sum (1.1*t@"price")*t@"units"
+hint: Multiply each price by `1.1` before multiplying by `units`.
+notice: The week's revenue is 8400.0. A 10% rise at the same units makes it 9240.0 — one factor changed, the file untouched. Parentheses keep the multiplication reading right: `1.1*t@"price"` is the raised price.

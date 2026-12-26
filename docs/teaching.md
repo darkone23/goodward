@@ -111,10 +111,13 @@ has run. A line worth keeping can be copied as a link that reopens the
 console with it, or downloaded as a script file, one statement a line,
 ready for `goodward run`.
 
-**On paper.** The prose pages — Quick start, Guide, Books — print without
-the chrome: the print stylesheet keeps the text and drops the panels, so a
-session can be planned on paper or a lesson left behind in a room without
-screens.
+**On paper.** The prose pages — Quick start, Guide, Books, Primer,
+Recursion — print without the chrome: the print stylesheet keeps the text
+and drops the panels, so a session can be planned on paper or a lesson
+left behind in a room without screens. A Guide lesson and a companion
+section each offer **Print this lesson** / **Print this section**: the
+student copy keeps the prose, setup and task with writing space, and the
+answer key is the same sheet with the wanted values revealed.
 
 ## The Guide: a primer you can type in
 
@@ -156,7 +159,8 @@ value — every rule in it proved at the prompt first, three of them
 caught wrong on the way. An author checks a lesson file without the
 Haskell toolchain: `goodward lesson FILE` parses it, runs every frame's
 Given lines, opening line, `want` and reference answer in a fresh session
-over an in-memory store, forgives a `mayfail` opening error, and reports
+over a file-capable in-memory DuckDB store with the `sequences` table
+seeded, forgives a `mayfail` opening error, and reports
 every failing frame naming the file, lesson/frame/title and reason (parse
 errors name the file, line and reason). `Web.LessonFile.checkLessons` is the
 reusable checker behind it, tested by ScriptSpec. The third, **Derivatives, hand and machine**,
@@ -165,7 +169,16 @@ felt as a table, the chain rule through a composition, and `log` exact
 at a scale where a finite difference would be lost. The fourth, **Build
 sin from nothing**, builds the Taylor terms by a ratio scan, watches the
 partial sums climb on the chart, and checks the final sum against the
-built-in `sin` at 1e-9 — then asks how many terms x = 2 needs.
+built-in `sin` at 1e-9 — then asks how many terms x = 2 needs. The fifth,
+**Your own data**, loads the tiny fixture `examples/your-own-data.csv` —
+dates and floats inferred — counts its week, averages the price, selects
+the days above 12.0 and asks what a 10% price rise would do to revenue;
+`goodward lesson FILE` checks it over a file-capable in-memory DuckDB store.
+The sixth, **The sequel to A series of integers**, adds squares and square
+pyramidal numbers (checked against the `sequences` table), the golden ratio
+as a limit that must hold to 1e-9, perfect numbers from divisor sums, and
+Collatz stopping times by walk and from the stored `hailstone` rows — the
+longest start under 100 is 97, at 118 steps.
 
 Beside the Guide is the **Language and syntax primer** (`/primer`,
 `src/Web/Primer.hs`): the learner's reference for how the language is put
@@ -216,16 +229,15 @@ value axes, the input axis where it belongs. The descent frames teach the
 difference in kind: the fold gives where the walk ended, the scan keeps
 every step and draws the walk.
 
-Five lessons: the rule of the room (right to left and parentheses), whole
-arrays at a time, your own words and repetition, questions to a table, and
-slopes with a first model. The sixth lesson, **Wrong turns, met on
-purpose**, opens on the wrong line each time: the doctor meets the trap,
-predicts, runs, and fixes it by value — the catalogue below, walked
-deliberately. Lessons 7–10 are the text-file lessons described above: a
-series of integers, functions inside and out, derivatives hand and
-machine, and building sin from nothing. Every frame's reference answer
-and check are themselves run in the test suite; a quoted value on the
-page is a claim.
+Twelve lessons: the rule of the room (right to left and parentheses),
+whole arrays at a time, your own words and repetition, questions to a
+table, slopes with a first model, **Wrong turns, met on purpose** (which
+opens on the wrong line each time so the doctor meets the trap, predicts,
+runs, and fixes it by value), then the text-file lessons described above —
+a series of integers, functions inside and out, derivatives hand and
+machine, building sin from nothing, your own data, and the sequel to a
+series of integers. Every frame's reference answer and check are
+themselves run in the test suite; a quoted value on the page is a claim.
 
 Path charts draw y against x with both axes named and the start and end
 points marked, so a diagonal walk — a symmetric descent has x = y — reads
@@ -251,11 +263,19 @@ start, with the number turned into a hand.
 The **worksheet** is a stack of cells over one shared session — the
 sheet's, the way a script is one session: a name one cell defines, the
 cells after it can use; a cell that fails leaves the sheet as it was; and
-the console's session is untouched. Run three versions of an idea side by
-side and compare; add a cell, remove one, save the sheet as a script —
-one statement a line, which runs the same way the sheet does. *To the
-doctor:* the worksheet is where an exploration lives between questions;
-the console is still the quickest seat for one line.
+the console's session is untouched. The session keeps one sheet id; its
+cells and their order survive a reload in a hidden store table, and
+**Forget this sheet** clears only that sheet's cells and names. Run three
+versions of an idea side by side and compare; add a cell, remove one, save
+the sheet as a script — one statement a line, which runs the same way the
+sheet does. *To the doctor:* the worksheet is where an exploration lives
+between questions; the console is still the quickest seat for one line.
+
+The **Teaching** page (`/teach`, linked from the footer) is the lector's
+local view: puzzle solved/tried/tries counts, Guide frames checked, saved
+worksheet sheets and recent console history, with separate resets for
+puzzles, Guide ticks and sheets that never touch each other or the sample
+tables.
 
 The scrub chips learned the keyboard too: a chip is a focusable control,
 the arrow keys step it by what its decimals say, Shift steps finely, and

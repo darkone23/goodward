@@ -81,8 +81,9 @@ page version path view =
                                 ]
                                 label
             main_ [id_ "view", class_ "max-w-7xl mx-auto px-6 py-6"] view
-            footer_ [class_ "max-w-7xl mx-auto px-6 py-6 text-xs text-gray-500"] $
-                toHtml ("goodward " <> version <> " · a small array language over DuckDB, written in Haskell")
+            footer_ [class_ "max-w-7xl mx-auto px-6 py-6 text-xs text-gray-500"] $ do
+                toHtml ("goodward " <> version <> " · a small array language over DuckDB, written in Haskell · ")
+                a_ [href_ "/teach", class_ "text-gray-400 hover:text-gray-700 hover:underline"] "Teaching"
   where
     navOn = "border-accent-500 text-gray-900"
     navOff = "border-transparent text-gray-500"

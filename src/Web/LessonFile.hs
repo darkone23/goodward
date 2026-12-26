@@ -353,6 +353,18 @@ lessonSources =
             Left why -> error ("examples/guide/sine.txt is not valid UTF-8: " <> show why)
             Right t -> t
         )
+    ,
+        ( "your-own-data.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/your-own-data.txt") of
+            Left why -> error ("examples/guide/your-own-data.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "series-sequel.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/series-sequel.txt") of
+            Left why -> error ("examples/guide/series-sequel.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
     ]
 
 {- | Every file's lessons, parsed once. A malformed file stops the program

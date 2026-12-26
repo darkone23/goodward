@@ -1,0 +1,80 @@
+# 12: The sequel to A series of integers
+blurb: Squares and pyramidal numbers, Fibonacci ratios closing on the golden ratio, perfect numbers by their divisors, and Collatz stopping times from the stored table.
+
+## 1: Squares
+> Multiply each counting number by itself. The squared numbers are the easiest series to see and to store.
+open: {x*x}1+til 12
+want: 1 4 9 16 25 36 49 64 81 100 121 144
+answer: {x*x}1+til 12
+notice: Twelve squares, 1 to 144. The `sequences` table stores this same series under `squares`, seeded by this one-liner.
+
+## 2: Square pyramidal numbers
+> Add the squares one at a time. A scan keeps every partial sum: these are the numbers of cannonballs in a square pyramid.
+given: sq: {x*x}
+open: sums sq'1+til 10
+want: (select value from sequences where name="square_pyramidal")@"value"
+answer: sums sq'1+til 10
+notice: The sums of 1, 4, 9, … climb 1, 5, 14, 30, 55, 91, 140, 204, 285, 385. The want reads the ten `square_pyramidal` rows from the stored `sequences` table; the two agree value for value.
+
+## 3: The golden ratio
+> Fibonacci ratios: divide each Fibonacci number by the one before it. They alternate around the golden ratio, φ = (1 + √5)/2.
+given: fib: {[n] {x,sum -2#x}/[n;0 1]}
+given: ratios: {[n] (1_fib n)%-1_fib n}
+open: last ratios 30
+want: 1.618033988749895
+answer: last ratios 30
+notice: Thirty steps produce a Fibonacci ratio within 6.46e-13 of φ = 1.618033988749895. The next frame turns that near miss into a checked limit.
+
+## 4: The checked limit
+> The claim is not "close enough" but "within 1e-9". At twenty steps the ratio misses; take enough terms to make the check pass.
+given: fib: {[n] {x,sum -2#x}/[n;0 1]}
+given: ratios: {[n] (1_fib n)%-1_fib n}
+given: limit: {[n] r: ratios n; 1.0e-9>abs (last r)-(1+sqrt 5)%2}
+open: limit 20
+task: Take enough Fibonacci terms to make the limit check give 1b.
+want: 1b
+answer: limit 30
+hint: Twenty steps leave a gap near 2.6e-8; try 25 or 30.
+notice: At 30 steps the gap is 6.46e-13, so the claim `1.0e-9 > ...` is true. The ratio does not reach φ — it closes on it, checked to the tolerance promised.
+
+## 5: The divisors of 28
+> A perfect number equals the sum of its proper divisors. List them for 28 with a filter over `1+til n-1`.
+given: proper: {[n] d: 1+til n-1; d where 0=n mod d}
+open: proper 28
+want: 1 2 4 7 14
+answer: proper 28
+notice: 1 + 2 + 4 + 7 + 14 = 28. Each divisor is tested by `0=n mod d`; `where` keeps the divisors that divide exactly.
+
+## 6: Perfect numbers under 500
+> Now test each whole number below 500 against its own divisor sum and collect the ones that equal themselves.
+given: proper: {[n] d: 1+til n-1; d where 0=n mod d}
+given: perfect: {[n] n=+/proper n}
+open: 1+where perfect'1+til 500
+want: 6 28 496
+answer: 1+where perfect'1+til 500
+notice: Only 6, 28 and 496 pass below 500; 8128 is the next. `where` gives zero-based positions, so `1+` turns them into the numbers themselves.
+
+## 7: Collatz stopping times
+> A stopping time is how many Collatz steps a start takes to fall to 1. Walk each start from 1 to 10 and count the trail minus its starting point.
+given: step: {?[0=x mod 2; x div 2; 1+3*x]}
+given: stop: {(count step\[{1<x};x])-1}
+open: stop'1+til 10
+want: 0 1 7 2 5 8 16 3 19 6
+answer: stop'1+til 10
+notice: Starting at 1 takes zero steps; 7 takes 16, climbing to 22 and back down; 9 takes 19. The `sequences` table stores these stopping times for every start from 1 to 100 in its `hailstone` rows.
+
+## 8: The table's stopping times
+> The stored `hailstone` rows agree with the walk. Read starts 1 to 10 from the table and compare.
+given: step: {?[0=x mod 2; x div 2; 1+3*x]}
+given: stop: {(count step\[{1<x};x])-1}
+open: (select value from sequences where name="hailstone", idx<11)@"value"
+want: stop'1+til 10
+answer: (select value from sequences where name="hailstone", idx<11)@"value"
+notice: `idx` is the starting number for `hailstone`, not a count from zero, and `value` is the steps to 1. The query returns the same ten stopping times the walk computed.
+
+## 9: The longest walk under 100
+> Which start under 100 takes the most steps? Sort the hailstone rows by value and take the first row.
+open: 1#"value" xdesc select idx, value from sequences where name="hailstone"
+want: flip ("idx";"value")!(,97;,118)
+answer: 1#"value" xdesc select idx, value from sequences where name="hailstone"
+notice: 97 takes 118 steps — the longest starting walk under 100. The same query with `first` or a select where `value=118` finds the same row; the table and the one-liner agree.

@@ -1,235 +1,364 @@
-# A program: pedagogy and computation
+# A program, second iteration: what we carry next
 
-Written 26 December 2026, for whoever carries the project next. The
-question this note answers: of everything that could be built, which
-improvements would we defend — the ones that serve both directions the
-project moves at once? Those directions are the project's two halves:
+Written 26 December 2026, for whoever carries the project next. The first
+iteration (`docs/handoff.md` has the record) closed most of the loop:
+the Guide is twelve lessons deep and every lesson is text, the Primer and the
+recursion guide make the grammar and the loop shapes explicit, the
+companion reader turns the books' files into live checked sections, the
+store holds the series table, `goodward lesson` checks a lesson without
+the test suite, and Learn has its hint ladder, recap, reset and teacher
+mode. The tree is green under `just verify` (422 tests, 232 conformance
+checks, 22 example checks, 17 Euler checks); the working tree after the
+first landing commit is clean.
+
+This note is the next forward view, not a promise. The two halves are
+unchanged:
 
 - **Pedagogy.** Mathematics is met by building, not by being told
-  (Papert). The evaluator is the judge: a lesson's every value is
-  checked before it ships, a learner's answer is accepted by value and
-  not by text, and the wrong turn is met on purpose, because that is
-  where the learning happens.
+  (Papert). The evaluator is the judge: a lesson's every value is checked
+  before it ships, a learner's answer is accepted by value and not by
+  text, and the wrong turn is met on purpose, because that is where the
+  learning happens.
 - **Computation.** The evaluator must be strong enough that nothing we
   teach is a lie — exact where it says exact, fast where it says fast,
   honest about what it severs, and honest about what it keeps.
 
-The loop the project closes is: **read it, run it, check it, keep it.**
-What has landed serves parts of that loop; the program below fills the
-gaps, in the order we would reach for them. It is a forward view, not a
-promise: items are named, sized and checkable, and the checks say what
-"done" means.
+The loop the project closes is still **read it, run it, check it, keep
+it.** The first iteration built the places to read, run and check. The
+second asks what lets a learner *keep* a session, a lector take a lesson
+into a room without screens, and the machine stay honest everywhere a
+lesson says "the machine checks the algebra."
 
-## What is already here (pointers, not prose)
+## What landed from the first program
 
-- `docs/handoff.md` — the state, brought current, with the learnables.
-- `docs/wishlist.md` — the original didactic list; much of it is built
-  now, and its headings say so.
-- `docs/teaching.md` — how to teach with it (lector and doctor, the
-  puzzle curriculum, the wrong-turn catalogue).
-- `docs/microworld.md` — the design note behind `/explore`.
+- **Guide, ten deep, all in text.** Lessons 1–6 migrated from `Web.Guide`
+  to six files; lessons 7–10 are `series.txt`, `functions.txt`,
+  `derivatives.txt`, `sine.txt`. Every frame is checked by the every-frame
+  WebSpec loop; `goodward lesson FILE` checks any lesson file alone.
+- **Two reference guides.** `/primer` (grammar, combining rules, traps) and
+  `/recursion` (SICP/Scheme-shaped recursion translated to `/`, `\`, `?`,
+  `@`, pairs and folds), every example a console link and checked by value,
+  every trap tested both ways.
+- **The series table.** `sequences` (name, idx, value) seeded by the
+  language's own one-liners, 325 rows, `just reset-data`, and the Number
+  sequences Learn chapter (puzzles 46–51).
+- **The author's tool.** `goodward lesson FILE`; reusable checker in
+  `Web.LessonFile`; 13 ScriptSpec examples.
+- **The companion reader.** `/companion/<file>/<section>` for the nine
+  chapter-map companion files; prose, ordered definitions, editable check
+  cells against the file's own `=>` values; Books links every map row and
+  lists all nine files. WebSpec cross-checks every cell against the files
+  and runs the Books → section → check round trip.
+- **Learn polish.** `pzHint2` second hint on the second miss; chapter recap
+  with `chapterWords` and an ungraded variation; `Reset progress` clearing
+  only `_progress`; `?teacher=1` holding the answer behind Reveal answer.
+- **Charts.** Path charts name their axes `x` and `y`, add a subtle grid and
+  a step-index tooltip, and mark **start** and **end** so a symmetric
+  descent's diagonal reads as a walk.
 
-In one breath: the console with its word panel, coaching and scrub
-chips; the language-and-syntax Primer and the recursion guide (every
-example runnable and checked); the companion reader for the books' files;
-the Guide (ten lessons, progress and reset,
-lessons as text files); the Learn puzzle machine (51 checked puzzles,
-gated chapters);
-the `sequences` table of twenty famous series seeded by the language's own
-one-liners;
-`/explore` (eight experiments with named knobs, a worksheet whose sheet
-is one shared session); the books page as a chapter map; exact `grad`
-with the hump over the top; a store over DuckDB; and a lesson-file
-format that takes authoring out of Haskell.
-
-## The pedagogy program
-
-### P1. A lesson library, ten deep (small per lesson)
-
-The lesson-file format exists; content is the work now. Each lesson is a
-text file in `examples/guide/`, the every-frame loop checks it for free,
-and the Guide's ticks make it a course. **Landed:** lessons 9 and 10 —
-*Derivatives, hand and machine* (the power rule as a `grad` table, the
-chain rule through compositions, `log` exact at 1e-7) and *Build sin from
-nothing* (the Taylor terms by a ratio scan, the partial sums on the
-chart, the sum checked against `sin` at 1e-9) — bring the library to ten.
-The candidates below remain open:
-
-- **Your own data** — `load` a small CSV fixture kept in the repo
-  (`load` returns the table; dates and floats are inferred): count it,
-  average it, select the days that matter, and a what-if. The lesson the
-  wishlist's item 7 wanted, now cheap.
-- **Escape time** — the Mandelbrot set by a fold over pairs, drawn on
-  the grid view: a set drawn by a function, the most vivid argument that
-  simple rules make astonishing things. Needs the pairs arithmetic first
-  (see C2 below); the lesson proves the demand.
-- **A book chapter as frames** — one section of a companion file walked
-  as live frames, the prose beside the boxes.
-- **The sequel to A series of integers** — the squares and the
-  pyramidal numbers, the golden ratio as a checked limit (Fibonacci
-  ratios against 1e-9), the perfect numbers by the divisor sum, the
-  Collatz stopping times: a series made from a series.
-
-**Checks.** The every-frame loop runs and checks each frame; the page's
-quoted values are the file's own `=>`-equivalents; the lesson's number is
-explicit and unique (the startup guard holds).
-
-### P2. The series table: an encyclopedia in the store (landed 26 December)
-
-**Landed.** The `sequences` table (name, idx, value) holds twenty famous
-integer series — counting, squares, cubes, triangles, tetrahedral,
-square_pyramidal, powers2, powers3, factorials, fib, lucas, tribonacci,
-catalan, primes, pentagonal, hexagonal, oblong, mersenne, repunit — plus
-the `hailstone` stopping times for starts 1–100 (idx is the starting
-number, value the steps to 1). It is seeded by the language's own
-one-liners in `Array.Sample.sequenceSeeds`; SampleSpec checks every series
-against its one-liners, `just reset-data` regenerates it, and the new
-Learn chapter **Number sequences** (puzzles 46–51) queries it.
-
-The store is the project's database; the series are its friendliest
-data. The original brief: twenty famous series, queryable like any table
-(`select value from sequences where name="fib"`), with cross-series
-questions (`sum value by name`, the longest hailstone walk under 100) as
-queries and a small puzzle chapter riding on it.
-
-### P3. The companion reader (landed 26 December)
-
-**Landed.** `Web.Companion` parses the nine companion files into sections
-(prose blocks and `#` chapters; numbered sections for `learner.txt`) at
-startup. `/companion/<file>` lists a file's sections and
-`/companion/<file>/<section>` renders a live page: prose, definitions and
-statements in order, and each `=>` line as an editable cell whose check
-runs all earlier statements in the same check-file gate and compares with
-the file's own want (Guide result card: value, chart, steps). The Books
-page links every chapter-map row to its section and lists all nine files.
-WebSpec cross-checks every rendered section's cells against the file's
-`=>` lines, resolves all map entries, and verifies the Books → section →
-check round trip plus setup-in-order. (The reader covers the nine files
-the chapter map walks; the two `--data` Fashion-MNIST companions stay in
-the `goodward check --data` path.)
-
-**Checks.** For every rendered section, the page's quoted values equal
-the file's `=>` lines; a round trip from the books page runs the first
-check.
-
-### P4. The author's tool: check a lesson without the test suite (landed 26 December)
-
-**Landed.** `goodward lesson examples/guide/my.txt` parses a lesson file
-and runs every frame's `given:` setup, `open:` line, `want:` and
-reference `answer:` in a fresh session (an in-memory store, never the data
-file), with the same match rule as the test suite. Parse errors print
-`FILE:LINE: reason`; frame failures print `FILE: lesson L frame F
-(title): reason` and all failing frames are reported; a good file prints
-`FILE: N frames in M lessons hold`. A `mayfail: 1b` opening error is
-forgiven; a want without an answer compares the opening line; an answer
-without a want is reported. The reusable checker is
-`Web.LessonFile.checkLessons`, tested by 13 ScriptSpec examples.
-
-**Checks.** A good file passes; each malformed shape fails naming file,
-line and reason; a wrong `want` is caught.
-
-### P5. Learn page polish (landed 26 December)
-
-**Landed.** Wishlist item 9: every puzzle has a second, more concrete
-`pzHint2` shown on the second miss before the third-miss answer reveal; a
-chapter recap card lists `chapterWords` and offers an ungraded
-`chapterVariation` console line; `Reset progress` clears only `_progress`;
-and `?teacher=1` is carried through Learn and puzzle links, shows hints but
-never auto-reveals the answer, and adds an explicit `Reveal answer` button.
-Progress reset, hint progression, teacher hiding, and recap rendering have
-WebSpec/PuzzlesSpec tests; puzzle ids stay stable.
-
-### P6. Paper, second slice (small)
-
-Wishlist item 12's next slice: a printable worksheet export of a lesson
-or a series section — the print stylesheet exists; the export is the
-form that turns it into something a room without screens can work from.
-
-### P7. Migrate the in-code lessons (landed 26 December)
-
-**Landed.** Lessons 1–6 moved from `Web.Guide.hs` into six faithful text
-files in `examples/guide/` — `rule-of-the-room.txt` (3 frames),
-`whole-arrays.txt` (6), `your-own-words.txt` (4), `questions-to-a-table.txt`
-(5), `slopes-and-a-model.txt` (3), `wrong-turns.txt` (5, all `mayfail`) —
-embedded in lesson order 1–10. `Web.Guide` now reads every lesson from
-`Web.LessonFile`; the startup uniqueness guard is unchanged and there is no
-in-code `codeLessons` left. All lesson content, numbers, titles, hints,
-notices and checks are preserved; the every-frame loop and the standalone
-`goodward lesson` tool check them like the other files.
+Pointers: `docs/handoff.md` (state and learnables), `docs/teaching.md`
+(how to teach with it), `docs/wishlist.md` (the original didactic list,
+with a new next-iteration section), `docs/microworld.md` (Explore design).
 
 ## The computation program
 
-### C1. The exact-chain audit (small–medium; the highest leverage)
+### C1. The exact-chain audit (landed 26 December; the highest leverage; first)
+
+**Landed.** `docs/design.md`'s **The exact-chain audit** table classifies
+every verb the differentiating companion files use and every slope word
+(exact / detached / severed / plain, with the share named), and
+`test/ExactSpec.hs` proves it against the live evaluator: it scans the
+seven differentiating files to require every verb is named, runs a small
+checked expression per row, compares exact slopes with known values or
+the nudge, observes the per-verb sever counter, and requires the quiet
+coaching note whenever `grad` falls back. The audit found and fixed two
+real bugs — `xlog`'s shares had base and argument mixed up, and monadic
+`@`/`first` returned a dual unchanged instead of taking its first item —
+and added the fallback note naming the severing verb ("measured each
+number by nudging ... finite-difference estimate") to every result
+surface. The original brief follows.
 
 `grad` is exact where the chain holds and falls back to the nudge where
-it severs — and the fallback is fine under a few hundred parameters.
-The audit: walk every verb the books differentiate, and for each one
-either carry its share or make the sever counted and coached. The
-deliverable is a table in `docs/design.md` — verb by verb, exact or
-severed, with the reason — so a lesson that says "the machine checks the
-algebra" says it about every verb it touches.
+it severs — and the fallback is fine under a few hundred parameters. The
+audit is still the most defensible next piece of computation: every
+lesson that says "the machine checks the algebra" should be able to say
+it about every verb it touches.
 
-**Checks.** The companion files' hand-formula cross-checks stay at
-1e-9; every severance is counted and, where a learner can meet it,
-coached.
+Deliverables:
 
-### C2. Complex numbers, by pairs first (the experiment, then the conversation)
+- Walk every verb the books differentiate — the arithmetic, `exp`, `log`,
+  `sqrt`, the trig words, `mm`, `trans`, `sum`, `avg`, indexing, `#`, and
+  the rest that appear in the companion files — and write the table in
+  `docs/design.md`: **verb by verb, exact or severed, with the reason.**
+  Mark where the share lives (`SMul`, `SExp`-equivalent if added, `STrans`
+  and so on) or where `severR` counts it.
+- A checked run that proves the table describes the live evaluator: for
+  each verb a small expression whose exact slope is compared with a
+  known value or with the nudge, and the count of severances is observed
+  (not just asserted in prose).
+- Where a learner can meet a severance, a coach line says what happened
+  honestly and what the nudge measured; the error/advice stays one honest
+  sentence, not a warning banner.
+- Keep the companion files' hand-formula cross-checks at 1e-9; keep
+  `examples/exact.txt` and the book files green.
 
-Wishlist item 13, resequenced. The pairs convention now exists on the
-chart side; the arithmetic side can be words over pairs — add, multiply,
-conjugate, modulus as small lambdas — and the escape-time lesson (P1)
-runs on exactly that. The experiment proves the demand and sharpens the
-design conversation (a value shape vs a convention, literal syntax,
-`grad` through complex) before the code; the conversation decides, and
-`boas.txt`'s missing chapter gets its opening.
+**Checks.** The table names every verb used in the differentiating files
+(`exact.txt`, `learner.txt`, `linear.txt`, `softmax.txt`, `softmax-wide.txt`,
+`mlp.txt`, `iris.txt`); each severance is counted; every learner-facing
+severance is coached; hand-formula cross-checks stay at 1e-9.
 
-### C3. Resume the worksheet (small–medium)
+### C4/C5. The measured tail (unchanged)
+
+- **C4. The perf list (measured).** Group-aggregate pushdown for
+  high-cardinality keys; text-read micro-optimizations. The flagship query
+  is ~150 ms against a 500 ms target — this is the tail, not the fire.
+  Measure before touching.
+- **C5. Wider d2l chapters (measured).** The real-pixel files cover
+  chapters 3–4 at 600 pictures. Fuller Fashion-MNIST runs and the
+  convolutional chapters wait on the pushdown and on `mm`'s next step —
+  measured, then widened.
+
+## The pedagogy program
+
+### P6. Paper, second slice: the printed workbook (landed 26 December)
+
+**Landed.** `Web.Print` renders a Guide lesson or companion section from
+the same parsed source: a student copy with writing space (no answers)
+and an answer key that differs only by revealing each check's value,
+routed at `/print/guide/:lesson[/answers]` and
+`/print/companion/:file/:section[/answers]` and linked from the live
+pages; printed reference booklets at `/print/primer` and
+`/print/recursion`, with `@media print` hiding links and making the
+writing space deliberate. WebSpec checks every printed frame/cell value
+against its source and the student/key difference. Original brief:
+
+The print stylesheet exists and the prose pages print; the export is the
+form that turns it into something a room without screens can work from.
+
+Deliverables:
+
+- A printable view of a Guide lesson or a companion section: prose beside
+  space to write, each check line with its blank (not its answer) on the
+  student copy, and an answer key variant for the lector. Route it from
+  the Guide and the companion section page (`Print this lesson` /
+  `Print this section`), and use the same source text so a printed value
+  cannot drift from the checked file.
+- A one-page lector's guide can follow if a teacher asks for it; keep it
+  server-rendered with no new dependency and no JS required to print.
+- A printed reference primer / recursion guide booklet (they are already
+  prose pages; check they print cleanly and look deliberate on paper).
+
+**Checks.** The printed page's quoted values are exactly the frame/cell
+values in the source (WebSpec checks every one); student and answer-key
+variants differ only by the revealed answers; the print view works with
+JavaScript off; `just verify` stays green.
+
+### P8. The lector's page (landed 26 December; wishlist item 12's next slice)
+
+**Landed.** `/teach` (`Web.Teach`), linked quietly from the footer, shows
+puzzle solved/tried/tries counts, Guide checkable frames checked, saved
+worksheet sheets with cell counts and the current sheet id, and recent
+console history, with separate forms calling `resetProgress`,
+`resetGuideProgress` and `resetAllSheets` (clearing only their own area,
+never the sample tables) and links to the printed reference booklet and
+companion index. WebSpec checks the counts, each reset in isolation, and
+that the page leaves the console session untouched. Original brief:
+
+A local, single-user page for the person teaching: one place to see where
+the learner is and to start a clean session, without turning the project
+into accounts.
+
+Deliverables:
+
+- A new page (say `/teach`, linked quietly from Learn or the footer)
+  showing: puzzle progress (`_progress`: solved, tries), Guide progress
+  (`_guide_progress`: solved frames), worksheet sheets (once C3 is in;
+  before that the number of kept sheets and the note that sources do not
+  yet survive), and the current console session's recent history.
+- Separate, clearly-labelled reset controls that call the existing
+  `resetProgress`, `resetGuideProgress`, and the future sheet reset —
+  each clearing only its own state. The sample tables are never touched.
+- Links to the printed workbook (P6) and the companion index, so a lector
+  can assemble a session on paper or screen. No accounts, no network
+  sessions, no password; the token gate and tailnet rule are unchanged.
+
+**Checks.** WebSpec creates progress in each area, calls each reset in
+isolation, and asserts every other area and the sample tables survive;
+the page lists solved counts accurately; `Run` state on the page does not
+pollute the console session.
+
+### P9. The lesson library, beyond ten (first two lessons landed 26 December; small per lesson)
+
+**Landed (26 December): lessons 11 and 12.** `examples/guide/your-own-data.txt`
+(6 frames) loads the tiny fixture `examples/your-own-data.csv` with `load`,
+counts its seven days, shows the inferred dates and float prices, averages,
+selects the days above 12.0 (and turns a two-column select into a task), and
+asks a 10% price-rise what-if. `examples/guide/series-sequel.txt` (9 frames)
+checks squares, square pyramidal numbers against the `sequences` table,
+Fibonacci ratios closing on the golden ratio against 1e-9, divisor sums and
+perfect numbers under 500, and Collatz stopping times by hand and from the
+table's longest start (97 at 118 steps). `goodward lesson` checks over a
+DuckDB `:memory:` store (file-capable for `load`) and seeds the `sequences`
+table before checking, so both lessons pass the every-frame loop and
+`goodward lesson FILE`. The startup uniqueness guard holds (12 lessons, 71
+frames); WebSpec pins the lesson titles and the two new frame counts, and
+ScriptSpec checks both shipped files through the lesson checker on a
+file-capable store. The original candidates follow.
+
+The format is settled and the checks are free; content is the next
+teaching lift. The old candidates, in the order to reach for them:
+
+- **Your own data (landed)** — `load` a small CSV fixture kept in the repo
+  (dates and floats inferred), count it, average it, select the days that
+  matter, and a what-if. The prerequisite is settled: `goodward lesson`
+  checks over a file-capable DuckDB `:memory:` store, and the lesson checker
+  tests use one for the fixture; the fixture is tiny and stays in
+  `examples/your-own-data.csv`.
+- **The sequel to A series of integers (landed)** — the squares and
+  pyramidal numbers, the golden ratio as a checked limit (Fibonacci ratios
+  against 1e-9), the perfect numbers by the divisor sum, the Collatz
+  stopping times; the lesson queries the `sequences` table for the square
+  pyramidal numbers and the hailstone rows instead of repeating those
+  one-liners.
+- **A book chapter as frames** — one companion section walked as live
+  frames, the prose beside the boxes. The companion reader already covers
+  reading and checking; frames add practice and are a natural remix.
+  Lower priority than new material.
+- **Escape time** — the Mandelbrot set by a fold over pairs, drawn on the
+  grid view: a set drawn by a function, the most vivid argument that
+  simple rules make astonishing things. Waits on C2's pairs experiment;
+  the lesson itself is the demand proof.
+
+**Checks.** The every-frame loop runs and checks each frame; the page's
+quoted values are the file's own `=>`-equivalents; the lesson's number is
+explicit and unique (the startup guard holds); `goodward lesson FILE`
+passes every new file, including any that uses `load`.
+
+### C2. Complex numbers, by pairs first (experiment small; decision first)
+
+Wishlist item 13, still resequenced and still parked until the pairs
+experiment makes the demand concrete.
+
+- **Phase 1 — the experiment (small).** The pairs convention already
+  exists on the chart side. Write complex arithmetic as words over pairs
+  — add, multiply, conjugate, modulus as small lambdas — and let the
+  escape-time lesson (P9) run on exactly that. Prove the identities at
+  the tolerance the files use, and let the experiment show what is
+  awkward. This is a checked file or a Guide lesson, not a value shape.
+- **Phase 2 — the conversation.** A value shape vs a convention, literal
+  syntax, real/imag accessors, `grad` through complex: the conversation
+  decides before any evaluator syntax is added.
+- **Phase 3 — the opening.** `boas.txt`'s missing chapter 1 gets its
+  arithmetic once the convention or shape is chosen.
+
+**Checks.** Pair arithmetic identities hold; the escape-time picture's
+values match the naive formula; the lesson/file loop runs the experiment;
+no new value shape or literal syntax ships before the conversation.
+
+### C3. Resume the worksheet (landed 26 December)
+
+**Landed.** `Web.Explore` persists cells in the hidden store table
+`_sheet_cells(sheet, pos, src, touched)`, capped to the newest
+`maxSheetCount` (four) sheets, written only under the session lock. The
+session record holds one stable sheet id (`sSheet`) minted once at
+startup; `GET /explore` loads saved cells and renders them in order.
+`POST /explore/sheet` saves edits/add/remove; a successful
+`POST /explore/cell` (carrying the sheet's cells) saves under the same
+lock and a failing cell saves nothing; `POST /explore/reset` clears only
+that sheet's cells and env. The page gained **Forget this sheet** and
+the JS autosaves edits/order and attaches the cells to a run. WebSpec
+checks reload order, cap, isolation, failing cell and console
+untouched. Original brief:
 
 The sheet's session already survives a history-restored page; its
-*sources* do not survive anything. Save the cells' text against the
-sheet id in a `_`-hidden store table — capped like the sheet envs — so
-a reload resumes instead of erasing, with the same clearly-labelled
-forget-me the Guide's reset established. Read it, run it, check it —
-and now keep it.
+*sources* do not survive anything. Last iteration made the sheet one
+shared session and explicitly reset it on reload; this is the deliberate
+change of contract.
 
-**Checks.** A reload resumes the cells and their order; the cap holds;
-the reset clears only the sheet; a second sheet id is untouched.
+Deliverables:
 
-### C4. The perf list (measured, unchanged)
+- Persist the cells' text against the sheet id in a `_`-hidden store
+  table, capped like the sheet envs (at most four sheets; newest kept),
+  written only under the one lock. A reload or a return to the sheet
+  resumes the cells and their order instead of erasing them.
+- A stable sheet identity for the session (a plain cookie or the existing
+  session record — keep it small, no accounts); a clearly-labelled
+  **Forget this sheet** control clears only that sheet's saved cells and
+  env, in the pattern the Guide's reset established.
+- Keep the console untouched and the experiment route fresh: a knob move
+  still keeps nothing, a sheet cell still runs in the sheet session.
 
-Group-aggregate pushdown for high-cardinality keys; text-read
-micro-optimizations. Measured first, as always: the flagship is ~150 ms
-against a 500 ms target, so this is the tail, not the fire.
+**Checks.** A reload resumes cells and their order; the cap holds; the
+reset clears only that sheet; a second sheet id is untouched; a failing
+cell leaves the saved sheet as it was; the console session sees none of
+it.
 
-### C5. Wider d2l chapters (measured)
+### W15. Steps that explain themselves (medium–large; design sketch first)
 
-The real-pixel files cover chapters 3–4 at 600 pictures. Fuller runs and
-the convolutional chapters wait on the pushdown and on `mm`'s next
-step — measured, then widened.
+Wishlist item 15, still open. Steps are the deepest teaching surface in
+the console — the program seen as it runs — and today they are a static
+table plus a play button.
+
+Deliverables:
+
+- Clicking a step highlights the corresponding subexpression in the
+  source; playing walks the highlight with the values; each step names
+  the kernel rule that just fired (right to left, a whole right side,
+  scalar extension, a fold's step) in one honest phrase.
+- Keep the deliberate rule that what happens inside a function is not
+  listed; a design sketch comes before code. No new dependency; the
+  existing `renderResult`/`renderChart` contract stays.
+
+**Checks.** WebSpec pins the step markup/rule names for representative
+expressions; play/highlight stays responsive on the flagship expressions;
+reduced-motion yields as elsewhere.
+
+### P3 follow-up (small): the data companions in the reader
+
+The companion reader covers the nine chapter-map files. The two
+`--data` Fashion-MNIST companions (`softmax-fashion.txt`,
+`mlp-fashion.txt`) still live only in `goodward check --data`. When
+`fashion` is in the store, they can join the reader's file list with
+their sections and checks; when it is absent, the page says
+`just fetch-fashion` instead of failing — the same pending/refusal the
+real-pixel tests already use. Cheap, honest, and it completes the reader's
+coverage.
+
+**Checks.** Without the table the page names the fetch recipe; with the
+table the sections parse and a sample check runs; WebSpec follows the
+existing pending-when-absent pattern.
 
 ## Deliberately not
 
-- **Accounts and multi-user.** The stated non-goal stands; the token
-  gate and the tailnet are the whole of the story.
-- **A new build step or web dependency.** Server-rendered, one JS file,
-  no framework — the CSP says so in writing.
+- **Accounts and multi-user.** The stated non-goal stands; the token gate
+  and the tailnet are the whole of the story.
+- **A new build step or web dependency.** Server-rendered, one JS file, no
+  framework — the CSP says so in writing.
 - **Generated puzzles before the translation use is served** (item 14).
 - **A complex value shape before the pairs experiment proves demand**
   (item 13's conversation comes after C2's experiment, not before).
 - **A smarter chat about errors** — the coach grows by lesson-proven
   branches only, one honest sentence each; it is not a chatbot.
+- **One grand reset that empties tables and progress together.** Resets
+  stay separate and named — puzzle progress, guide ticks, sheet cells,
+  sample tables — and a test proves each touches only its own state.
+- **Persisted worksheet environments across restarts.** C3 keeps the
+  cells' *sources*; environments are rebuilt by running them, in the
+  session, under the one lock.
 
 ## How to pick
 
-- Want the biggest teaching win for an hour: another lesson file (P1) —
-  the checks are free.
-- Want the learner's data to feel real: P2 (the series table) or the
-  CSV lesson.
-- Want to unblock the books: P3 (the reader, now landed) or C2 (complex,
-  by pairs).
-- Want the mathematics to stay honest at scale: C1 (the audit).
-- Want a friend to author without any of this toolchain: P4 (the
-  author's tool, now landed).
+- **Want the mathematics to stay honest at scale:** C1 (the audit) —
+  highest leverage, one clear table and checked severances.
+- **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the
+  lector's page).
+- **Want a learner to keep a session:** C3 (resume the worksheet).
+- **Want new teaching content:** P9 (Your own data or the series sequel)
+  — the format and checks are free; or C2 phase 1 for the complex
+  experiment.
+- **Want the console's deepest surface to teach more:** W15 (steps that
+  explain themselves).
+- **Want the tail:** C4/C5, measured first.
 
 ## Ground rules (unchanged)
 

@@ -8,10 +8,10 @@ that spirit. Much of this list has since been built (headings marked);
 the forward view that grows from it — pedagogy and computation together —
 lives in `docs/roadmap.md`.
 
-Most of this is unbuilt. Three entries landed the day after this list was
-written — the word panel (1), error coaching (2), and the console's empty
-state and shareable line (3) — and the print stylesheet that is item 12's
-first slice; what landed is recorded in `docs/handoff.md`. Each entry still
+Most of this original list is built now — the headings say what has
+landed, and `docs/handoff.md` has the record. The next iteration's
+prioritized, checkable forward view is `docs/roadmap.md`; the short
+next-wishlist below picks the wishes it carries. Each original entry still
 says what it is, why it helps, a shape it could take, the files and checks
 it would touch, and a rough size.
 Sizes are small (an evening), medium (a day or two), large (a week or a
@@ -38,23 +38,64 @@ The project's habits apply to anything built from this list:
 ## What already exists (so we don't rebuild it)
 
 - **Console** (`/console`): right-to-left language, live preview, scrubbable
-  numbers, steps that play, charts, examples list, glyph table, history.
+  numbers, steps that play, charts, examples list, glyph table, Words
+  panel, error coaching, history, first-step invitation, shareable line.
 - **Quick start** (`/start`): static walkthrough of one program, pieces
   open in the console.
-- **Guide** (`/guide`): 5 lessons, 21 frames, editable code, live preview,
-  value checks, hints, what-to-notice, next links, fresh-session runs.
+- **Primer and Recursion guide** (`/primer`, `/recursion`): the grammar and
+  corner cases, and the SICP/Scheme-to-Goodward loop translation; every
+  example a console link and checked by WebSpec.
+- **Guide** (`/guide`): twelve lessons, all text files in `examples/guide/`,
+  editable code, live preview, value checks, hints, what-to-notice, next
+  links, fresh-session runs, progress ticks and reset.
 - **Books** (`/books`): chapter map from TLL / d2l chapters to companion
-  file sections and runnable lines, plus the nudge/derive prose.
+  file sections and runnable lines, plus `/companion/<file>/<section>`
+  live section pages with prose, ordered definitions and check cells.
 - **Learn** (`/learn`): 51 checked puzzles in seven chapters, gated per
-  chapter, progress persisted in the `_progress` table.
+  chapter, progress persisted in `_progress`; second-hint ladder, chapter
+  recap and variation, reset, and `?teacher=1` mode.
+- **Explore** (`/explore`): experiments with named knobs, and a worksheet
+  whose sheet is one shared session.
+- **Tables** (`/tables`): sample `trades`, `syms`, `auctions`, plus the
+  `sequences` table seeded by the language's own one-liners.
+- **Author's tool**: `goodward lesson FILE` checks a lesson file without
+  the test suite.
 - **Companion files** (`examples/*.txt`): learner, linear, softmax,
   softmax-wide, mlp, iris, exact, gann, boas — all run under `goodward check`
   and in ScriptSpec.
 
+## Next wishlist (iteration 2)
+
+The next iteration's order, sizes and checks live in `docs/roadmap.md`;
+these are the learner-facing wishes it carries:
+
+- **The printed workbook** (P6, landed 26 December) — a printable lesson
+  or companion section with room to write, student and lector copies, and
+  a clean printed reference booklet.
+- **The lector's page** (P8, landed 26 December) — one local, single-user
+  view of puzzle progress, guide ticks and recent console history, with
+  separate resets and links to print the day's material.
+- **Your own data, as a lesson** (P9 — landed 26 December) — lesson 11 loads
+  `examples/your-own-data.csv` with a file-capable lesson checker, then
+  counts, averages, selects and asks a what-if.
+- **The series sequel lesson** (P9 — landed 26 December) — lesson 12 covers
+  squares and pyramidal numbers, the golden ratio as a checked limit,
+  perfect numbers and Collatz stopping times, querying the `sequences`
+  table where it helps.
+- **A worksheet that keeps its cells** (C3, landed 26 December) — reload
+  or come back and the cells and order are still there; a clearly-labelled
+  forget for that sheet only.
+- **Complex numbers, by pairs first** (C2) — the pair-arithmetic
+  experiment and escape-time lesson that earn the design conversation.
+- **Steps that explain themselves** (W15) — clicking a step lights up the
+  source and names the rule that fired.
+- **The data companions in the reader** (P3 follow-up) — the two
+  Fashion-MNIST files join the reader when `fashion` is fetched, and say
+  how to fetch it when not.
+
 ## Suggested order
 
-If two people have a weekend, these four are independent and give the
-biggest jump in exploration:
+The first iteration's suggested order — all four landed — was:
 
 1. **The word panel** (small) — make the language explorable from inside the
    console.
@@ -64,8 +105,8 @@ biggest jump in exploration:
 4. **A worksheet / notebook console** (medium–large) — the clearest path to
    "a console for educational exploration".
 
-Then, once those settle: Guide progress, book sections as live frames, and
-the rest below.
+Then, once those settled: Guide progress, book sections as live frames, and
+the rest below. The next order is the one in `docs/roadmap.md`.
 
 ---
 
@@ -440,7 +481,7 @@ lets a learner meet the traps deliberately.
 **Size.** Small–medium, and mostly content in `Web/Guide.hs` (or guide
 files after item 8). A nice companion to item 7.
 
-### 12. A teaching dashboard / classroom mode (the print stylesheet, its first slice, landed 26 December)
+### 12. A teaching dashboard / classroom mode (the print stylesheet, its first slice, landed 26 December; iteration 2: printed workbook P6 and lector's page P8)
 
 **What.** A local, single-user "teacher" view that lists current puzzle
 progress, guide progress, and recent console history, with a reset; or a
@@ -455,7 +496,7 @@ Guide/Quick start is probably the best first slice.
 
 **Size.** Medium; avoid turning it into accounts.
 
-### 13. Complex numbers (Boas chapter 1)
+### 13. Complex numbers (Boas chapter 1) — iteration 2: pairs experiment C2 first
 
 **What.** A value shape for complex numbers (or a two-column convention
 with words over it), enough to write Boas chapter 1's arithmetic and
@@ -485,7 +526,7 @@ seed on an existing puzzle rather than a full generator.
 
 **Size.** Medium–large.
 
-### 15. Steps that explain themselves
+### 15. Steps that explain themselves (iteration 2: W15)
 
 **What.** Make the existing Steps table more explorable: clicking a step
 highlights the corresponding subexpression in the source; dragging/playing

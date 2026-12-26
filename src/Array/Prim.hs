@@ -18,6 +18,7 @@ module Array.Prim (
     hasDual,
     severR,
     severCount,
+    severCounts,
     stripDuals,
     mkDualV,
     cmpCols,
@@ -520,6 +521,7 @@ reverseValue v = let n = countValue v in Right (if isAtom v then v else gatherVa
 
 firstValue :: Value -> R Value
 firstValue v = case v of
+    VDual _ -> indexValue v (VInt 0)
     VVec _ -> indexValue v (VInt 0)
     VList _ -> indexValue v (VInt 0)
     VDict _ x -> firstValue x
@@ -746,7 +748,7 @@ transValue x
     | VDual d <- x = do
         primal <- transValue (dPrimal d)
         Right (mkDualV primal [Back (Just d) [STrans]])
-    | hasDual x = severStrip x >>= transValue
+    | hasDual x = severStrip "trans" x >>= transValue
 transValue x = case x of
     VList rows
         | null rows -> Right (VList V.empty)
@@ -1331,23 +1333,28 @@ topological order for the backward walk.
 dualSerial :: IORef Int
 dualSerial = unsafePerformIO (newIORef 0)
 
--- | How many duals have reached a kernel with no slope through it.
+-- | How many duals have reached each kernel with no slope through it.
 {-# NOINLINE dualSeverCount #-}
-dualSeverCount :: IORef Int
-dualSeverCount = unsafePerformIO (newIORef 0)
+dualSeverCount :: IORef (M.Map Text Int)
+dualSeverCount = unsafePerformIO (newIORef M.empty)
 
 {- | Note a severing: the chain through that kernel is not represented.
-A function of one argument, so every call builds and runs its own
-action — a CAF here would be evaluated once and shared, counting only
+The verb is kept, so the evaluator can tell a learner which word broke
+the chain. A function of one argument, so every call builds and runs its
+own action — a CAF here would be evaluated once and shared, counting only
 the first severing in the whole process.
 -}
 {-# NOINLINE severR #-}
-severR :: () -> R ()
-severR () = unsafePerformIO (modifyIORef' dualSeverCount (+ 1)) `seq` Right ()
+severR :: Text -> R ()
+severR verb = unsafePerformIO (modifyIORef' dualSeverCount (M.insertWith (+) verb 1)) `seq` Right ()
 
 -- | Read the sever count.
 severCount :: IO Int
-severCount = readIORef dualSeverCount
+severCount = sum . M.elems <$> readIORef dualSeverCount
+
+-- | Read how many severings each verb has caused, for one audit window.
+severCounts :: IO (M.Map Text Int)
+severCounts = readIORef dualSeverCount
 
 {- | Serials for duals, in the order they are made; the order is also a
 topological order for the backward walk. The action depends on the
@@ -1385,8 +1392,8 @@ hasDual = \case
 {- | A dual with its chain severed and stripped: what a structural kernel
 that cannot carry a gradient hands back, loudly counted.
 -}
-severStrip :: Value -> R Value
-severStrip v = severR () `seq` Right (stripDuals v)
+severStrip :: Text -> Value -> R Value
+severStrip verb v = severR verb `seq` Right (stripDuals v)
 
 -- | Item n of a plain value, the way @ indexes: null where there is none.
 itemAt :: Value -> Int -> Value
@@ -1405,17 +1412,17 @@ dualAt d i = case i of
         | n >= 0 && n < fromIntegral (countValue (dPrimal d)) -> itemD (fromIntegral n)
         | otherwise -> do
             p <- indexValue (dPrimal d) i
-            severR () `seq` Right p
+            severR "@" `seq` Right p
     VVec (CInt ns) ->
         if U.all (\k -> k >= 0 && fromIntegral k < countValue (dPrimal d) :: Bool) ns
             then Right (mkList (map (runItem . fromIntegral) (U.toList ns)))
             else do
                 p <- indexValue (dPrimal d) i
-                severR () `seq` Right p
+                severR "@" `seq` Right p
     VList is -> mkList <$> mapM (dualAt d) (V.toList is)
     _ -> do
         p <- indexValue (dPrimal d) i
-        severR () `seq` Right p
+        severR "@" `seq` Right p
   where
     itemD n = Right (runItem n)
     runItem n = let w = dPrimal d in mkDualV (itemAt w n) [Back (Just d) [SRow n w]]
@@ -1488,7 +1495,7 @@ dual1 verb k d = do
         Just ops -> Right (mkDualV primal [Back (Just d) ops])
         Nothing
             | detach1 verb -> Right primal
-            | otherwise -> severR () `seq` Right primal
+            | otherwise -> severR verb `seq` Right primal
 
 {- | A dual on one side of a dyadic kernel. Both sides may be duals; a
 plain side contributes no edge.
@@ -1502,7 +1509,7 @@ dual2 verb k x y = do
     case shares of
         Nothing
             | detach2 verb -> Right primal
-            | otherwise -> severR () `seq` Right primal
+            | otherwise -> severR verb `seq` Right primal
         Just (sxp, syp) -> do
             bx <- backOf x sxp primal
             by <- backOf y syp primal
@@ -1597,12 +1604,13 @@ diff2 verb x y = case verb of
         pl <- mulV p lx
         both [SDiv x, SMul yp] [SMul pl]
     "xlog" -> do
+        -- x y is log y / log x: d/dx = -log y / (x (log x)^2),
+        -- d/dy = 1 / (y log x), where y is the argument and x the base
         ly <- logV y
-        ly2 <- mulV ly ly
-        yl2 <- mulV y ly2
         lx <- logV x
-        xly <- mulV x ly
-        both [SDiv xly] [SDiv yl2, SDiv lx, SNeg]
+        lx2 <- mulV lx lx
+        xl2 <- mulV x lx2
+        both [SMul ly, SNeg, SDiv xl2] [SDiv y, SDiv lx]
     _ -> Right Nothing
   where
     both a b = Right (Just (a, b))

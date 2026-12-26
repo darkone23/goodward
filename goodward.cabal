@@ -12,6 +12,7 @@ extra-source-files: assets/theme.css
                     spec/*.txt
                     examples/*.txt
                     examples/guide/*.txt
+                    examples/your-own-data.csv
 
 common shared
   default-language:   GHC2021
@@ -56,9 +57,11 @@ library
     Web.LessonFile
     Web.Pages
     Web.Primer
+    Web.Print
     Web.Recursion
     Web.Render
     Web.Server
+    Web.Teach
   other-modules:   Paths_goodward
   autogen-modules: Paths_goodward
   build-depends:
@@ -104,6 +107,7 @@ test-suite spec
   main-is:        Spec.hs
   other-modules:
     EvalSpec
+    ExactSpec
     Helpers
     ParseSpec
     PuzzlesSpec

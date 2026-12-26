@@ -7,6 +7,7 @@ invented.
 -}
 module Array.Sample (
     ensureSampleData,
+    ensureSequencesData,
     resetSampleData,
     importMovies,
     importImages,
@@ -266,7 +267,12 @@ ensureSampleData h = do
         -- a table kept from an earlier version, with other columns, is replaced
         present <- storeSchema store name
         unless (fmap (map fst) present == Just (tableCols table)) (void (storeSave store name table))
-    presentSeq <- storeSchema store "sequences"
+    ensureSequencesData h
+
+-- | Create the @sequences@ table when it is missing or has another schema.
+ensureSequencesData :: StoreHandle -> IO ()
+ensureSequencesData h = do
+    presentSeq <- storeSchema (duckStore h) "sequences"
     unless (presentSeq == Just [("name", TText), ("idx", TInt), ("value", TInt)]) (saveSequences h)
 
 -- | Recreate every sample table from the fixed seed.

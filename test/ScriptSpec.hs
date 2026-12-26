@@ -2,6 +2,7 @@ module ScriptSpec (spec) where
 
 import Array.Error
 import Array.Lang
+import Array.Sample (ensureSequencesData)
 import Array.Script
 import Array.Store.Api (StoreApi (..))
 import Array.Store.DuckDB (closeStore, duckStore, openStore)
@@ -196,6 +197,27 @@ spec = do
             s <- checkLessons store "examples/guide/derivatives.txt" src
             lsLessons s `shouldBe` 1
             lsFrames s `shouldBe` 7
+            lsFailures s `shouldBe` []
+        it "checks a shipped lesson that loads a CSV fixture" $ do
+            h <- openStore ":memory:"
+            src <- TIO.readFile "examples/guide/your-own-data.txt"
+            s <-
+                checkLessons (duckStore h) "examples/guide/your-own-data.txt" src
+                    `finally` closeStore h
+            lsLessons s `shouldBe` 1
+            lsFrames s `shouldBe` 6
+            lsFailures s `shouldBe` []
+        it "checks a shipped lesson that queries the sequences table" $ do
+            h <- openStore ":memory:"
+            src <- TIO.readFile "examples/guide/series-sequel.txt"
+            s <-
+                ( do
+                    ensureSequencesData h
+                    checkLessons (duckStore h) "examples/guide/series-sequel.txt" src
+                )
+                    `finally` closeStore h
+            lsLessons s `shouldBe` 1
+            lsFrames s `shouldBe` 9
             lsFailures s `shouldBe` []
         it "fails a malformed file naming the file, line and reason" $ do
             s <- check "hello there\n"

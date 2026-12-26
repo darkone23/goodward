@@ -28,17 +28,28 @@ module Web.Explore (
     exploreView,
     experimentCard,
     cell,
+    maxSheetCount,
+    loadSheetCells,
+    saveSheetCells,
+    forgetSheet,
+    resetAllSheets,
+    loadSheetSummaries,
 ) where
 
 import Array.Error (EvalError)
+import Array.Store.DuckDB (Param (..), StoreHandle, queryTable, runSql)
+import Array.Types (Column (..), Table (..))
 import Array.Value (Value)
 import Control.Monad (forM_)
+import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Vector qualified as V
+import Data.Vector.Unboxed qualified as U
 import Lucid
 import Lucid.Base (makeAttributes)
 import Web.Pages (hx)
-import Web.Render (renderErrorCard, renderResultScoped)
+import Web.Render (renderErrorCard, renderResultScopedWithNotes)
 
 -- | An HTML attribute, the way the pages write them.
 attr' :: Text -> Text -> Attributes
@@ -150,17 +161,89 @@ experiments =
         ]
     ]
 
+-- Worksheet persistence ------------------------------------------------------
+-- The cells' text lives against the sheet id in a hidden store table, in
+-- the same pattern as _progress and _guide_progress. At most maxSheetCount
+-- sheets are kept, newest first; every write happens under the session lock
+-- the server holds around its store work.
+
+maxSheetCount :: Int
+maxSheetCount = 4
+
+ensureSheetCellsTable :: StoreHandle -> IO ()
+ensureSheetCellsTable h =
+    runSql h "CREATE TABLE IF NOT EXISTS _sheet_cells(sheet VARCHAR, pos BIGINT, src VARCHAR, touched BIGINT, PRIMARY KEY (sheet, pos))" []
+
+-- | The saved cells of one sheet, in their order; empty when nothing is saved.
+loadSheetCells :: StoreHandle -> Text -> IO [Text]
+loadSheetCells h sheet = do
+    ensureSheetCellsTable h
+    Table cs <- queryTable h "SELECT src FROM _sheet_cells WHERE sheet = ? ORDER BY pos" [PText sheet]
+    pure $ case lookup "src" cs of
+        Just (CText v) -> V.toList v
+        _ -> []
+
+{- | Save a sheet's cells in order, touching it as newest, and keep only the
+newest maxSheetCount sheets.
+-}
+saveSheetCells :: StoreHandle -> Text -> [Text] -> IO ()
+saveSheetCells h sheet cells = do
+    ensureSheetCellsTable h
+    Table cs <- queryTable h "SELECT COALESCE(max(touched), 0) AS m FROM _sheet_cells" []
+    let next = case lookup "m" cs of
+            Just (CInt v) | not (U.null v) -> U.head v + 1
+            _ -> 1
+    runSql h "DELETE FROM _sheet_cells WHERE sheet = ?" [PText sheet]
+    forM_ (zip [0 :: Int64 ..] cells) $ \(i, src) ->
+        runSql
+            h
+            "INSERT INTO _sheet_cells(sheet, pos, src, touched) VALUES (?, ?, ?, ?)"
+            [PText sheet, PInt i, PText src, PInt next]
+    capSheets h
+
+-- | Keep the newest published sheets only.
+capSheets :: StoreHandle -> IO ()
+capSheets h = do
+    Table cs <- queryTable h "SELECT sheet FROM _sheet_cells GROUP BY sheet ORDER BY max(touched) DESC" []
+    let sheets = case lookup "sheet" cs of
+            Just (CText v) -> V.toList v
+            _ -> []
+    forM_ (drop maxSheetCount sheets) $ \old ->
+        runSql h "DELETE FROM _sheet_cells WHERE sheet = ?" [PText old]
+
+-- | Forget one sheet's cells; another sheet and the sample tables are untouched.
+forgetSheet :: StoreHandle -> Text -> IO ()
+forgetSheet h sheet = do
+    ensureSheetCellsTable h
+    runSql h "DELETE FROM _sheet_cells WHERE sheet = ?" [PText sheet]
+
+-- | The lector's sheet reset: forget every saved sheet's cells.
+resetAllSheets :: StoreHandle -> IO ()
+resetAllSheets h = do
+    ensureSheetCellsTable h
+    runSql h "DELETE FROM _sheet_cells" []
+
+-- | Saved sheets with their cell counts, newest first.
+loadSheetSummaries :: StoreHandle -> IO [(Text, Int)]
+loadSheetSummaries h = do
+    ensureSheetCellsTable h
+    Table cs <- queryTable h "SELECT sheet, count(*) AS n FROM _sheet_cells GROUP BY sheet ORDER BY max(touched) DESC" []
+    pure $ case (lookup "sheet" cs, lookup "n" cs) of
+        (Just (CText ss), Just (CInt ns)) ->
+            zip (V.toList ss) (map fromIntegral (U.toList ns))
+        _ -> []
+
 {- | The page: an invitation, the experiments (each with the line it runs,
 shown so the knobs can be read against it), and the worksheet beneath. The
-visit's sheet id rides in every cell, hidden — the page minted it, and a
-fresh page mints a fresh sheet.
+session's stable sheet id rides in every cell, hidden; saved cells resume
+on a reload, and a fresh sheet starts with the starter cells.
 -}
-exploreView :: Text -> [(Experiment, Either EvalError (Value, Double, [(Text, Value)]))] -> Html ()
-exploreView sheetId cards = do
+exploreView :: Text -> [(Experiment, Either EvalError (Value, Double, [(Text, Value)], [Text]))] -> [Text] -> Html ()
+exploreView sheetId cards savedCells = do
     div_ [class_ "prose-column mb-6"] $ do
         h2_ [class_ "text-xl font-medium text-gray-900"] "Explore"
         p_ [class_ "text-sm text-gray-700 mt-2"] "A page for playing with ideas. The experiments below are working lines with named knobs — move one and the answer is redrawn. Beneath them, the worksheet keeps every attempt you run side by side, so three what-ifs can sit together and be compared."
-        p_ [class_ "text-sm text-gray-700 mt-2"] "The sheet is one session, the way a script is: a name one cell defines, the cells after it can use — what a cell sees is what has run so far. It is the page's own session; the console sees none of it, and a fresh visit starts a fresh sheet. What is worth keeping can be saved as a script, which runs the same way."
+        p_ [class_ "text-sm text-gray-700 mt-2"] "The sheet is one session, the way a script is: a name one cell defines, the cells after it can use — what a cell sees is what has run so far. It is the page's own session; the console sees none of it. A sheet keeps its cells across a reload, and Forget this sheet clears only this sheet's cells and names."
     h2_ [class_ "text-lg font-light text-gray-500 mb-3"] "Experiments"
     div_ [class_ "card-grid mb-8"] $ forM_ cards experimentCard
     div_ [class_ "flex items-center mb-3"] $ do
@@ -174,19 +257,30 @@ exploreView sheetId cards = do
                 , class_ "text-gray-500 hover:text-gray-900 hover:underline"
                 ]
                 "Save as script"
-    div_ [id_ "sheet", attr' "data-cell-count" (T.pack (show (length starterCells :: Int)))] $
-        forM_ starterCells (uncurry (cell sheetId))
+            form_
+                [ hx "post" "/explore/reset"
+                , hx "target" "#view"
+                , hx "swap" "innerHTML"
+                , title_ "Forgets this sheet's cells and names. Other sheets and the sample tables are untouched."
+                ]
+                $ do
+                    input_ [type_ "hidden", name_ "sheet", value_ sheetId]
+                    button_ [type_ "submit", class_ "text-xs text-gray-400 hover:text-bad-500 hover:underline"] "Forget this sheet"
+    let shown = if null savedCells then starterCells else savedCells
+    div_ [id_ "sheet", attr' "data-sheet" sheetId, attr' "data-cell-count" (T.pack (show (length shown :: Int)))] $
+        forM_ (zipWith (\i src -> (scopeOf i, src)) [1 :: Int ..] shown) (uncurry (cell sheetId))
     template_ [id_ "cell-template"] (cell sheetId "@@CELL@@" "")
   where
+    scopeOf i = "c" <> T.pack (show i)
     starterCells =
-        [ ("c1", T.intercalate "\n" ["/ The sheet is one session: a name a cell defines, the cells after it can use.", "o: {[x] +/x*x}", "o 3 4.0"])
-        , ("c2", "")
+        [ T.intercalate "\n" ["/ The sheet is one session: a name a cell defines, the cells after it can use.", "o: {[x] +/x*x}", "o 3 4.0"]
+        , ""
         ]
 
 {- | One experiment card: the knobs, the line they rewrite, and the answer,
 run at the defaults before the page was sent.
 -}
-experimentCard :: (Experiment, Either EvalError (Value, Double, [(Text, Value)])) -> Html ()
+experimentCard :: (Experiment, Either EvalError (Value, Double, [(Text, Value)], [Text])) -> Html ()
 experimentCard (x, outcome) =
     div_
         [ class_ "experiment"
@@ -200,7 +294,7 @@ experimentCard (x, outcome) =
             p_ [class_ "mono text-xs text-gray-500 mt-3 value-wrap"] (toHtml (fillKnobs x))
             div_ [class_ "cell-result mt-3"] $ case outcome of
                 Left e -> renderErrorCard (fillKnobs x) e
-                Right (v, ms, steps) -> renderResultScoped (xId x) v ms steps
+                Right (v, ms, steps, notes) -> renderResultScopedWithNotes (xId x) v ms steps notes
 
 -- | One knob: its name, a slider, and the value as it stands.
 knob :: Knob -> Html ()

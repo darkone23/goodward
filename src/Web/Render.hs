@@ -1,7 +1,9 @@
 -- | Values as HTML, and the data for a chart when a value suits one.
 module Web.Render (
     renderResult,
+    renderResultWithNotes,
     renderResultScoped,
+    renderResultScopedWithNotes,
     scopedId,
     renderErrorCard,
     renderPreviewCard,
@@ -85,13 +87,20 @@ long it took.
 renderResult :: Value -> Double -> [(Text, Value)] -> Html ()
 renderResult = renderResultScoped ""
 
+-- | The same, and also the quiet teaching notes the evaluation left.
+renderResultWithNotes :: Value -> Double -> [(Text, Value)] -> [Text] -> Html ()
+renderResultWithNotes = renderResultScopedWithNotes ""
+
 {- | The same, in a scope: every element id the fragment carries is
 suffixed, so a page can hold several results — a worksheet's cells, the
 experiments' cards — each with its own chart and its own steps that play.
 The empty scope is the console's own.
 -}
 renderResultScoped :: Text -> Value -> Double -> [(Text, Value)] -> Html ()
-renderResultScoped scope v ms steps =
+renderResultScoped scope v ms steps = renderResultScopedWithNotes scope v ms steps []
+
+renderResultScopedWithNotes :: Text -> Value -> Double -> [(Text, Value)] -> [Text] -> Html ()
+renderResultScopedWithNotes scope v ms steps notes =
     div_ ([class_ "bg-white rounded-lg shadow p-4", attr "data-scope" scope] <> [id_ ("result" <> scope) | not (T.null scope)]) $ do
         valueHtml v
         forM_ (chartFor v) $ \c -> do
@@ -100,6 +109,8 @@ renderResultScoped scope v ms steps =
             script_ [id_ (scopedId "chart-data" scope), type_ "application/json"] (jsonForScript (chartJson c))
             script_ ("renderChart('" <> scopedId "chart" scope <> "', '" <> scopedId "chart-data" scope <> "');" :: Text)
         p_ [class_ "text-xs text-gray-500 mt-3"] (toHtml (shapeLine v <> " · " <> T.pack (show (round ms :: Int)) <> " ms"))
+        forM_ notes $ \n ->
+            div_ [class_ "coach-note mt-3 border-t border-gray-100 pt-3 text-sm text-gray-700"] (p_ (codeSpans n))
         stepsHtml scope steps
 
 {- | An element id inside a scope: @chart@ and scope @c3@ give
