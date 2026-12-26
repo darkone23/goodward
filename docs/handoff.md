@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (423 test examples, 232 conformance checks), `grad` is
+proves all of it (426 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page,
@@ -24,6 +24,28 @@ and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the teaching surfaces are described in
 `docs/teaching.md`.
+
+## The minus rule checked against q (26 December)
+
+A review of whitespace sensitivity kept the established q rule rather than
+inventing a new dialect:
+
+- **The rule is q's.** A minus immediately before digits is part of a
+  negative constant, except directly after a name, a constant, `)` or `]`
+  with no space between, when it is subtraction. So `3.5 -1` is a list,
+  `x -1` applies `x` to `-1`, and `3.5-1`, `x-1`, `x - 1`, `(a+b)- 1`
+  subtract; `- 5` is monadic negate (same value as `-5`); there is no
+  signed plus and `+` alone has no meaning, so `+5` and `+ 5` both say
+  `nyi`. `ParseSpec`, `EvalSpec` and `spec/conformance.txt` now pin every
+  canonical q example, and `docs/design.md`, `README.md`,
+  `docs/teaching.md` and `/primer` state the rule precisely.
+- **The real whitespace bug fixed was tangential:** `literalRun` separated
+  vector literals only with the space character, so `1\t2\t3` fell through
+  to application and silently gave `1`. It now accepts any whitespace, like
+  `sc`, pinned by `ParseSpec` and `EvalSpec`.
+- **The coach explains `+`.** `+5` gets one sentence: `+` is the add verb,
+  not a sign; positive numbers need no sign, while `-` before digits makes
+  a negative number.
 
 ## The printed workbook, the lector's page, and a sheet that keeps its cells (26 December)
 
@@ -63,7 +85,7 @@ Three more of iteration 2's items landed together:
   failing cell and console untouched.
 - Docs: README, `docs/roadmap.md` (P6, P8, C3 marked landed),
   `docs/wishlist.md` headings, this handoff. `just verify` is green at
-  **423 tests** (232 conformance, 22 example, 17 Euler).
+  **426 tests** (243 conformance, 22 example, 17 Euler).
 
 ## The exact-chain audit (26 December, iteration 2's C1)
 

@@ -31,6 +31,8 @@ spec = do
         "(2*3)+4" `parses` EDyad (EDyad (lit 2) (v "*") (lit 3)) (v "+") (lit 4)
     it "numbers side by side are one vector" $
         "1 2 3" `parses` ELit (VVec (CInt (U.fromList [1, 2, 3])))
+    it "any whitespace separates the items of a literal vector" $
+        "1\t2\t3" `parses` ELit (VVec (CInt (U.fromList [1, 2, 3])))
     it "a verb first is monadic" $
         "#1 2 3" `parses` EMonad (v "#") (ELit (VVec (CInt (U.fromList [1, 2, 3]))))
     it "a verb under an adverb" $
@@ -46,12 +48,19 @@ spec = do
         "{x+y}[1;2]" `parses` ECall (ELambda ["x", "y"] (EDyad (v "x") (v "+") (v "y"))) [lit 1, lit 2]
     it "a lambda's parameters do not come from a query's column names" $
         "{select y from t}" `parses` ELambda ["x"] (EQuery (Query Select [(Nothing, v "y")] [] (v "t") []))
-    it "a minus before a digit, after a space, is a negative number" $ do
+    it "follows q's spacing rule for negative constants" $ do
         "abs -3 2" `parses` EMonad (v "abs") (ELit (VVec (CInt (U.fromList [-3, 2]))))
+        "-5" `parses` ELit (VInt (-5))
+        "- 5" `parses` EMonad (v "-") (lit 5)
         "x -1" `parses` EMonad (v "x") (lit (-1))
         "x - 1" `parses` EDyad (v "x") (v "-") (lit 1)
         "x-1" `parses` EDyad (v "x") (v "-") (lit 1)
+        "x- 1" `parses` EDyad (v "x") (v "-") (lit 1)
         "(x) -y" `parses` EDyad (v "x") (v "-") (v "y")
+        "3.5 -1" `parses` ELit (VVec (CFloat (U.fromList [3.5, -1.0])))
+        "3.5-1" `parses` EDyad (ELit (VFloat 3.5)) (v "-") (lit 1)
+        "(1+2)- 1" `parses` EDyad (EDyad (lit 1) (v "+") (lit 2)) (v "-") (lit 1)
+        "x[1]-1" `parses` EDyad (ECall (v "x") [lit 1]) (v "-") (lit 1)
     it "a function can name its parameters" $
         "{[a;b] a+b}" `parses` ELambda ["a", "b"] (EDyad (v "a") (v "+") (v "b"))
     it "statements in a function are separated by semicolons" $

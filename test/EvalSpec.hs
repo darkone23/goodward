@@ -28,6 +28,21 @@ spec = do
         it "an atom extends to a vector" $ "1 2 3+10" `shouldEvalTo` "11 12 13"
         it "division is always a float" $ "7%2" `shouldEvalTo` "3.5"
         it "a negative literal" $ "-1 2" `shouldEvalTo` "(0-1),2"
+        it "follows q's spacing rule for negative constants" $ do
+            "-5" `shouldEvalTo` "-5"
+            "- 5" `shouldEvalTo` "-5"
+            "+5" `shouldFailWith` NyiErr
+            "+ 5" `shouldFailWith` NyiErr
+            "3.5-1" `shouldEvalTo` "2.5"
+            "3.5 - 1" `shouldEvalTo` "2.5"
+            "3.5 -1" `shouldEvalTo` "3.5 -1"
+            "1 2 -3 4 -5" `shouldEvalTo` "1 2 -3 4 -5"
+            "1 2 - 3 4 -5" `shouldFailWith` LengthErr
+            "(1+2)- 1" `shouldEvalTo` "2"
+            "x: 10 20; x-1" `shouldEvalTo` "9 19"
+            "x: 10 20; x - 1" `shouldEvalTo` "9 19"
+            "x: 10 20; x[1]-1" `shouldEvalTo` "19"
+            "1\t2\t3" `shouldEvalTo` "1 2 3"
 
     describe "kernel glyphs, alone and between" $ do
         it "# counts and takes" $ do

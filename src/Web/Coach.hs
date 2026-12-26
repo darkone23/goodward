@@ -37,6 +37,7 @@ coach src e = case errKind e of
     TypeErr -> typed (errMessage e)
     LimitErr -> limits (errMessage e)
     ParseErr -> parseTrap src
+    NyiErr -> nyi (errMessage e)
     _ -> Nothing
 
 -- The words the evaluator knows: the primitives, and the prelude's names.
@@ -190,6 +191,16 @@ typed msg
             ( Advice
                 "After a word, a minus before anything at all subtracts: `exp -x` is `exp` less `x`. To negate first, use the word `neg`: `exp neg x`."
                 (Just "exp neg 1.0")
+            )
+    | otherwise = Nothing
+
+nyi :: Text -> Maybe Advice
+nyi msg
+    | "+: no meaning with one argument" `T.isPrefixOf` msg =
+        Just
+            ( Advice
+                "`+` is the add verb, not a sign: positive numbers need no sign, while a negative number is written with `-` directly before it, as `-5`."
+                (Just "-5")
             )
     | otherwise = Nothing
 

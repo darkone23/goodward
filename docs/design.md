@@ -88,6 +88,13 @@ grammar, not a PEG engine: the term/verb shapes follow ksimple, `try` is
 kept to the few lookaheads that need it, and `ParseSpec` plus the
 conformance file pin every shape. Keeping it an explicit combinator
 grammar is the deliberate choice; a typed-PEG dependency is not planned.
+Its one deliberate whitespace rule is q's for negative constants: a minus
+immediately before digits is part of a negative number, except directly
+after a name, constant, `)` or `]` (then it subtracts) — so `3.5 -1` is a
+list and `x -1` applies `x` to `-1`, while `x-1`, `x - 1` and
+`(a+b)- 1` subtract. The canonical examples are pinned in `ParseSpec`,
+`EvalSpec` and `spec/conformance.txt`; the parser has no signed positive
+literal and `+` has no monadic meaning, also as in q.
 
 Evaluation is right to left, and no verb binds tighter than another:
 `2*3+4` is 14.

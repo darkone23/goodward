@@ -152,9 +152,12 @@ dyadVerb st = do
     -- a verb followed at once by a bracket is being called, as in ?[a;b;c], not standing between two things
     (adverbs =<< (symbolVerb st <|> word)) <* notFollowedBy (char '[') <* sc
   where
-    -- As in q: a minus straight before a digit, with a space in front of
-    -- it, starts a number. So @abs -3@ is the absolute value of -3, while
-    -- @x-3@ and @x - 3@ subtract.
+    {- As in q: a minus is part of a negative constant when it is
+    immediately next to a positive constant (no space between), except
+    that it is the subtract verb when the token immediately to its left
+    is a name, a constant, @)@ or @]@ with no space between. So
+    @3.5 -1@ is a numeric list and @x -1@ applies x to -1, while
+    @3.5-1@, @x-1@, @x - 1@ and @(a+b)- 1@ subtract. -}
     negativeNumberAhead = do
         here <- getOffset
         full <- ask
@@ -271,7 +274,7 @@ fromWhere outer = do
 literalRun :: P Value
 literalRun = do
     first <- literal
-    more <- many (try (takeWhile1P Nothing (== ' ') *> literal))
+    more <- many (try (takeWhile1P Nothing isSpace *> literal))
     case more of
         [] -> pure first
         _ -> case traverse atomOf (first : more) >>= fromItems of

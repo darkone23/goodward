@@ -448,6 +448,9 @@ spec = do
             it "coaches a definition waiting for its expression" $ eval' "t:" >>= has "after the colon"
             it "coaches a text left open" $ eval' "\"abc" >>= has "double quote"
             it "leaves unusual errors alone" $ eval' "1+\"a\"" >>= lacks "coach-note"
+            it "says plus is not a sign when it has no one-argument meaning" $ do
+                r <- eval' "+5"
+                mapM_ (`has` r) ["coach-note", "add verb, not a sign", "negative number is written"]
             it "every line the coach offers runs" $ do
                 app <- getState
                 let failures =

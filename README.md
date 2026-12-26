@@ -366,11 +366,15 @@ be repeated exactly: `sums rand[7;500]-0.5` is a random walk. `rand n` is
 `rand[1;n]`: the seed you do not name is 1. `gauss n` is n standard normal
 numbers, from the same seed.
 
-A minus straight before a digit, with a space in front of it, is a negative
-number: `abs -3 2`. `x-1` and `x - 1` subtract. After a word, a minus before
-anything at all subtracts too: `exp -x` is `exp` less `x`; to negate first,
-use the word `neg`: `exp neg x`. And with no precedence, `a*b,c` works out
-`a*(b,c)`: parenthesize when in doubt.
+A minus is part of a negative number when it is written immediately before
+the digits with no space between, except that after a name, a constant, `)`
+or `]` with no space it is subtraction — q's rule: `3.5 -1` is two numbers,
+`x -1` applies `x` to `-1`, while `3.5-1`, `x-1`, `x - 1` and `(a+b)- 1`
+subtract. `- 5` is the monadic negate of `5`, so it also gives `-5`. After a
+word, a minus before anything at all subtracts too: `exp -x` is `exp` less
+`x`; to negate first, use the word `neg`: `exp neg x`. There is no signed
+plus: `+5` and `+ 5` are both errors, because `+` alone has no meaning. And
+with no precedence, `a*b,c` works out `a*(b,c)`: parenthesize when in doubt.
 
 Queries are part of the language:
 

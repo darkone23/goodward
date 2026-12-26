@@ -504,10 +504,16 @@ each says what the doctor sees and what to say.
    `4%3,1.25` is `4%(3,1.25)`. *Say:* read from the right; parenthesize
    anything on the right of a verb that is more than one noun; in a list
    written with commas, parenthesize anything that is not a plain number.
-2. **The minus.** A minus straight before a digit, with a space in front,
-   is a negative number (`abs -3 2`). Anywhere else after a noun it
-   subtracts: `exp -x` is `exp` less `x`, and the error reads
-   `type -: function against ints`. Negate with the word: `exp neg x`.
+2. **The minus (q's spacing rule).** A minus immediately before digits is
+   part of a negative number, except after a name, constant, `)` or `]`
+   with no space, where it subtracts: `3.5 -1` is a two-item list,
+   `x -1` applies `x` to `-1`, while `3.5-1`, `x-1`, `x - 1` and
+   `(a+b)- 1` subtract. `- 5` is negate five (also `-5`), and `abs -3 2`
+   is absolute value of the list `-3 2`. After a word, a minus before
+   anything at all subtracts: `exp -x` is `exp` less `x`, and the error
+   reads `type -: function against ints`; negate with the word `neg`:
+   `exp neg x`. There is no signed plus: `+5` and `+ 5` both say `nyi`.
+   Lists of literals separate with any whitespace, including tabs.
 3. **x, y and z belong to the function.** A lambda whose body mentions
    `z` takes three arguments, even when `z` was meant as a local name —
    the error is `rank {}: takes 3 arguments, given 1`. Name locals
