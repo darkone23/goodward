@@ -393,15 +393,22 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
     start fromHtmx = pure (viewOr "/start" fromHtmx quickStartView)
     primer fromHtmx = pure (viewOr "/primer" fromHtmx primerView)
     recursion fromHtmx = pure (viewOr "/recursion" fromHtmx recursionView)
+    companionReady cf = case cfNeedsTable cf of
+        Nothing -> pure True
+        Just tbl -> locked ((tbl `elem`) <$> storeTables store)
     companionIndex fileSlug fromHtmx = case findCompanionDoc fileSlug of
         Nothing -> throwError err404
-        Just cf -> pure (viewOr ("/companion/" <> fileSlug) fromHtmx (companionIndexView cf))
+        Just cf -> do
+            ready <- companionReady cf
+            pure (viewOr ("/companion/" <> fileSlug) fromHtmx (companionIndexView ready cf))
     companionSection fileSlug secNo fromHtmx = case findCompanionSection fileSlug secNo of
         Nothing -> throwError err404
-        Just (cf, sec) -> pure (viewOr (companionHref fileSlug secNo) fromHtmx (companionView cf sec))
+        Just (cf, sec) -> do
+            ready <- companionReady cf
+            pure (viewOr (companionHref fileSlug secNo) fromHtmx (companionView ready cf sec))
     companionCheck fileSlug secNo form = case findCompanionSection fileSlug secNo of
         Nothing -> throwError err404
-        Just (_, sec) ->
+        Just (cf, sec) ->
             case (readMaybe (T.unpack (fieldOf form "cell")) :: Maybe Int) >>= findCompanionCell sec of
                 Nothing -> throwError err404
                 Just cc ->
@@ -409,18 +416,22 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                      in if T.null (T.strip src)
                             then pure mempty
                             else do
-                                (outcome, target) <- locked $ do
-                                    let runWithSetup expr =
-                                            freshRun app (T.intercalate "\n" (ccSetup cc <> [expr]))
-                                    o <- runWithSetup src
-                                    mt <- case o of
-                                        Right _ ->
-                                            runWithSetup (ccWant cc) >>= \case
-                                                Right (v, _, _, _) -> pure (Just v)
+                                ready <- companionReady cf
+                                if not ready
+                                    then pure (companionFetchNote cf)
+                                    else do
+                                        (outcome, target) <- locked $ do
+                                            let runWithSetup expr =
+                                                    freshRun app (T.intercalate "\n" (ccSetup cc <> [expr]))
+                                            o <- runWithSetup src
+                                            mt <- case o of
+                                                Right _ ->
+                                                    runWithSetup (ccWant cc) >>= \case
+                                                        Right (v, _, _, _) -> pure (Just v)
+                                                        Left _ -> pure Nothing
                                                 Left _ -> pure Nothing
-                                        Left _ -> pure Nothing
-                                    pure (o, mt)
-                                pure (companionResult src (ccWant cc) outcome target)
+                                            pure (o, mt)
+                                        pure (companionResult src (ccWant cc) outcome target)
     -- the microworld page: the experiments are run at their defaults before
     -- the page is sent, so a card shows its picture at once. The store is
     -- read under the session lock, like every use of it. The session's

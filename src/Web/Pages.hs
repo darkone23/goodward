@@ -421,7 +421,7 @@ emptyState =
                     , hx "push-url" "true"
                     , class_ "text-accent-600 hover:text-accent-700 hover:underline"
                     ]
-                    "Take the Guide — five small lessons you type into"
+                    "Take the Guide — a primer you type into"
   where
     starter :: Text -> Html ()
     starter src =

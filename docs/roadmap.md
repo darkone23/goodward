@@ -2,14 +2,14 @@
 
 Written 26 December 2026, for whoever carries the project next. The first
 iteration (`docs/handoff.md` has the record) closed most of the loop:
-the Guide is twelve lessons deep and every lesson is text, the Primer and the
+the Guide is fourteen lessons deep and every lesson is text, the Primer and the
 recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (426 tests, 243 conformance
+mode. The tree is green under `just verify` (431 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
-first landing commit is clean.
+latest landing commit is clean.
 
 This note is the next forward view, not a promise. The two halves are
 unchanged:
@@ -187,9 +187,9 @@ isolation, and asserts every other area and the sample tables survive;
 the page lists solved counts accurately; `Run` state on the page does not
 pollute the console session.
 
-### P9. The lesson library, beyond ten (first two lessons landed 26 December; small per lesson)
+### P9. The lesson library, beyond ten (three lessons landed 26 December; small per lesson)
 
-**Landed (26 December): lessons 11 and 12.** `examples/guide/your-own-data.txt`
+**Landed (26 December): lessons 11, 12 and 14.** `examples/guide/your-own-data.txt`
 (6 frames) loads the tiny fixture `examples/your-own-data.csv` with `load`,
 counts its seven days, shows the inferred dates and float prices, averages,
 selects the days above 12.0 (and turns a two-column select into a task), and
@@ -197,13 +197,18 @@ asks a 10% price-rise what-if. `examples/guide/series-sequel.txt` (9 frames)
 checks squares, square pyramidal numbers against the `sequences` table,
 Fibonacci ratios closing on the golden ratio against 1e-9, divisor sums and
 perfect numbers under 500, and Collatz stopping times by hand and from the
-table's longest start (97 at 118 steps). `goodward lesson` checks over a
+table's longest start (97 at 118 steps). `examples/guide/escape-time.txt`
+(5 frames) is the escape-time lesson C2's pairs experiment was waiting for:
+it walks z squared plus c on pairs, counts the steps before radius 2 is
+left, checks a three-by-three grid of escape times value for value, draws
+the Mandelbrot set on the `grid` heat chart, and asks the learner to find a
+parameter that stays inside. `goodward lesson` checks over a
 DuckDB `:memory:` store (file-capable for `load`) and seeds the `sequences`
-table before checking, so both lessons pass the every-frame loop and
-`goodward lesson FILE`. The startup uniqueness guard holds (12 lessons, 71
-frames); WebSpec pins the lesson titles and the two new frame counts, and
-ScriptSpec checks both shipped files through the lesson checker on a
-file-capable store. The original candidates follow.
+table before checking, so the lessons pass the every-frame loop and
+`goodward lesson FILE`. The startup uniqueness guard holds (14 lessons, 82
+frames); WebSpec pins the lesson titles and new frame counts, checks the
+heat grid, and ScriptSpec checks the shipped files through the lesson
+checker on a file-capable store. The original candidates follow.
 
 The format is settled and the checks are free; content is the next
 teaching lift. The old candidates, in the order to reach for them:
@@ -224,30 +229,40 @@ teaching lift. The old candidates, in the order to reach for them:
   frames, the prose beside the boxes. The companion reader already covers
   reading and checking; frames add practice and are a natural remix.
   Lower priority than new material.
-- **Escape time** — the Mandelbrot set by a fold over pairs, drawn on the
-  grid view: a set drawn by a function, the most vivid argument that
-  simple rules make astonishing things. Waits on C2's pairs experiment;
-  the lesson itself is the demand proof.
+- **Escape time (landed)** — the Mandelbrot set by a fold over pairs,
+  drawn on the grid view: a set drawn by a function, the most vivid
+  argument that simple rules make astonishing things. It runs on C2's
+  pairs convention and is the demand proof for the design conversation.
 
 **Checks.** The every-frame loop runs and checks each frame; the page's
 quoted values are the file's own `=>`-equivalents; the lesson's number is
 explicit and unique (the startup guard holds); `goodward lesson FILE`
 passes every new file, including any that uses `load`.
 
-### C2. Complex numbers, by pairs first (experiment small; decision first)
+### C2. Complex numbers, by pairs first (Phase 1 landed 26 December; conversation open)
 
-Wishlist item 13, still resequenced and still parked until the pairs
-experiment makes the demand concrete.
+Wishlist item 13. Phase 1 landed as two Guide lessons and an Explore
+experiment, with no new value shape or literal syntax:
 
-- **Phase 1 — the experiment (small).** The pairs convention already
-  exists on the chart side. Write complex arithmetic as words over pairs
-  — add, multiply, conjugate, modulus as small lambdas — and let the
-  escape-time lesson (P9) run on exactly that. Prove the identities at
-  the tolerance the files use, and let the experiment show what is
-  awkward. This is a checked file or a Guide lesson, not a value shape.
+- **Phase 1 — the experiment (landed 26 December).** The pairs convention
+  now lives in `examples/guide/complex.txt` (6 frames): addition is the
+  language's own vector `+`, multiplication is one explicit `mul` lambda,
+  conjugate and modulus are words, `i` squared is -1 by `mul`, and four
+  quarter-turns scan a square on the path chart. `examples/guide/escape-time.txt`
+  (5 frames) iterates z squared plus c on exactly those pairs, checks
+  escape times on a three-by-three grid, draws the Mandelbrot set through
+  `grid`, and finds a point that stays inside. The Explore experiment
+  `x-mandel` moves the span and step budget as knobs. Every value is
+  checked by the Guide loop at the project's 1e-9 tolerance. What the
+  experiment showed is awkward but clear: pair arithmetic is verbose
+  (`z@0*z@0 - z@1*z@1` needs four parentheses), fixed-parameter iteration
+  needs a nested closure, and a grid of pairs needs `trans` plus nested
+  `each`; nothing needed a new value shape, and the lesson stays honest
+  about that while the conversation remains open.
 - **Phase 2 — the conversation.** A value shape vs a convention, literal
   syntax, real/imag accessors, `grad` through complex: the conversation
-  decides before any evaluator syntax is added.
+  decides before any evaluator syntax is added. No evaluator change was
+  made in Phase 1.
 - **Phase 3 — the opening.** `boas.txt`'s missing chapter 1 gets its
   arithmetic once the convention or shape is chosen.
 
@@ -313,20 +328,19 @@ Deliverables:
 expressions; play/highlight stays responsive on the flagship expressions;
 reduced-motion yields as elsewhere.
 
-### P3 follow-up (small): the data companions in the reader
+### P3 follow-up (landed 26 December): the data companions in the reader
 
-The companion reader covers the nine chapter-map files. The two
-`--data` Fashion-MNIST companions (`softmax-fashion.txt`,
-`mlp-fashion.txt`) still live only in `goodward check --data`. When
-`fashion` is in the store, they can join the reader's file list with
-their sections and checks; when it is absent, the page says
-`just fetch-fashion` instead of failing — the same pending/refusal the
-real-pixel tests already use. Cheap, honest, and it completes the reader's
-coverage.
-
-**Checks.** Without the table the page names the fetch recipe; with the
-table the sections parse and a sample check runs; WebSpec follows the
-existing pending-when-absent pattern.
+**Landed.** The two Fashion-MNIST companions (`softmax-fashion.txt`,
+`mlp-fashion.txt`) join the reader's file list. Each knows it needs the
+`fashion` store table: when the table is absent the index and section
+pages show the `just fetch-fashion` recipe, check cells render as static
+code with their `=>` values (no forms to trip over), and a stale check
+post returns the same recipe instead of an error; when the table is
+present the ordinary editable checking cells appear. WebSpec checks the
+recipe and static rendering on the sample store; ScriptSpec checks a real
+section's sample cell against the store when `fashion` is imported
+(pending when it is not), and the reader's cross-check loops every
+companion file, the two new ones included.
 
 ## Deliberately not
 

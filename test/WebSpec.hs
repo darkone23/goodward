@@ -139,7 +139,9 @@ companionFiles =
     , "linear.txt"
     , "softmax.txt"
     , "softmax-wide.txt"
+    , "softmax-fashion.txt"
     , "mlp.txt"
+    , "mlp-fashion.txt"
     , "iris.txt"
     , "exact.txt"
     , "gann.txt"
@@ -379,6 +381,28 @@ spec = do
         it "draws the descent's scan as the walk it is" $
             eval' "{x-0.01*grad[{+/x*x};x]}\\[50;1.0 1.0]" >>= has "\"kind\":\"path\""
 
+        it "names its axes and gives a chart a description for a reader who cannot see it" $ do
+            r <- eval' "1 2 3"
+            mapM_ (`has` r) ["\"xName\":\"index\"", "\"yName\":\"value\"", "role=\"img\"", "aria-label=\"chart: line"]
+            t <- eval' "flip (\"sym\";\"price\")!(\"A\" \"B\";1 2.0)"
+            mapM_ (`has` t) ["\"kind\":\"bar\"", "\"xName\":\"sym\"", "\"yName\":\"price\""]
+            h <- eval' "grid ((1 2);(3 4))"
+            mapM_ (`has` h) ["\"xName\":\"column\"", "\"yName\":\"row\""]
+
+        it "keeps its charts honest about scale, origin, colour and zero-based indices" $ do
+            js <- get "/assets/app.js"
+            mapM_
+                (`has` js)
+                [ "squareGrid"
+                , "equalGrid"
+                , "_chartSpec"
+                , "row ' + p.value[1] + ', column ' + p.value[0]"
+                , "visualMap: { show: true"
+                , "axisLabel: axisText"
+                , "type: 'dashed'"
+                ]
+            lacks "'row ' + (p.value[1] + 1)" js
+
     -- The word panel: the reference beside the console. Every name it lists
     -- must exist, and every value it quotes must be the value the example
     -- gives — a quoted value is a claim.
@@ -546,6 +570,7 @@ spec = do
                     , "Fifths, folded"
                     , "The poly-spiral"
                     , "The network&#39;s step"
+                    , "The Mandelbrot set"
                     , "data-template=\"o: {[x] +/x*x}; o&#39;{x-"
                     , "type=\"range\""
                     ]
@@ -560,6 +585,7 @@ spec = do
                         , ("x-comma", [("n", "7")])
                         , ("x-spiral", [("legs", "7"), ("angle", "144")])
                         , ("x-net", [("alpha", "0.1"), ("steps", "40")])
+                        , ("x-mandel", [("span", "0.8"), ("steps", "20")])
                         ]
                 liftIO $
                     forM_ experiments $ \x ->
@@ -815,7 +841,7 @@ spec = do
             it "the shipped lesson files parse and land on the guide" $ do
                 liftIO (fileRaw `shouldSatisfy` not . null)
                 liftIO $ do
-                    length lessons `shouldBe` 12
+                    length lessons `shouldBe` 14
                     case filter ((== 7) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 9
                         [] -> expectationFailure "the series lesson did not land"
@@ -834,6 +860,12 @@ spec = do
                     case filter ((== 12) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 9
                         [] -> expectationFailure "the series sequel lesson did not land"
+                    case filter ((== 13) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 6
+                        [] -> expectationFailure "the complex numbers lesson did not land"
+                    case filter ((== 14) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 5
+                        [] -> expectationFailure "the escape-time lesson did not land"
                 r <- getHx "/guide"
                 has "A series of integers" r
                 has "Functions, inside and out" r
@@ -841,6 +873,16 @@ spec = do
                 has "Build sin from nothing" r
                 has "Your own data" r
                 has "The sequel to A series of integers" r
+                has "Complex numbers, by pairs" r
+                has "Escape time, a set drawn by a function" r
+            it "draws the escape-time picture as a heat grid" $ do
+                let target = [(l, f) | l <- lessons, leNo l == 14, f <- leFrames l, frNo f == 4]
+                case target of
+                    [(_, f)] -> do
+                        r <- postForm "/guide/check" [("lesson", "14"), ("frame", "4"), ("expr", frExpr f)]
+                        has "data-guide-verdict=\"explore\"" r
+                        has "\"kind\":\"heat\"" r
+                    _ -> liftIO (expectationFailure "lesson 14 frame 4 was not found")
 
     describe "guarded" $
         it "keeps an unexpected exception as a reported failure" $ do
@@ -1123,6 +1165,19 @@ spec = do
             mapM_ (`has` r) ["Read a companion section", "/companion/learner/1", "Read this section", "learner (13 sections)"]
             page <- getHx "/companion/learner/1"
             mapM_ (`has` page) ["← The books", "/companion/learner/2"]
+
+        it "shows the Fashion-MNIST companions with the fetch recipe until the data arrives" $ do
+            books <- getHx "/books"
+            has "softmax-fashion (5 sections)" books
+            has "mlp-fashion (7 sections)" books
+            index <- getHx "/companion/softmax-fashion"
+            mapM_ (`has` index) ["Softmax regression on real Fashion-MNIST pixels", "just fetch-fashion", "1. The real data"]
+            section <- getHx "/companion/softmax-fashion/1"
+            mapM_ (`has` section) ["just fetch-fashion", "count t", "=&gt; ", "600"]
+            lacks "/companion/softmax-fashion/1/check" section
+            stale <- postForm "/companion/softmax-fashion/1/check" [("cell", "0"), ("expr", "count t")]
+            has "just fetch-fashion" stale
+            lacks "data-guide-verdict" stale
 
         it "maps every chapter to a line the companion file checks, and runs it" $ do
             app <- getState

@@ -298,21 +298,25 @@ knowing — every example one click into the console. The **Recursion** page
 is the translation guide for recursive habits from Scheme-shaped languages:
 the loop shapes, the special syntax (`?`, `{`, `@`, `/`, `\`), and the traps.
 The **Guide** page is a
-primer you can type in, with all twelve lessons kept as text files in
+primer you can type in, with all fourteen lessons kept as text files in
 `examples/guide/`: short frames in the style of a teaching machine, each with a
 line that runs live while you edit it, a check that says whether it gives
 the value the frame asks for, a hint on a miss, what to notice on a hit, and
-a link to the next frame. The **Books** page is the map of the
+a link to the next frame. The last two build complex arithmetic from pairs
+and draw the Mandelbrot set by escape time. The **Books** page is the map of the
 two books this language is being worked through — *The Little Learner* and
 *Dive into Deep Learning* — with every piece of code on it one click from
 the console; each map row also opens the companion file's section in the
 **companion reader** (`/companion/<file>/<section>`), where the prose sits
 beside runnable check cells that see the definitions above them and compare
-against the file's own `=>` value. The **Explore** page is the room to play in: experiments whose
-numbers are named knobs a hand can move — a descent's step size, a turtle's
-turning angle — and a worksheet of cells kept side by side in one sheet
-session; a sheet keeps its cells and order across reloads, can be saved as
-a script, and has a clearly-labelled Forget this sheet control. The
+against the file's own `=>` value; the two Fashion-MNIST companions join the
+reader when `fashion` is in the store and show the `just fetch-fashion`
+recipe when it is not. The **Explore** page is the room to play in: nine
+experiments whose numbers are named knobs a hand can move — a descent's
+step size, a turtle's turning angle, the Mandelbrot set's span and step
+budget — and a worksheet of cells kept side by side in one sheet session; a
+sheet keeps its cells and order across reloads, can be saved as a script,
+and has a clearly-labelled Forget this sheet control. The
 **Teaching** page (`/teach`) is the lector's local view of puzzle and Guide
 progress, saved sheets and recent console history, with separate resets for
 each. Guide lessons and companion sections have printable student copies
@@ -343,7 +347,10 @@ from 0 to 1 along a line. `turtle` takes the turns a turtle makes, in
 degrees, and draws the path it walks from where it stands: `turtle 4#90`
 is a square, and `turtle 200#89` is the spiral that turns 89 degrees at
 every step. A plain list of numbers still draws as a line, and
-labels against numbers as bars.
+labels against numbers as bars. Charts name their axes, keep one unit on
+both axes for a coordinate path, mark start and end, shade grid cells
+squarely with a numeric colour key, and carry no arrowheads that would
+claim an infinite line.
 
 Statistics: `w wavg x` is an average weighted by w; `x cor y` is how
 closely two lists move together; `x bin y` finds which band of an ascending

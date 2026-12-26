@@ -338,29 +338,79 @@ function drawSpec(elId, spec, animate) {
   const el = document.getElementById(elId);
   if (!el || !window.echarts) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) animate = false;
+  el._chartSpec = spec;
   const existing = echarts.getInstanceByDom(el);
   if (existing && !animate) existing.dispose();
   const chart = existing || echarts.init(el);
   if (!el.dataset.chartInit) {
-    window.addEventListener('resize', () => chart.resize());
+    window.addEventListener('resize', () => {
+      clearTimeout(el._resizeTimer);
+      el._resizeTimer = setTimeout(() => {
+        if (el._chartSpec) drawSpec(elId, el._chartSpec, false);
+      }, 120);
+    });
     el.dataset.chartInit = '1';
   }
   const orange = '#c2410c';
   const quiet = { show: false };
-  if (spec.kind === 'heat') {
-    // A grid of numbers as shaded cells, row 1 at the top. Small grids show their numbers.
-    const rows = spec.rows, cols = rows[0].length, cells = [];
+  const axisText = { color: '#6b7280' };
+  const axisLine = { lineStyle: { color: '#d1d5db' } };
+  const axisSplit = { lineStyle: { color: '#eef1f4' } };
+  const boxW = el.clientWidth || 600;
+  const boxH = el.clientHeight || 300;
+  const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+  const number = (v) => (finite(v) ? +v.toFixed(4) : v);
+  const extent = (vals) => {
     let lo = Infinity, hi = -Infinity;
-    rows.forEach((r, i) => r.forEach((v, j) => { if (v !== null) { cells.push([j, i, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+    vals.forEach((v) => { if (finite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+    if (!Number.isFinite(lo)) return [0, 1];
+    if (lo === hi) return [lo - 0.5, hi + 0.5];
+    return [lo, hi];
+  };
+  // A square plot area for a matrix: each cell gets the same width and height,
+  // centred in the box, so a Mandelbrot grid is not stretched into a rectangle.
+  const squareGrid = (cols, rows, m) => {
+    const availW = Math.max(60, boxW - m.l - m.r);
+    const availH = Math.max(60, boxH - m.t - m.b);
+    const cell = Math.min(availW / cols, availH / rows);
+    const w = cell * cols, h = cell * rows;
+    return { left: m.l + (availW - w) / 2, top: m.t + (availH - h) / 2, width: w, height: h, containLabel: false };
+  };
+  // A coordinate path keeps one unit on both axes: x and y get the same
+  // pixels per unit, fitted inside the box with a little breathing room.
+  const equalGrid = (xlo, xhi, ylo, yhi, m) => {
+    const px = (xhi - xlo) * 0.06 || 0.5;
+    const py = (yhi - ylo) * 0.06 || 0.5;
+    const x0 = xlo - px, x1 = xhi + px, y0 = ylo - py, y1 = yhi + py;
+    const availW = Math.max(60, boxW - m.l - m.r);
+    const availH = Math.max(60, boxH - m.t - m.b);
+    const scale = Math.min(availW / (x1 - x0), availH / (y1 - y0));
+    const w = (x1 - x0) * scale, h = (y1 - y0) * scale;
+    return {
+      x0, x1, y0, y1,
+      grid: { left: m.l + (availW - w) / 2, top: m.t + (availH - h) / 2, width: w, height: h, containLabel: false },
+    };
+  };
+  if (spec.kind === 'heat') {
+    // A grid of numbers as shaded cells, row 0 at the top matching the
+    // language's zero-based indexing; each cell is square, and the colour
+    // legend states the numeric range the shading covers.
+    const rows = spec.rows || [];
+    if (!rows.length || !rows[0].length) return;
+    const cols = rows[0].length, cells = [];
+    let lo = Infinity, hi = -Infinity;
+    rows.forEach((r, i) => r.forEach((v, j) => { if (finite(v)) { cells.push([j, i, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+    if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
     const small = rows.length <= 9 && cols <= 9;
+    const legendMax = hi === lo ? lo + 1 : hi;
     chart.setOption({
       animation: animate, animationDuration: 200,
-      grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
-      tooltip: { formatter: (p) => 'row ' + (p.value[1] + 1) + ', column ' + (p.value[0] + 1) + ': ' + (+p.value[2].toFixed(4)) },
-      xAxis: { type: 'category', position: 'top', data: Array.from({ length: cols }, (_, j) => j + 1), axisTick: quiet, axisLine: quiet, splitArea: quiet },
-      yAxis: { type: 'category', inverse: true, data: rows.map((_, i) => i + 1), axisTick: quiet, axisLine: quiet, splitArea: quiet },
-      visualMap: { show: false, min: lo, max: hi === lo ? lo + 1 : hi, inRange: { color: ['#fdf0e7', '#f4a26b', orange] } },
-      series: [{ type: 'heatmap', data: cells, label: { show: small, color: '#1f2937', formatter: (p) => +p.value[2].toFixed(3) }, itemStyle: { borderColor: '#fff', borderWidth: 2 } }],
+      grid: squareGrid(cols, rows.length, { l: 64, r: 18, t: 44, b: 34 }),
+      tooltip: { formatter: (p) => 'row ' + p.value[1] + ', column ' + p.value[0] + ': ' + (+p.value[2].toFixed(4)) },
+      xAxis: { type: 'category', position: 'top', data: Array.from({ length: cols }, (_, j) => j), name: spec.xName || '', nameLocation: 'middle', nameGap: 30, nameTextStyle: axisText, axisTick: quiet, axisLine: quiet, splitArea: quiet, axisLabel: axisText },
+      yAxis: { type: 'category', inverse: true, data: rows.map((_, i) => i), name: spec.yName || '', nameLocation: 'middle', nameGap: 44, nameRotate: 90, nameTextStyle: axisText, axisTick: quiet, axisLine: quiet, splitArea: quiet, axisLabel: axisText },
+      visualMap: { show: true, min: lo, max: legendMax, calculable: false, orient: 'horizontal', left: 'center', bottom: 0, itemWidth: 100, itemHeight: 8, text: [String(number(legendMax)), String(number(lo))], textStyle: { color: '#6b7280', fontSize: 10 }, inRange: { color: ['#fdf0e7', '#f4a26b', orange] } },
+      series: [{ type: 'heatmap', data: cells, label: { show: small, color: '#1f2937', formatter: (p) => +p.value[2].toFixed(3) }, itemStyle: { borderColor: '#fff', borderWidth: 1 } }],
     });
   } else if (spec.kind === 'waves') {
     // Each list drawn as its own wave, one above the next, like the ways a string can vibrate.
@@ -409,7 +459,14 @@ function drawSpec(elId, spec, animate) {
       animation: false,
       grid: { left: 8, right: 8, top: 8, bottom: 8 },
       xAxis: axis(cx), yAxis: axis(cy),
-      series: [{ type: 'line', data, showSymbol: false, lineStyle: { color: orange, width: 1.5 } }],
+      series: [{
+        type: 'line', data, showSymbol: false, lineStyle: { color: orange, width: 1.5 },
+        markPoint: {
+          silent: true, symbol: 'circle', symbolSize: 7,
+          label: { show: true, formatter: '{b}', position: 'top', distance: 5, color: '#6b7280' },
+          data: [{ name: 'start', coord: data[0], itemStyle: { color: '#6b7280' } }],
+        },
+      }],
     });
     // the path appears in the order the turtle walked it — unless a hand
     // has asked for less motion, in which case the whole path arrives at once
@@ -424,31 +481,39 @@ function drawSpec(elId, spec, animate) {
       setTimeout(reveal, 80);
     }
   } else if (spec.kind === 'path') {
-    // A list of points, x against y: the input on the axis where it
-    // belongs, the walk downhill drawn as the walk it is. Both axes are
-    // named and the first and last points are marked, so a diagonal path
-    // (a symmetric descent has x = y) still shows where it started and
-    // which way it walked.
+    // A list of points, x against y: a finite walk through observed points,
+    // not an infinite line. Both axes carry the same unit (so a square turn
+    // looks square and a diagonal walk really is 45 degrees), the axes are
+    // named, zero guides mark the origin when it is in view, and the first
+    // and last points are marked so the direction is legible.
     const data = spec.values;
-    const axisText = { color: '#6b7280' };
-    const axisLine = { lineStyle: { color: '#d1d5db' } };
-    const grid = { show: true, lineStyle: { color: '#eef1f4' } };
+    const xs = data.map((p) => p[0]), ys = data.map((p) => p[1]);
+    const [xlo, xhi] = extent(xs), [ylo, yhi] = extent(ys);
+    const plot = equalGrid(xlo, xhi, ylo, yhi, { l: 60, r: 26, t: 34, b: 48 });
     const end = data[data.length - 1];
+    const zero = [];
+    if (plot.x0 <= 0 && 0 <= plot.x1) zero.push({ xAxis: 0 });
+    if (plot.y0 <= 0 && 0 <= plot.y1) zero.push({ yAxis: 0 });
     chart.setOption({
       animation: animate, animationDuration: 200,
-      grid: { left: 12, right: 20, top: 30, bottom: 26, containLabel: true },
-      tooltip: { formatter: (p) => 'step ' + p.dataIndex + ' · x ' + (+p.value[0].toFixed(4)) + ', y ' + (+p.value[1].toFixed(4)) },
+      grid: plot.grid,
+      tooltip: { formatter: (p) => 'step ' + p.dataIndex + ' · x ' + number(p.value[0]) + ', y ' + number(p.value[1]) },
       xAxis: {
-        type: 'value', scale: true, name: 'x', nameLocation: 'middle', nameGap: 22, nameTextStyle: axisText,
-        axisLabel: axisText, axisLine, axisTick: { show: false }, splitLine: grid,
+        type: 'value', min: plot.x0, max: plot.x1, name: spec.xName || 'x', nameLocation: 'middle', nameGap: 26, nameTextStyle: axisText,
+        axisLabel: axisText, axisLine, axisTick: { show: true, lineStyle: { color: '#d1d5db' } }, splitLine: axisSplit,
       },
       yAxis: {
-        type: 'value', scale: true, name: 'y', nameLocation: 'middle', nameGap: 26, nameTextStyle: axisText,
-        axisLabel: axisText, axisLine, axisTick: { show: false }, splitLine: grid,
+        type: 'value', min: plot.y0, max: plot.y1, name: spec.yName || 'y', nameLocation: 'end', nameGap: 10, nameTextStyle: axisText,
+        axisLabel: axisText, axisLine, axisTick: { show: true, lineStyle: { color: '#d1d5db' } }, splitLine: axisSplit,
       },
       series: [{
         type: 'line', data, showSymbol: data.length <= 12, symbolSize: 6,
         lineStyle: { color: orange, width: 1.5 }, itemStyle: { color: orange },
+        markLine: {
+          silent: true, symbol: 'none', label: quiet,
+          lineStyle: { color: '#9ca3af', type: 'dashed', width: 1 },
+          data: zero,
+        },
         markPoint: {
           silent: true, symbol: 'circle', symbolSize: 8,
           label: { show: true, formatter: '{b}', position: 'top', distance: 6, color: '#374151' },
@@ -460,28 +525,39 @@ function drawSpec(elId, spec, animate) {
       }],
     });
   } else {
-  const few = spec.values.length <= 12;
-  chart.setOption({
-    animation: animate, animationDuration: 200,
-    grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
-    tooltip: { trigger: 'axis' },
-    xAxis: {
-      type: 'category', data: spec.labels,
-      axisTick: { show: false }, axisLine: { lineStyle: { color: '#d1d5db' } },
-      axisLabel: { color: '#6b7280', hideOverlap: true },
-    },
-    yAxis: {
-      type: 'value', scale: spec.kind === 'line',
-      splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: '#6b7280' },
-    },
-    series: [{
-      name: spec.name, type: spec.kind, data: spec.values,
-      itemStyle: { color: orange }, lineStyle: { color: orange, width: 1.5 },
-      showSymbol: false, barMaxWidth: 48,
-      label: { show: spec.kind === 'bar' && few, position: 'top', color: '#374151' },
-    }],
-  });
+    const few = spec.values.length <= 12;
+    const [lo, hi] = extent(spec.values);
+    const crossesZero = spec.kind === 'line' && lo < 0 && hi > 0;
+    chart.setOption({
+      animation: animate, animationDuration: 200,
+      grid: { left: 12, right: 20, top: 34, bottom: 44, containLabel: true },
+      tooltip: { trigger: 'axis' },
+      xAxis: {
+        type: 'category', data: spec.labels,
+        name: spec.xName || '', nameLocation: 'middle', nameGap: 28, nameTextStyle: axisText,
+        axisTick: { show: false }, axisLine,
+        axisLabel: { ...axisText, hideOverlap: true },
+      },
+      yAxis: {
+        type: 'value', scale: spec.kind === 'line',
+        name: spec.yName || '', nameLocation: 'end', nameGap: 10, nameTextStyle: axisText,
+        splitLine: axisSplit, axisLine: quiet, axisTick: quiet,
+        axisLabel: axisText,
+      },
+      series: [{
+        name: spec.name, type: spec.kind, data: spec.values,
+        itemStyle: { color: orange }, lineStyle: { color: orange, width: 1.5 },
+        showSymbol: spec.kind === 'line' && few, symbolSize: 6, barMaxWidth: 48,
+        label: { show: spec.kind === 'bar' && few, position: 'top', color: '#374151' },
+        ...(crossesZero ? {
+          markLine: {
+            silent: true, symbol: 'none', label: quiet,
+            lineStyle: { color: '#9ca3af', type: 'dashed', width: 1 },
+            data: [{ yAxis: 0 }],
+          },
+        } : {}),
+      }],
+    });
   }
 }
 

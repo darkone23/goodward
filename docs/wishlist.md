@@ -45,12 +45,15 @@ The project's habits apply to anything built from this list:
 - **Primer and Recursion guide** (`/primer`, `/recursion`): the grammar and
   corner cases, and the SICP/Scheme-to-Goodward loop translation; every
   example a console link and checked by WebSpec.
-- **Guide** (`/guide`): twelve lessons, all text files in `examples/guide/`,
+- **Guide** (`/guide`): fourteen lessons, all text files in `examples/guide/`,
   editable code, live preview, value checks, hints, what-to-notice, next
-  links, fresh-session runs, progress ticks and reset.
+  links, fresh-session runs, progress ticks and reset — ending in complex
+  numbers by pairs and the Mandelbrot set by escape time.
 - **Books** (`/books`): chapter map from TLL / d2l chapters to companion
   file sections and runnable lines, plus `/companion/<file>/<section>`
-  live section pages with prose, ordered definitions and check cells.
+  live section pages with prose, ordered definitions and check cells;
+  the two Fashion-MNIST companions show the fetch recipe until the table
+  is present.
 - **Learn** (`/learn`): 51 checked puzzles in seven chapters, gated per
   chapter, progress persisted in `_progress`; second-hint ladder, chapter
   recap and variation, reset, and `?teacher=1` mode.
@@ -85,13 +88,16 @@ these are the learner-facing wishes it carries:
 - **A worksheet that keeps its cells** (C3, landed 26 December) — reload
   or come back and the cells and order are still there; a clearly-labelled
   forget for that sheet only.
-- **Complex numbers, by pairs first** (C2) — the pair-arithmetic
-  experiment and escape-time lesson that earn the design conversation.
+- **Complex numbers, by pairs first** (C2 — phase 1 landed 26 December) —
+  the pair-arithmetic lessons and escape-time Mandelbrot lesson plus the
+  Explore experiment are in; the value-shape/literal-syntax design
+  conversation is the open next step.
 - **Steps that explain themselves** (W15) — clicking a step lights up the
   source and names the rule that fired.
-- **The data companions in the reader** (P3 follow-up) — the two
-  Fashion-MNIST files join the reader when `fashion` is fetched, and say
-  how to fetch it when not.
+- **The data companions in the reader** (P3 follow-up — landed 26
+  December) — the two Fashion-MNIST files join the reader, show the
+  `just fetch-fashion` recipe when the table is absent, and run their
+  checked sections when it is present.
 
 ## Suggested order
 
@@ -496,7 +502,7 @@ Guide/Quick start is probably the best first slice.
 
 **Size.** Medium; avoid turning it into accounts.
 
-### 13. Complex numbers (Boas chapter 1) — iteration 2: pairs experiment C2 first
+### 13. Complex numbers (Boas chapter 1) — iteration 2: pairs experiment C2 phase 1 landed 26 December
 
 **What.** A value shape for complex numbers (or a two-column convention
 with words over it), enough to write Boas chapter 1's arithmetic and
@@ -507,8 +513,14 @@ with words over it), enough to write Boas chapter 1's arithmetic and
 shape vs convention, literal syntax, real/imag accessors, conjugate,
 magnitude, `grad` through complex?) before it is code.
 
-**Size.** Large and design-first. Parked until a conversation decides the
-shape.
+**As built (phase 1 only).** Lessons 13 and 14 carry complex arithmetic as
+pairs of reals and draw the Mandelbrot set by escape time, and `/explore`
+has the Mandelbrot experiment — all checked by the evaluator, with no new
+value shape or literal syntax. The Phase 2 conversation is still the gate
+before any evaluator change or `boas.txt` chapter 1.
+
+**Size.** Large and design-first. The pairs experiment is done; the
+conversation decides the shape next.
 
 ### 14. Derived puzzles and generative practice
 
@@ -526,7 +538,7 @@ seed on an existing puzzle rather than a full generator.
 
 **Size.** Medium–large.
 
-### 15. Steps that explain themselves (iteration 2: W15)
+### 15. Steps that explain themselves (iteration 2: W15; still open)
 
 **What.** Make the existing Steps table more explorable: clicking a step
 highlights the corresponding subexpression in the source; dragging/playing

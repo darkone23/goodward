@@ -1,0 +1,63 @@
+# 14: Escape time, a set drawn by a function
+blurb: Iterate z squared plus c on pairs, count the steps until the orbit leaves radius 2, and draw the Mandelbrot set on the grid view — a picture made by one fold.
+
+## 1: The step z squared plus c
+> The Mandelbrot map starts at 0 and repeats z -> z*z + c. Define `step` with c fixed, walk three steps from 0 for c = 1+i, and keep every state.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+given: step: {[c] {[z] mul[z;z]+c}}
+open: (step[1.0 1.0])\[3;0.0 0.0]
+want: (0.0 0.0;1.0 1.0;1.0 3.0;-7.0 7.0)
+answer: (step[1.0 1.0])\[3;0.0 0.0]
+notice: `step[c]` returns the one-argument function z -> z*z+c, adding c to a pair with the language's own `+`. (1+i)^2+(1+i) = 1+3i, then (1+3i)^2+(1+i) = -7+7i. Once the modulus passes 2 the orbit runs away.
+
+## 2: Count the steps before escape
+> A point is in the Mandelbrot set when its orbit never leaves the circle of radius 2; leaving it proves escape. Count the orbit terms whose modulus is at most 2, and cap the count at the step budget.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+given: step: {[c] {[z] mul[z;z]+c}}
+given: modulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}
+given: esc: {[c;n] n&+/2.0>=modulus' (step[c])\[n;0.0 0.0]}
+open: {esc[x;10]}'((0.0 0.0);(1.0 1.0);(-1.0 0.0))
+want: 10 2 10
+answer: {esc[x;10]}'((0.0 0.0);(1.0 1.0);(-1.0 0.0))
+notice: 1+i escapes after two terms; 0 and -1 stay within radius 2 through all ten, so the cap shows 10. The `&` takes the minimum with n, giving interior points the cap instead of 11.
+
+## 3: A small escape-time grid
+> Pair every real part with each imaginary part, row by row. Take the nine points of a three-by-three grid around the origin with five steps, and check every escape time.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+given: step: {[c] {[z] mul[z;z]+c}}
+given: modulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}
+given: esc: {[c;n] n&+/2.0>=modulus' (step[c])\[n;0.0 0.0]}
+given: row: {[re;y;n] {[c] esc[c;n]}' trans (re;(count re)#y)}
+given: egrid: {[re;im;n] {[y] row[re;y;n]}'im}
+given: re: -1.0 0.0 1.0
+given: im: 1.0 0.0 -1.0
+open: egrid[re;im;5]
+want: (3 5 2;5 5 3;3 5 2)
+answer: egrid[re;im;5]
+notice: `trans` turns the two rows (all reals; a row of copies of y) into a column of pairs, and `each` runs `esc` on each. The top row is y=1, the middle y=0, the bottom y=-1: the centre 0 never leaves, the corners leave in three or two steps, and the grid is symmetric about the real axis as it should be.
+
+## 4: The Mandelbrot set, drawn
+> Seventeen points across and seventeen up, twelve steps each, wrapped in `grid`: the page shades every cell by its escape time and the set appears where the orbit never escapes.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+given: step: {[c] {[z] mul[z;z]+c}}
+given: modulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}
+given: esc: {[c;n] n&+/2.0>=modulus' (step[c])\[n;0.0 0.0]}
+given: row: {[re;y;n] {[c] esc[c;n]}' trans (re;(count re)#y)}
+given: egrid: {[re;im;n] {[y] row[re;y;n]}'im}
+given: re: -2.0+0.25*til 17
+given: im: 2.0-0.25*til 17
+open: grid egrid[re;im;12]
+notice: Those cells that reach the cap of 12 are the points that stayed inside radius 2 — the Mandelbrot set on a 17-by-17 sampling. `im` runs downward from 2.0 so the upper half-plane sits at the top, and every cell is the same fold over pairs checked above. Change re and im on the Explore page's Mandelbrot experiment and watch the set become sharper.
+
+## 5: Find a point that stays inside
+> The line below gives the escape time of 1+i, which leaves early. Change the parameter so the escape time reaches the cap of 10.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+given: step: {[c] {[z] mul[z;z]+c}}
+given: modulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}
+given: esc: {[c;n] n&+/2.0>=modulus' (step[c])\[n;0.0 0.0]}
+open: esc[1.0 1.0;10]
+task: Change the parameter so the escape time reaches the cap of 10.
+want: 10
+answer: esc[-1.0 0.0;10]
+hint: Try c = -1+0i; its orbit alternates between 0 and -1.
+notice: At c = -1 the orbit is 0, -1, 0, -1, ... forever, so it never leaves radius 2 and the capped count is 10. It is a point of the set.

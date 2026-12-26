@@ -22,11 +22,12 @@ module Web.Companion (
     companionView,
     companionIndexView,
     companionResult,
+    companionFetchNote,
 ) where
 
 import Array.Error (EvalError)
 import Array.Value (Value)
-import Control.Monad (forM_)
+import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
 import Data.Char (isDigit)
 import Data.FileEmbed (embedFile)
@@ -47,6 +48,8 @@ data CompanionFile = CompanionFile
     { cfSlug :: Text
     , cfTitle :: Text
     , cfSections :: [CompanionSection]
+    , cfNeedsTable :: Maybe Text
+    -- ^ a store table the checks read, when the companion is a data file
     }
     deriving (Eq, Show)
 
@@ -76,7 +79,9 @@ data CompanionCell = CompanionCell
     deriving (Eq, Show)
 
 {- | The companion files, built into the program and parsed once. They are
-the nine files the Books page's chapter map walks.
+the nine files the Books page's chapter map walks, plus the two
+Fashion-MNIST companions that join the reader when @fashion@ is in the
+store.
 -}
 companionSources :: [(Text, Text)]
 companionSources =
@@ -84,7 +89,9 @@ companionSources =
     , ("linear", utf8 "examples/linear.txt" $(embedFile "examples/linear.txt"))
     , ("softmax", utf8 "examples/softmax.txt" $(embedFile "examples/softmax.txt"))
     , ("softmax-wide", utf8 "examples/softmax-wide.txt" $(embedFile "examples/softmax-wide.txt"))
+    , ("softmax-fashion", utf8 "examples/softmax-fashion.txt" $(embedFile "examples/softmax-fashion.txt"))
     , ("mlp", utf8 "examples/mlp.txt" $(embedFile "examples/mlp.txt"))
+    , ("mlp-fashion", utf8 "examples/mlp-fashion.txt" $(embedFile "examples/mlp-fashion.txt"))
     , ("iris", utf8 "examples/iris.txt" $(embedFile "examples/iris.txt"))
     , ("exact", utf8 "examples/exact.txt" $(embedFile "examples/exact.txt"))
     , ("gann", utf8 "examples/gann.txt" $(embedFile "examples/gann.txt"))
@@ -144,6 +151,14 @@ companionHref slug n = "/companion/" <> slug <> "/" <> T.pack (show n)
 companionFileHref :: Text -> Text
 companionFileHref slug = "/companion/" <> slug
 
+{- | The store table a data companion reads, if any. The two Fashion-MNIST
+companions are the only ones that need data the sample tables do not hold.
+-}
+needsTableFor :: Text -> Maybe Text
+needsTableFor slug
+    | slug == "softmax-fashion" || slug == "mlp-fashion" = Just "fashion"
+    | otherwise = Nothing
+
 -- Parsing --------------------------------------------------------------------
 
 data Draft = Draft
@@ -176,7 +191,7 @@ parseCompanionFile slug src =
         st0 = ParseState Nothing [] Nothing [] False
         st1 = walk slug title True False st0 ls
         done = finish slug st1
-     in CompanionFile slug title done
+     in CompanionFile slug title done (needsTableFor slug)
   where
     walk :: Text -> Text -> Bool -> Bool -> ParseState -> [Text] -> ParseState
     walk _ _ _ _ st [] = st
@@ -316,8 +331,8 @@ rich t =
 consoleLink :: Text -> Text
 consoleLink src = "/console?expr=" <> TE.decodeUtf8 (urlEncode True (TE.encodeUtf8 src))
 
-companionView :: CompanionFile -> CompanionSection -> Html ()
-companionView cf sec = div_ [class_ "prose-column"] $ do
+companionView :: Bool -> CompanionFile -> CompanionSection -> Html ()
+companionView ready cf sec = div_ [class_ "prose-column"] $ do
     p_ [class_ "text-sm text-gray-500"] $ do
         a_ [href_ "/books", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "← The books"
         " · "
@@ -331,7 +346,8 @@ companionView cf sec = div_ [class_ "prose-column"] $ do
         a_ [href_ ("/print/companion/" <> cfSlug cf <> "/" <> T.pack (show (csNo sec))), class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Print this section"
         " · "
         a_ [href_ ("/print/companion/" <> cfSlug cf <> "/" <> T.pack (show (csNo sec)) <> "/answers"), class_ "text-gray-500 hover:text-gray-900 hover:underline"] "Answer key"
-    forM_ (csItems sec) item
+    unless ready (companionFetchNote cf)
+    forM_ (csItems sec) (item ready)
     nav_ [class_ "flex items-center justify-between mt-6 border-t border-gray-200 pt-3 text-sm"] $ do
         case prevSection of
             Just p -> linkSection "" p ("← " <> csTitle p)
@@ -358,12 +374,19 @@ companionView cf sec = div_ [class_ "prose-column"] $ do
             , class_ (extra <> " text-accent-600 hover:text-accent-700 hover:underline")
             ]
             (toHtml label)
-    item :: CompanionItem -> Html ()
-    item = \case
+    item :: Bool -> CompanionItem -> Html ()
+    item canRun = \case
         CProse p -> p_ [class_ "text-sm text-gray-700 mt-3"] (rich p)
         CCode c ->
             pre_ [class_ "mono text-sm bg-white rounded-lg shadow p-3 mt-2 whitespace-pre-wrap"] (toHtml c)
-        CCheck c -> checkCell c
+        CCheck c -> if canRun then checkCell c else staticCell c
+    staticCell :: CompanionCell -> Html ()
+    staticCell c =
+        div_ [class_ "mt-3 mb-2"] $ do
+            pre_ [class_ "mono text-sm bg-white rounded-lg shadow p-3 mt-2 whitespace-pre-wrap"] (toHtml (ccCode c))
+            p_ [class_ "text-xs text-gray-500 mt-1"] $ do
+                "=> "
+                code_ [class_ "mono text-gray-700"] (toHtml (ccWant c))
     checkCell :: CompanionCell -> Html ()
     checkCell c =
         div_ [class_ "snippet mt-3 mb-2"] $ do
@@ -399,12 +422,13 @@ companionView cf sec = div_ [class_ "prose-column"] $ do
     attr :: Text -> Text -> Attributes
     attr = makeAttributes
 
-companionIndexView :: CompanionFile -> Html ()
-companionIndexView cf = div_ [class_ "prose-column"] $ do
+companionIndexView :: Bool -> CompanionFile -> Html ()
+companionIndexView ready cf = div_ [class_ "prose-column"] $ do
     p_ [class_ "text-sm text-gray-500"] $
         a_ [href_ "/books", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "← The books"
     h2_ [class_ "text-xl font-medium text-gray-900 mt-1"] (toHtml (cfTitle cf))
     p_ [class_ "text-sm text-gray-700 mt-2"] (toHtml ("The companion file examples/" <> cfSlug cf <> ".txt, section by section: the prose beside the code, every checked line with the value it gives, and the definitions above it run in order."))
+    unless ready (companionFetchNote cf)
     ul_ [class_ "mt-4 space-y-1"] $
         forM_ (cfSections cf) $ \s ->
             li_ $ do
@@ -421,6 +445,20 @@ companionIndexView cf = div_ [class_ "prose-column"] $ do
                         "  ("
                         toHtml ch
                         ")"
+
+{- | The quiet note a data companion shows when its table is not in the
+store yet: the fetch recipe, not a stack trace. Also returned by a check
+posted against a stale page, so the refusal is the same everywhere.
+-}
+companionFetchNote :: CompanionFile -> Html ()
+companionFetchNote cf = forM_ (cfNeedsTable cf) $ \tbl ->
+    div_ [makeAttributes "data-fetch-note" tbl, class_ "rounded bg-note-50 p-3 mt-3 text-sm text-note-900"] $ do
+        p_ [class_ "font-medium"] $
+            toHtml ("This companion reads the " <> tbl <> " table, and it is not in the store yet.")
+        p_ [class_ "mt-1"] $ do
+            "Run "
+            code_ [class_ "mono"] "just fetch-fashion"
+            " to fetch and import it, then reload this page. The rest of the companion reader works without it."
 
 {- | The result fragment for a companion check cell: a pass says so with the
 value and steps; a miss shows the value and invites another edit.

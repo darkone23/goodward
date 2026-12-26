@@ -16,6 +16,7 @@ import Helpers
 import System.Directory (doesFileExist)
 import System.Environment (lookupEnv)
 import Test.Hspec
+import Web.Companion qualified as C
 import Web.LessonFile (LessonFailure (..), LessonSummary (..), checkLessons, renderLessonFailure)
 
 withFashionStore :: (StoreApi -> Expectation) -> Expectation
@@ -133,6 +134,24 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 10
+        it "the Fashion-MNIST companion reader section runs a sample check with the data present" $ withFashionStore $ \store -> do
+            let found =
+                    [ c
+                    | cf <- C.companionDocs
+                    , C.cfSlug cf == "softmax-fashion"
+                    , sec <- C.cfSections cf
+                    , C.csNo sec == 1
+                    , C.CCheck c <- C.csItems sec
+                    ]
+            case found of
+                (c : _) -> do
+                    got <- runWith store (C.ccSetup c <> [C.ccCode c])
+                    want <- runWith store (C.ccSetup c <> [C.ccWant c])
+                    case (got, want) of
+                        (Right g, Right w) -> matchValue g w `shouldBe` True
+                        (Left e, _) -> expectationFailure (T.unpack ("sample check failed: " <> renderError e))
+                        (_, Left e) -> expectationFailure (T.unpack ("sample want failed: " <> renderError e))
+                [] -> expectationFailure "softmax-fashion section 1 had no check cell"
         it "the exact slope agrees with the nudge and passes it where it can" $ do
             store <- sampleStore
             src <- TIO.readFile "examples/exact.txt"

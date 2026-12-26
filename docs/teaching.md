@@ -178,7 +178,17 @@ The sixth, **The sequel to A series of integers**, adds squares and square
 pyramidal numbers (checked against the `sequences` table), the golden ratio
 as a limit that must hold to 1e-9, perfect numbers from divisor sums, and
 Collatz stopping times by walk and from the stored `hailstone` rows — the
-longest start under 100 is 97, at 118 steps.
+longest start under 100 is 97, at 118 steps. The seventh, **Complex
+numbers, by pairs**, carries a+bi as a two-number vector and writes
+addition, multiplication, conjugation, modulus and a quarter-turn as
+ordinary words — `i` squared is -1 by the same `mul`, and the scan of
+turns draws a square on the path chart. The eighth, **Escape time, a set
+drawn by a function**, iterates z squared plus c on pairs, counts the steps
+before escape, checks the three-by-three escape-time grid value for value,
+and draws the Mandelbrot set on the grid view; the same experiment sits on
+`/explore` with span and step-budget knobs. No complex value shape or
+literal syntax is added: the pairs are a convention the lesson proves
+before the design conversation decides anything more.
 
 Beside the Guide is the **Language and syntax primer** (`/primer`,
 `src/Web/Primer.hs`): the learner's reference for how the language is put
@@ -217,26 +227,31 @@ the same check-file gate — so `learner.txt` §3 sees `line` from §1, and a
 `#` chapter heading starts a clean session — compares the result with the
 file's own want, and renders the ordinary Guide result card (value, chart,
 steps). Companion indexes at `/companion/<file>` list every section; the
-Books page links each chapter-map row to its section and lists all nine
-files. WebSpec cross-checks every section's cells against the file's own
+Books page links each chapter-map row to its section and lists all eleven
+files — the two Fashion-MNIST companions show the `just fetch-fashion`
+recipe and hold their checks back as text until `fashion` is in the store. WebSpec cross-checks every section's cells against the file's own
 `=>` lines, resolves every chapter-map entry to a section, and runs the
 Books → section → check round trip (including a later section whose check
 needs earlier definitions).
 
 The charts keep their honesty: a flat vector draws as a series against
-positions, and a list of pairs — `{x,x*x}'x` — draws y against x on real
-value axes, the input axis where it belongs. The descent frames teach the
-difference in kind: the fold gives where the walk ended, the scan keeps
-every step and draws the walk.
+zero-based positions, and a list of pairs — `{x,x*x}'x` — draws y against x
+on real value axes, the input axis where it belongs, with both axes named,
+one unit on each axis, start and end marked, and quiet zero guides when the
+origin is in view. A chart never draws arrowheads that would claim an
+unending line; a grid shades square cells and labels rows and columns from
+zero with a numeric colour legend. The descent frames teach the difference
+in kind: the fold gives where the walk ended, the scan keeps every step and
+draws the walk. `docs/design.md` states the rules.
 
-Twelve lessons: the rule of the room (right to left and parentheses),
+Fourteen lessons: the rule of the room (right to left and parentheses),
 whole arrays at a time, your own words and repetition, questions to a
 table, slopes with a first model, **Wrong turns, met on purpose** (which
 opens on the wrong line each time so the doctor meets the trap, predicts,
 runs, and fixes it by value), then the text-file lessons described above —
 a series of integers, functions inside and out, derivatives hand and
-machine, building sin from nothing, your own data, and the sequel to a
-series of integers. Every frame's reference answer and check are
+machine, building sin from nothing, your own data, the sequel to a series
+of integers, complex numbers by pairs, and escape time. Every frame's reference answer and check are
 themselves run in the test suite; a quoted value on the page is a claim.
 
 Path charts draw y against x with both axes named and the start and end

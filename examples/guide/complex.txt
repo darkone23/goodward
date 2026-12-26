@@ -1,0 +1,55 @@
+# 13: Complex numbers, by pairs
+blurb: A complex number as a two-number pair — add, multiply, conjugate and rotate — checked by the evaluator, with no new value shape and no new literal syntax.
+
+## 1: A complex number is a pair
+> Carry a+bi as the two-number vector `a b`, real part first: `z@0` is the real part and `z@1` the imaginary part. Add 1+2i to 3+4i.
+open: 1.0 2.0+3.0 4.0
+want: 4.0 6.0
+answer: 1.0 2.0+3.0 4.0
+notice: The real parts add to 4.0 and the imaginary parts to 6.0. The language's own `+` on two same-length vectors already does exactly that — addition of complex numbers needs no new word.
+
+## 2: Multiplying pairs
+> (a+bi)(c+di) = (ac-bd) + (ad+bc)i. Write `mul` over pairs and check (1+2i)(3+4i).
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+open: mul[1.0 2.0;3.0 4.0]
+want: -5.0 10.0
+answer: mul[1.0 2.0;3.0 4.0]
+notice: (1+2i)(3+4i) = (3-8) + (4+6)i = -5+10i. The parentheses around each product are the grouping; everything reads right to left.
+
+## 3: i squared is minus one
+> The pair `0.0 1.0` is i. Multiply it by itself with the same word.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+open: mul[0.0 1.0;0.0 1.0]
+want: -1.0 0.0
+answer: mul[0.0 1.0;0.0 1.0]
+notice: i times i gives -1.0 0.0, the pair for minus one. No new type is involved: the same `mul` proves the defining identity.
+
+## 4: Conjugate and modulus
+> The conjugate flips the imaginary sign; the modulus is the distance from the origin, `sqrt(a*a+b*b)`. Multiply 3+4i by its conjugate and read all three.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+given: conj: {[z] (z@0;-z@1)}
+given: modulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}
+given: z: 3.0 4.0
+open: (conj z;modulus z;mul[z;conj z])
+want: (3.0 -4.0;5.0;25.0 0.0)
+answer: (conj z;modulus z;mul[z;conj z])
+notice: The conjugate is 3-4i, the modulus is 5.0 (the 3-4-5 triangle), and z times its conjugate is 25+0i — the square of the modulus, real by construction.
+
+## 5: A quarter turn is multiplication by i
+> Multiplying by i rotates a point 90 degrees counterclockwise. Walk four quarter-turns from 1+2i and keep every step.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+given: turn: {[z] mul[z;0.0 1.0]}
+open: turn\[4;1.0 2.0]
+want: (1.0 2.0;-2.0 1.0;-1.0 -2.0;2.0 -1.0;1.0 2.0)
+answer: turn\[4;1.0 2.0]
+notice: (1,2) turns to (-2,1), then (-1,-2), then (2,-1), then home to (1,2). The scan keeps the five points and the chart draws the square path around the origin.
+
+## 6: Multiply another pair
+> Now multiply 2-3i by -1+2i. Change the second pair so the line gives 4+7i.
+given: mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+open: mul[2.0 -3.0;1.0 2.0]
+task: Multiply 2-3i by -1+2i to get 4+7i.
+want: 4.0 7.0
+answer: mul[2.0 -3.0;-1.0 2.0]
+hint: Change the 1.0 in the second pair to -1.0.
+notice: (2-3i)(-1+2i) = (-2+6) + (4+3)i = 4+7i. The pair `2.0 -3.0` is a vector of two numbers — the space before the minus lets the sign belong to the number.

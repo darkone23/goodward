@@ -2,28 +2,118 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (426 test examples, 243 conformance checks), `grad` is
+proves all of it (431 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
-companion-file section into a live checked page linked from the Books page,
-the sample data now includes the
+companion-file section into a live checked page linked from the Books page
+(including the two Fashion-MNIST companions when their table is there, and
+the fetch recipe when it is not), the sample data now includes the
 `sequences` table of famous series seeded by the language's own one-liners
 with a **Number sequences** Learn chapter, the Primer and a recursion guide
 check every example, and `goodward lesson FILE` checks lesson files
 without the test suite; the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
-starts in one click, `/explore` is a microworld — experiments with
+starts in one click, `/explore` is a microworld — nine experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
 language met on purpose as Guide lesson 6, the Guide now remembers
-which frames have said yes, and the Guide's lesson library is twelve deep —
-the last six written as text files, from A series of integers through
-Derivatives, hand and machine, Build sin from nothing, Your own data and
-The sequel to A series of integers** —
-and the remaining work is
+which frames have said yes, and the Guide's lesson library is fourteen deep —
+all written as text files, from A series of integers through Derivatives,
+hand and machine, Build sin from nothing, Your own data, The sequel to A
+series of integers, Complex numbers, by pairs, and Escape time, a set drawn
+by a function** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
-`docs/microworld.md`; the teaching surfaces are described in
-`docs/teaching.md`.
+`docs/microworld.md`; the charts' rules are in `docs/design.md`; the
+teaching surfaces are described in `docs/teaching.md`.
+
+## Complex numbers by pairs, escape time, and the data companions in the reader (26 December)
+
+Three open pieces from the second program landed together, with no evaluator
+value shape or new syntax:
+
+- **C2 phase 1 — complex numbers, by pairs.** `examples/guide/complex.txt`
+  (lesson 13, 6 frames) carries a+bi as a two-number vector: addition is
+  the language's own `+`, `mul` writes (ac-bd)+(ad+bc)i, `conj` and
+  `modulus` are words, i squared is -1 by `mul`, four quarter-turns scan
+  the square path around the origin, and a task multiplies another pair.
+  `examples/guide/escape-time.txt` (lesson 14, 5 frames) iterates z
+  squared plus c through the same `mul`, counts orbit terms within radius
+  2 capped at the step budget, checks the three-by-three escape-time grid
+  value for value, draws the Mandelbrot set through `grid` (17 x 17,
+  12 steps), and asks for a parameter that stays inside (c = -1). Every
+  frame is checked by the every-frame loop and `goodward lesson FILE`;
+  identities use the project's 1e-9 match. The Explore experiment
+  `x-mandel` gives span and step-budget knobs (19 x 19 grid, ~31 ms at
+  its default). What the experiment showed is awkward but finite: pair
+  arithmetic is parenthesis-heavy, fixed-c iteration needs a nested
+  closure, and a grid of pairs needs `trans` plus nested `each`; the
+  Phase 2 value-shape/literal-syntax conversation remains open, and
+  `boas.txt` chapter 1 stays parked with it.
+- **P9 — Escape time.** Lesson 14 is the escape-time lesson the roadmap
+  listed as waiting on C2's pairs experiment; it landed together with it.
+  The startup uniqueness guard now holds 14 lessons and 82 frames; WebSpec
+  pins titles and counts (6 and 5) and checks that the picture frame is a
+  heat grid; `docs/roadmap.md` marks P9 and C2 phase 1 landed.
+- **P3 follow-up — the data companions in the reader.** `softmax-fashion.txt`
+  and `mlp-fashion.txt` now join `companionDocs` (eleven files). Each
+  carries `cfNeedsTable = Just "fashion"`: without the table, index and
+  section pages show the `just fetch-fashion` recipe, check cells render as
+  static code with their `=>` values (no form to trip over), and a stale
+  check post returns the same note rather than an error; with the table
+  present the ordinary editable cells appear. WebSpec checks the recipe and
+  static rendering on the sample store and pins the new section counts (5
+  and 7); ScriptSpec checks a real section's sample cell against the store
+  when `fashion` is imported (pending when absent), and the companion
+  cross-check loops all eleven files.
+- **Docs.** README, `docs/teaching.md`, `docs/wishlist.md` (item 13 phase 1
+  and P3 follow-up marked), `docs/roadmap.md` (C2 phase 1, P9 escape time,
+  P3 follow-up marked), this handoff. `just verify` green at 431 tests
+  (243 conformance, 22 example, 17 Euler).
+
+## A principled look at the visualizations (26 December)
+
+A pass over the charts with Tufte's graphical-integrity/data-ink questions
+and the Little Learner's prompt — *does an arrow at both ends claim an
+infinite line, and what is the origin?* What was wrong and what changed:
+
+- **No arrowheads; a plotted line is finite data.** No axis or path carries
+  an arrowhead claiming infinite extension; a path marks `start` and `end`,
+  and zero guides (dashed, quiet) mark the origin whenever 0 is in view.
+  The rules are now written in `docs/design.md` under **How a chart tells
+  the truth**, and `docs/teaching.md` says them beside the chart notes.
+- **Axes had no names and values were hard to place.** `Chart` now carries
+  `xName`/`yName`: vector series name their zero-based `index` and `value`,
+  table/dict series take the label column's name, paths say `x`/`y`, grids
+  say `column`/`row`. The default line/bar chart shows subtle horizontal
+  gridlines, a named y axis at its top, a named x axis below, a dashed
+  zero line when a line crosses zero, and point marks when a series has
+  twelve or fewer values. Bars still start at zero; lines that scale away
+  from zero show their tick labels.
+- **Paths distorted geometry.** ECharts scaled x and y independently, so a
+  square turn unevenly stretched and a diagonal walk was not 45 degrees.
+  The path chart now computes an equal-unit plot rectangle (`equalGrid`)
+  inside the box, centres it, keeps the start/end labels, and redraws on
+  resize. The parabola stays truthful even if it is tall; geometry is not
+  a function of window shape.
+- **Heat grids stretched images and hid their scale.** Cells were wide
+  rectangles (a square Mandelbrot grid became a rectangle), row/column
+  labels started at 1 while the language indexes from 0, and `visualMap`
+  was hidden. Grid cells are now square (`squareGrid`), axes and tooltips
+  are zero-based (`row 0, column 0`), and a small horizontal colour legend
+  states the numeric min/max the shading covers; missing values stay blank.
+- **Turtle origin.** The turtle path marks its starting point (`start`),
+  still hides the axes it does not need, and keeps its equal-scale square
+  frame.
+- **A chart for a reader who cannot see it.** Every chart box carries
+  `role="img"` and an `aria-label` with its kind, counts and axis names;
+  thinning notes remain under the chart and reduced motion still yields.
+- **Checks.** WebSpec pins the axis names for vector/table/grid charts,
+  the accessible label, and the JS rules (`squareGrid`, `equalGrid`,
+  zero-based tooltip text, visible `visualMap`, dashed zero guides,
+  resize redraw). Known limit recorded for the next pass: a `grid` view
+  labels sample indices, not physical axis coordinates (the Mandelbrot
+  lesson states re/im in prose; optional grid axis values would make the
+  picture carry them itself).
 
 ## The minus rule checked against q (26 December)
 
@@ -710,6 +800,18 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Complex numbers, escape time and the data companions (26 December).**
+  C2 phase 1: lessons 13–14 build complex arithmetic from pairs and draw
+  the Mandelbrot set by escape time, with the `x-mandel` Explore
+  experiment; P9's escape-time lesson landed with it. P3 follow-up: the
+  two Fashion-MNIST companions join the reader and show the
+  `just fetch-fashion` recipe until `fashion` is in the store. Details
+  above.
+- **A principled look at the visualizations (26 December).** Named axes,
+  equal-unit path charts, zero/origin guides, square heat cells labelled
+  from zero, a visible colour legend, start/end/turtle-start marks, point
+  markers on short series, accessible chart labels, and no arrowheads
+  claiming infinite lines; rules in `docs/design.md`. Details above.
 - **The lesson library beyond ten (26 December).** P9's first two lessons:
   lesson 11 **Your own data** loads `examples/your-own-data.csv` with
   `load`; lesson 12 **The sequel to A series of integers** covers squares,
@@ -1184,19 +1286,26 @@ The teaching list below is the immediate view; the forward program —
 pedagogy and computation together, with reasons and the deliberate
 not-doing — is `docs/roadmap.md`.
 
-0. **More Guide lessons, in files now** (item 7) — lessons 9 (derivatives)
-   and 10 (building sin) have landed; your own CSV, a book chapter as
-   frames, and the other famous series (the squares, the Catalan trail,
-   perfect numbers, the primes by sieve) remain. A lesson is text in
-   `examples/guide/`; the checks come free with the every-frame loop.
-1. **Parked, named, with reasons**: see "The study companion" above —
-   complex numbers (a design conversation first), the derived puzzle
-   chapters, and the perf pushdown.
+0. **More Guide lessons, in files now** (item 7) — lessons 9–14 have
+   landed (derivatives, sin, your own data, the series sequel, complex
+   numbers by pairs, escape time); a book chapter as frames and the other
+   famous series (the Catalan trail, perfect numbers, the primes by sieve)
+   remain. A lesson is text in `examples/guide/`; the checks come free with
+   the every-frame loop.
+1. **W15, steps that explain themselves** — still the next medium–large
+   design-first teaching surface: click a step to highlight its
+   subexpression and name the kernel rule. Also the C2 phase 2
+   conversation (value shape vs pairs convention, literal syntax,
+   `grad` through complex) before any evaluator change; then the derived
+   puzzle chapters, and the perf pushdown — all still parked with reasons.
 2. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
 3. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
    reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
    convolutional chapters remain open.
+4. **Optional grid axes** — a `grid` view labels sample indices, not
+   physical axis coordinates; optional grid axis values would let the
+   Mandelbrot grid carry re/im ranges itself.
 
 The web learning path lives at `/books` (see above); if you extend it,
 every snippet there must be run in WebSpec before it ships — the page
@@ -1205,12 +1314,12 @@ quotes values, and a quoted value is a claim.
 ## Numbers to keep honest
 
 - Flagship query ~150 ms (target 500); text-scan 83 ms (was 1485).
-- `/explore` runs its eight experiments at their defaults on every page
-  request, under the session lock: seven are milliseconds (the network's
-  loss curve is ~14 ms), and the what-if experiment reads a day of the
-  sample auctions, so the page still costs about a quarter of a second —
-  acceptable for a teaching page, and worth revisiting if the experiments
-  grow.
+- `/explore` runs its nine experiments at their defaults on every page
+  request, under the session lock: eight are milliseconds (the network's
+  loss curve is ~14 ms, the Mandelbrot 19×19 grid ~31 ms), and the what-if
+  experiment reads a day of the sample auctions, so the page still costs
+  about a quarter of a second — acceptable for a teaching page, and worth
+  revisiting if the experiments grow.
 - `mm`: 784×128×10 in ~175 ms; 1024-cube in ~4.4 s — the hand-written
   in-language product was ~0.1 s at 100×100, so the native word is the
   difference between "expressible" and "usable".

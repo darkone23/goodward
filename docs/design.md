@@ -345,6 +345,35 @@ shown above the picture.
 Charts are part of the first build. A chart's data travels in the fragment's
 JSON blob, thinned to at most 2,000 points with the full count shown.
 
+**How a chart tells the truth.** A chart is a claim about values, so it
+follows a few rules that keep the picture honest (Tufte's graphical
+integrity and data-ink, and the Little Learner's warning that an arrow at
+the end of a line can promise more than the data):
+
+- **No arrows.** An axis or path carries no arrowhead claiming it extends
+  indefinitely; a plotted line joins only the observed points, and a path
+  marks its **start** and **end** so its direction is legible.
+- **Name the axes and show the ticks.** A vector's x axis is its zero-based
+  `index`, a labelled series takes its label column's name, a path uses
+  `x` and `y`, and a grid uses `column` and `row`. Lines may scale to the
+  data when zero is out of view; the tick labels say where the axis lies.
+  A line that crosses zero draws a quiet zero guide, so the origin is where
+  the ticks say it is, not where a picture implies.
+- **Keep one unit on both axes for a coordinate path.** A square trajectory
+  looks square and a diagonal walk really is 45 degrees, so geometry is
+  not stretched by the shape of the chart box. Grid cells are square for
+  the same reason; a Mandelbrot grid is not a rectangle.
+- **Colour needs a key.** A heat grid's shading is explained by a small
+  colour scale stating its numeric minimum and maximum; missing cells stay
+  blank. Rows and columns are labelled from zero, matching the language's
+  indices.
+- **Data-ink, not chartjunk.** One accent colour, light gridlines, no boxes
+  or shadows inside the plot, direct start/end labels rather than a legend
+  for one series, and marks on the observed points of a short series.
+- **Say what is not shown.** Thinning is stated in a note under the chart,
+  each chart carries an `aria-label` describing its kind, counts and axes,
+  and reduced motion removes animation.
+
 ## The game
 
 Fifty-one puzzles in seven chapters. Two were added after the first build:
