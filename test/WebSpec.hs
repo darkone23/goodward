@@ -344,6 +344,22 @@ spec = do
             mapM_ (`has` r) ["Steps, right to left (2)", "3 + 4", "2 * 3 + 4"]
             eval' "5" >>= lacks "Steps, right to left"
 
+        it "names each step's rule, carries its source span and lights the source on choice" $ do
+            r <- eval' "2*3+4"
+            mapM_
+                (`has` r)
+                [ "class=\"steps-source"
+                , "data-step=\"0\""
+                , "tabindex=\"0\""
+                , "dyad + on two atoms, right side first"
+                , "dyad * on two atoms, right side first"
+                , "\"span\":[2,5]"
+                ]
+            js <- get "/assets/app.js"
+            mapM_ (`has` js) ["showStep", "step-mark", "chooseStep", "Array.isArray(step.span)", "classList.toggle('step-current'"]
+            css <- get "/assets/app.css"
+            has ".step-mark" css
+
         it "draws a value the way it was asked to be looked at" $ do
             eval' "grid ((1 2);(3 4))" >>= has "\"kind\":\"heat\""
             eval' "waves ((1 2 3);(3 2 1))" >>= has "\"kind\":\"waves\""
@@ -402,6 +418,19 @@ spec = do
                 , "type: 'dashed'"
                 ]
             lacks "'row ' + (p.value[1] + 1)" js
+
+        it "keeps a chart alive across quick swaps and waits for ECharts and layout" $ do
+            js <- get "/assets/app.js"
+            mapM_
+                (`has` js)
+                [ "_chartRenderTimers"
+                , "existing.resize()"
+                , "existing.clear()"
+                , "el._chartRetry"
+                , "el.clientWidth === 0"
+                , "requestAnimationFrame"
+                ]
+            lacks "existing.dispose()" js
 
     -- The word panel: the reference beside the console. Every name it lists
     -- must exist, and every value it quotes must be the value the example

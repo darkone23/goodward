@@ -374,6 +374,33 @@ the end of a line can promise more than the data):
   each chart carries an `aria-label` describing its kind, counts and axes,
   and reduced motion removes animation.
 
+**Steps that explain themselves.** The Steps table under a result is the
+program seen as it runs, so each step carries more than a value:
+
+- **The source and its span.** A step records the statement it came from
+  and the character span of the subexpression it applied. Spans are lined
+  up by tokenizing the source and the formatted step expression with
+  whitespace and grouping parentheses ignored; when the same subexpression
+  occurs twice, the rightmost unused occurrence wins, since evaluation runs
+  right to left. A formatter mismatch leaves the span empty rather than
+  pointing at the wrong text.
+- **The rule in one honest phrase.** Each step names what fired: a monadic
+  verb taking its whole right side, a dyad on two atoms or item by item,
+  scalar extension where one atom meets every item, an overhang where
+  shapes meet by row and column, a fold or scan or each, a call or an
+  index. What happens inside a function or a query is still not listed —
+  that deliberate rule stands.
+- **Interaction.** The Steps panel shows the source line; clicking a step
+  or pressing Enter/Space on its row marks the matching subexpression in
+  the source and lights the row; *Play the steps* walks the rows in order,
+  redrawing the chart from each step's value when it has one, and a click
+  stops playback. Reduced motion still yields through the chart draw path.
+- **Charts stay alive.** A redraw reuses the living ECharts instance and
+  clears its options rather than disposing it (a disposed instance leaves
+  the old object in hand and blanks the canvas); pending render timers are
+  cancelled per chart, and a chart waits for ECharts and a non-zero box
+  size before drawing, retrying if the CDN script arrives late.
+
 ## The game
 
 Fifty-one puzzles in seven chapters. Two were added after the first build:

@@ -21,6 +21,7 @@ import Array.Puzzles
 import Array.Script (statements)
 import Array.Store.Api
 import Array.Store.DuckDB
+import Array.Syntax (Step)
 import Array.Value
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar
@@ -138,7 +139,7 @@ saySeconds s = T.pack (show (round (realToFrac s :: Double) :: Int)) <> " second
 data Outcome = Outcome
     { oResult :: Either (Text, EvalError) Value
     -- ^ the last statement's value, or the statement that failed and why
-    , oSteps :: [(Text, Value)]
+    , oSteps :: [Step]
     -- ^ the steps of the last statement
     , oNotes :: [Text]
     -- ^ the quiet teaching notes the last statement left
@@ -199,7 +200,7 @@ work of showing a value — rendering it — is finished inside the deadline,
 not later while the page renders. One loop serves the console's session, a
 worksheet's sheet, and a fresh run, which is why they answer alike.
 -}
-runStatements :: StoreApi -> Deadline -> Env -> [(Int, Text)] -> IO (Either (Text, EvalError) (Value, [(Text, Value)], [Text]), Env)
+runStatements :: StoreApi -> Deadline -> Env -> [(Int, Text)] -> IO (Either (Text, EvalError) (Value, [Step], [Text]), Env)
 runStatements store deadline = go
   where
     go env [] = pure (Left ("", err ParseErr "nothing to run"), env)
@@ -224,7 +225,7 @@ time it took. Nothing is kept: the console's session is untouched, which
 is what a Guide frame, an experiment knob and a puzzle target all need.
 The caller holds the session lock while the store is read.
 -}
-freshRun :: App -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)], [Text]))
+freshRun :: App -> Text -> IO (Either EvalError (Value, Double, [Step], [Text]))
 freshRun app src = do
     t0 <- getCurrentTime
     let secs = appTimeout app
@@ -521,7 +522,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
             Nothing -> throwError err404
     -- a frame is evaluated in a fresh session: its Given lines, then the
     -- expression the learner wrote. Nothing here changes the console session.
-    runInFresh :: StoreApi -> [Text] -> Text -> IO (Either EvalError (Value, Double, [(Text, Value)], [Text]))
+    runInFresh :: StoreApi -> [Text] -> Text -> IO (Either EvalError (Value, Double, [Step], [Text]))
     runInFresh _st setup expr = freshRun app (T.intercalate "\n" (setup <> [expr]))
     guideCheck form = do
         (whereFrame, src) <- guideFields form

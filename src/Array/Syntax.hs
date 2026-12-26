@@ -6,17 +6,35 @@ module Array.Syntax (
     Expr (..),
     QueryKind (..),
     Query (..),
+    Step (..),
     exprNames,
     queryNames,
     renderExpr,
     sourceNumbers,
+    matchSpans,
+    stepRuleFor,
 ) where
 
 import Array.Types
-import Array.Value (renderValue)
-import Data.Char (isAlphaNum, isDigit)
+import Array.Value (countValue, isAtom, renderValue)
+import Data.Char (isAlphaNum, isDigit, isSpace)
 import Data.Text (Text)
 import Data.Text qualified as T
+
+{- | One step of an evaluation, as the console and the teaching pages show
+it: the expression that was applied with its value, a plain phrase naming
+the rule that fired, and the character span of the subexpression in the
+source statement (when the formatter can line it up). The source itself is
+carried so a step can point at it even after the page has swapped.
+-}
+data Step = Step
+    { stText :: Text
+    , stValue :: Value
+    , stRule :: Text
+    , stSpan :: Maybe (Int, Int)
+    , stSource :: Text
+    }
+    deriving (Eq, Show)
 
 -- | Every name an expression mentions, left to right, lambdas included.
 exprNames :: Expr -> [Text]
@@ -83,6 +101,103 @@ renderQuery q =
         ]
   where
     list = T.intercalate ", " . map (\(n, e) -> maybe "" (<> ": ") n <> renderExpr e)
+
+{- | Tokens of a source text with their character spans, ignoring
+whitespace and parentheses (the formatter adds grouping parentheses that
+may not be in the source). Used only to line steps up with the source a
+learner typed; it is deliberately forgiving about spacing and grouping.
+-}
+data SrcToken = SrcToken
+    { tokText :: Text
+    , tokStart :: Int
+    , tokEnd :: Int
+    }
+
+sourceTokens :: Text -> [SrcToken]
+sourceTokens src = go 0 []
+  where
+    n = T.length src
+    at = T.index src
+    go i acc
+        | i >= n = reverse acc
+        | isSpace c = go (i + 1) acc
+        | c == '(' || c == ')' = go (i + 1) acc
+        | c == '"' =
+            let j = stringEnd (i + 1)
+             in go j (SrcToken (T.take (j - i) (T.drop i src)) i j : acc)
+        | isWordChar c =
+            let j = wordEnd (i + 1)
+             in go j (SrcToken (T.take (j - i) (T.drop i src)) i j : acc)
+        | otherwise = go (i + 1) (SrcToken (T.singleton c) i (i + 1) : acc)
+      where
+        c = at i
+    isWordChar c = isAlphaNum c || c == '_' || c == '.'
+    wordEnd j
+        | j < n && isWordChar (at j) = wordEnd (j + 1)
+        | otherwise = j
+    stringEnd j
+        | j >= n = n
+        | at j == '\\' = stringEnd (min n (j + 2))
+        | at j == '"' = j + 1
+        | otherwise = stringEnd (j + 1)
+
+{- | For each rendered step expression in evaluation order, the span of the
+matching subexpression in the source. Parentheses and whitespace are
+ignored when matching; when a subexpression occurs twice, the rightmost
+still-unused occurrence wins, since evaluation runs right to left.
+-}
+matchSpans :: Text -> [Text] -> [Maybe (Int, Int)]
+matchSpans src = go []
+  where
+    toks = sourceTokens src
+    go _ [] = []
+    go used (e : rest) =
+        let want = map tokText (sourceTokens e)
+            cands = matches want
+            fresh = [sp | sp <- cands, sp `notElem` used]
+            pick = case reverse fresh of
+                (sp : _) -> Just sp
+                [] -> case reverse cands of
+                    (sp : _) -> Just sp
+                    [] -> Nothing
+         in pick : go (maybe used (: used) pick) rest
+    matches want
+        | null want = []
+        | otherwise = [spanOf seg | seg <- windows (length want) toks, map tokText seg == want]
+    spanOf seg = case (seg, reverse seg) of
+        (firstTok : _, lastTok : _) -> (tokStart firstTok, tokEnd lastTok)
+        _ -> (0, 0)
+    windows k xs = case splitAt k xs of
+        (prefix, _) -> if length prefix < k then [] else prefix : windows k (drop 1 xs)
+
+{- | One honest phrase naming the rule that fired in a step: monadic verb
+taking its whole right side, dyad right-to-left, scalar extension, a fold
+or scan or each, a call or an index. What happens inside a function is not
+listed as a step, as the stepping rule says.
+-}
+stepRuleFor :: Expr -> Maybe Value -> [Value] -> Text
+stepRuleFor e mfun args = case e of
+    EMonad f _ -> case f of
+        EAdverb Over g -> "fold " <> label g <> "/: combines the items right to left"
+        EAdverb Scan g -> "scan " <> label g <> "\\: keeps every step"
+        EAdverb Each g -> "each " <> label g <> "': runs on every item"
+        _ -> "monadic " <> label f <> " takes its whole right side"
+    EDyad _ f _ -> case args of
+        [x, y]
+            | isAtom x /= isAtom y -> "scalar extension: one atom meets every item"
+            | isAtom x && isAtom y -> "dyad " <> label f <> " on two atoms, right side first"
+            | countValue x /= countValue y -> "dyad " <> label f <> ": shapes meet by row and column"
+            | otherwise -> "dyad " <> label f <> " item by item, right side first"
+        _ -> "dyad " <> label f <> " with its whole right side"
+    ECall f _ -> case mfun of
+        Just (VFun _) -> "call " <> label f <> " with its arguments"
+        _ -> "index " <> label f <> " with its argument"
+    _ -> "evaluated"
+  where
+    label = \case
+        EVar v -> v
+        EAdverb a v -> label v <> case a of Over -> "/"; Scan -> "\\"; Each -> "'"
+        other -> renderExpr other
 
 {- | The number literals a source text was written with, in order: each with
 how many identical literals came before it. A date, a time, a boolean or a

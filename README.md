@@ -284,7 +284,9 @@ square root of 2). With `\` every value along the way is kept.
 
 Several lines typed into the web console run as a script, all or nothing.
 Under each result, **Steps** lists every application the expression made,
-right to left, with its value; at the prompt, `\s expr` does the same.
+right to left, with its value and the rule that fired; clicking a step
+marks the matching part of the source and playing walks the highlights and
+values; at the prompt, `\s expr` lists the steps.
 Beside the result, the side column keeps the examples, the history, the
 glyph table and **Words** — every word and glyph of the language, one line
 each with a runnable example, filtered as you type. A fresh console offers

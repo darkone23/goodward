@@ -92,8 +92,9 @@ these are the learner-facing wishes it carries:
   the pair-arithmetic lessons and escape-time Mandelbrot lesson plus the
   Explore experiment are in; the value-shape/literal-syntax design
   conversation is the open next step.
-- **Steps that explain themselves** (W15) — clicking a step lights up the
-  source and names the rule that fired.
+- **Steps that explain themselves** (W15 — landed 26 December) —
+  clicking a step lights up the source and names the rule that fired;
+  play walks the highlight and values.
 - **The data companions in the reader** (P3 follow-up — landed 26
   December) — the two Fashion-MNIST files join the reader, show the
   `just fetch-fashion` recipe when the table is absent, and run their
@@ -538,7 +539,14 @@ seed on an existing puzzle rather than a full generator.
 
 **Size.** Medium–large.
 
-### 15. Steps that explain themselves (iteration 2: W15; still open)
+### 15. Steps that explain themselves (iteration 2: W15 landed 26 December)
+
+**As built.** Each step in the Steps panel carries its own one-phrase rule
+and source span; the panel shows the source line, clicking a row (or
+Enter/Space) marks the subexpression, and *Play the steps* walks the
+highlight, rows and per-step charts. What happens inside a function or
+query is still not listed, as designed. See `docs/handoff.md` and
+`docs/design.md`. The original brief follows.
 
 **What.** Make the existing Steps table more explorable: clicking a step
 highlights the corresponding subexpression in the source; dragging/playing

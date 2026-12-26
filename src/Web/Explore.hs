@@ -38,6 +38,7 @@ module Web.Explore (
 
 import Array.Error (EvalError)
 import Array.Store.DuckDB (Param (..), StoreHandle, queryTable, runSql)
+import Array.Syntax (Step)
 import Array.Types (Column (..), Table (..))
 import Array.Value (Value)
 import Control.Monad (forM_)
@@ -246,7 +247,7 @@ shown so the knobs can be read against it), and the worksheet beneath. The
 session's stable sheet id rides in every cell, hidden; saved cells resume
 on a reload, and a fresh sheet starts with the starter cells.
 -}
-exploreView :: Text -> [(Experiment, Either EvalError (Value, Double, [(Text, Value)], [Text]))] -> [Text] -> Html ()
+exploreView :: Text -> [(Experiment, Either EvalError (Value, Double, [Step], [Text]))] -> [Text] -> Html ()
 exploreView sheetId cards savedCells = do
     div_ [class_ "prose-column mb-6"] $ do
         h2_ [class_ "text-xl font-medium text-gray-900"] "Explore"
@@ -288,7 +289,7 @@ exploreView sheetId cards savedCells = do
 {- | One experiment card: the knobs, the line they rewrite, and the answer,
 run at the defaults before the page was sent.
 -}
-experimentCard :: (Experiment, Either EvalError (Value, Double, [(Text, Value)], [Text])) -> Html ()
+experimentCard :: (Experiment, Either EvalError (Value, Double, [Step], [Text])) -> Html ()
 experimentCard (x, outcome) =
     div_
         [ class_ "experiment"

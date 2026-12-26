@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (431 test examples, 243 conformance checks), `grad` is
+proves all of it (435 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -114,6 +114,39 @@ infinite line, and what is the origin?* What was wrong and what changed:
   labels sample indices, not physical axis coordinates (the Mandelbrot
   lesson states re/im in prose; optional grid axis values would make the
   picture carry them itself).
+
+## Steps that explain themselves, and charts that stay drawn (26 December)
+
+W15 landed and the chart-rendering flakiness the owner saw ("appears and
+disappears, a lot of the time") was found and fixed:
+
+- **W15, steps that explain themselves.** `Array.Syntax.Step` now carries
+  each step's text, value, one-phrase kernel rule, source statement and a
+  token-matched source span (whitespace and grouping parentheses ignored;
+  duplicate subexpressions choose the rightmost unused occurrence because
+  evaluation runs right to left; no match leaves the span empty rather than
+  pointing at the wrong text). `stepRuleFor` names monadic whole-right-side,
+  dyadic right-to-left/item-by-item, scalar extension, overhang, fold,
+  scan, each, call and index; the deliberate rule that functions and queries
+  expose no inner steps stands. The Steps panel shows the source line with
+  the matching subexpression marked on click/Enter/Space, lights the row,
+  and *Play the steps* walks rows, source highlight and per-step charts, with
+  a click stopping playback. `docs/design.md` records the design.
+- **The chart bug.** `drawSpec` used to do `if (existing && !animate)
+  existing.dispose(); const chart = existing || echarts.init(el);` — after
+  disposing it still used the disposed instance object, so any second
+  non-animated draw (a resize, a duplicate 60 ms `renderChart` timer after a
+  swap, or a preview swap) tore out the canvas and left it blank: the graph
+  appeared, then vanished. Redraws now `clear()` the living ECharts
+  instance without disposing it, `renderChart` cancels a pending render
+  timer per chart id, waits for ECharts and a non-zero chart box (retrying
+  via `requestAnimationFrame`), and `drawSpec` keeps a late-arriving
+  ECharts spec and retries. WebSpec pins the lifecycle hooks and rules.
+- **Checks.** EvalSpec pins the rules and spans for representative
+  expressions (`2*3+4`, scalar extension, monadic whole right side, fold,
+  scan, each); WebSpec pins the step markup/rule/span JSON and JS hooks,
+  and the chart-lifecycle hooks. `just verify` green at **435 tests**
+  (243 conformance, 22 example, 17 Euler).
 
 ## The minus rule checked against q (26 December)
 
@@ -800,6 +833,13 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Steps that explain themselves, and charts that stay drawn (26
+  December).** W15: each step now names its rule, carries its source span,
+  highlights the source subexpression on click/Enter/Space, and plays the
+  highlight, row and chart; the chart `dispose()`-then-reuse bug that made
+  graphs appear and disappear was fixed with living-instance `clear()`,
+  per-chart timer cancellation, and waiting/retrying for ECharts and box
+  size. Details above.
 - **Complex numbers, escape time and the data companions (26 December).**
   C2 phase 1: lessons 13–14 build complex arithmetic from pairs and draw
   the Mandelbrot set by escape time, with the `x-mandel` Explore
@@ -1292,20 +1332,17 @@ not-doing — is `docs/roadmap.md`.
    famous series (the Catalan trail, perfect numbers, the primes by sieve)
    remain. A lesson is text in `examples/guide/`; the checks come free with
    the every-frame loop.
-1. **W15, steps that explain themselves** — still the next medium–large
-   design-first teaching surface: click a step to highlight its
-   subexpression and name the kernel rule. Also the C2 phase 2
+1. **The conversation and optional grid axes** — the C2 phase 2
    conversation (value shape vs pairs convention, literal syntax,
-   `grad` through complex) before any evaluator change; then the derived
-   puzzle chapters, and the perf pushdown — all still parked with reasons.
+   `grad` through complex) before any evaluator change; optional grid axis
+   values so a grid can carry physical coordinates (re/im for Mandelbrot)
+   rather than sample indices. Then the derived puzzle chapters and the
+   perf pushdown — all still parked with reasons.
 2. **The perf list** (measured, lower priority): group-aggregate pushdown
    for high-cardinality keys; text-read micro-optimizations.
 3. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
    reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
    convolutional chapters remain open.
-4. **Optional grid axes** — a `grid` view labels sample indices, not
-   physical axis coordinates; optional grid axis values would let the
-   Mandelbrot grid carry re/im ranges itself.
 
 The web learning path lives at `/books` (see above); if you extend it,
 every snippet there must be run in WebSpec before it ships — the page

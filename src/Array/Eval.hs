@@ -67,9 +67,10 @@ data Ctx = Ctx
     {- ^ inside a function: the names that belong to it (its arguments, what
     it remembers, and what it has defined so far)
     -}
-    , ctxTrace :: Maybe (IORef [(Expr, Value)])
+    , ctxTrace :: Maybe (IORef [(Expr, Maybe Value, [Value], Value)])
     {- ^ when set, each application made by the expression itself is noted
-    here with its value, newest first: the steps of the evaluation
+    here with its function value, argument values and result, newest first:
+    the steps of the evaluation
     -}
     , ctxNotes :: Maybe (IORef [Text])
     {- ^ when set, quiet teaching notes — a @grad@ that fell back to
@@ -163,12 +164,12 @@ eval ctx = \case
     e@(EMonad f x) -> do
         xv <- eval ctx x
         fv <- eval ctx f
-        apply1 ctx fv xv >>= step ctx e
+        apply1 ctx fv xv >>= step ctx e (Just fv) [xv]
     e@(EDyad x f y) -> do
         yv <- eval ctx y
         xv <- eval ctx x
         fv <- eval ctx f
-        apply2 ctx fv xv yv >>= step ctx e
+        apply2 ctx fv xv yv >>= step ctx e (Just fv) [xv, yv]
     -- everything around them
     ELit v -> pure v
     EVar name -> resolve ctx name
@@ -192,7 +193,7 @@ eval ctx = \case
             (VFun fn, _) -> tick ctx >> applyFun ctx fn vs
             (_, [i]) -> liftR (indexValue fv i)
             _ -> liftR (bad RankErr "[]" ("a " <> typeName fv <> " takes one index"))
-        step ctx e r
+        step ctx e (Just fv) vs r
     ESeq es -> case es of
         [] -> pure (VList V.empty)
         _ -> last <$> mapM (eval ctx) es
@@ -218,9 +219,9 @@ eval ctx = \case
         pure (VText ("dropped " <> name))
 
 -- | Note one step of the evaluation, when steps are being kept.
-step :: Ctx -> Expr -> Value -> Eval Value
-step ctx e v = do
-    mapM_ (\ref -> liftIO (modifyIORef' ref ((e, v) :))) (ctxTrace ctx)
+step :: Ctx -> Expr -> Maybe Value -> [Value] -> Value -> Eval Value
+step ctx e mfun args v = do
+    mapM_ (\ref -> liftIO (modifyIORef' ref ((e, mfun, args, v) :))) (ctxTrace ctx)
     pure v
 
 adverbName :: Adverb -> Text

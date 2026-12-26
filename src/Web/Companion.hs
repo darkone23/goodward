@@ -26,6 +26,7 @@ module Web.Companion (
 ) where
 
 import Array.Error (EvalError)
+import Array.Syntax (Step)
 import Array.Value (Value)
 import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
@@ -463,7 +464,7 @@ companionFetchNote cf = forM_ (cfNeedsTable cf) $ \tbl ->
 {- | The result fragment for a companion check cell: a pass says so with the
 value and steps; a miss shows the value and invites another edit.
 -}
-companionResult :: Text -> Text -> Either EvalError (Value, Double, [(Text, Value)], [Text]) -> Maybe Value -> Html ()
+companionResult :: Text -> Text -> Either EvalError (Value, Double, [Step], [Text]) -> Maybe Value -> Html ()
 companionResult src want outcome target =
     case outcome of
         Left e -> div_ [makeAttributes "data-guide-verdict" "error"] (renderErrorCard src e)

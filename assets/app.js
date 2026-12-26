@@ -316,11 +316,26 @@ document.addEventListener('focusout', (e) => {
 
 // Draw the chart described by a JSON blob into an element. Called by the
 // inline script of each result fragment, so it runs again on every swap.
+// Wait for ECharts and for the box to have a real size before drawing; a
+// chart element swapped in while its panel is still settling would otherwise
+// initialize at zero width and stay blank until the next swap.
 function renderChart(elId, dataId) {
-  // While htmx swaps content in, a new element briefly carries the old one's
-  // attributes, height included. Draw once that has settled, so the chart is
-  // sized to its own box.
-  setTimeout(() => drawChart(elId, dataId), 60);
+  const timers = window._chartRenderTimers || (window._chartRenderTimers = {});
+  clearTimeout(timers[elId]);
+  const attempt = (tries) => {
+    const el = document.getElementById(elId);
+    const node = document.getElementById(dataId);
+    if (!el || !node) return;
+    if (!window.echarts || el.clientWidth === 0 || el.clientHeight === 0) {
+      if (tries < 100) {
+        if (window.requestAnimationFrame) requestAnimationFrame(() => attempt(tries + 1));
+        else setTimeout(() => attempt(tries + 1), 50);
+      }
+      return;
+    }
+    drawSpec(elId, JSON.parse(node.textContent), false);
+  };
+  timers[elId] = setTimeout(() => attempt(0), 60);
 }
 
 function drawChart(elId, dataId) {
@@ -336,11 +351,29 @@ function drawChart(elId, dataId) {
 // its option stays still and its path reveals itself step by step.
 function drawSpec(elId, spec, animate) {
   const el = document.getElementById(elId);
-  if (!el || !window.echarts) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) animate = false;
+  if (!el) return;
   el._chartSpec = spec;
+  if (!window.echarts) {
+    // A slow or blocked CDN script can arrive after the first result; keep
+    // the spec and try again instead of losing the chart for good.
+    if (!el._chartRetry) {
+      el._chartRetry = setTimeout(() => {
+        el._chartRetry = null;
+        if (el._chartSpec) drawSpec(elId, el._chartSpec, false);
+      }, 120);
+    }
+    return;
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) animate = false;
   const existing = echarts.getInstanceByDom(el);
-  if (existing && !animate) existing.dispose();
+  // Redraw on the living instance, resizing and clearing its options rather
+  // than disposing it: dispose tears the canvas out and leaves the old
+  // instance object in hand, so a second non-animated draw would blank the
+  // chart.
+  if (existing && !animate) {
+    existing.resize();
+    existing.clear();
+  }
   const chart = existing || echarts.init(el);
   if (!el.dataset.chartInit) {
     window.addEventListener('resize', () => {
@@ -655,26 +688,81 @@ function replaceNth(text, tok, nth, sub) {
   return text.slice(0, i) + sub + text.slice(i + tok.length);
 }
 
-// Play the steps: walk the evaluation the way it happened, lighting each
-// application and redrawing the chart from each value along the way. The
-// console, a Guide frame and a worksheet cell each have their own scope
-// box, so every result plays its own steps into its own chart.
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('.play-steps')) return;
-  const box = e.target.closest('[data-scope]');
-  const node = box && box.querySelector('script.steps-data');
-  if (!box || !node) return;
-  const steps = JSON.parse(node.textContent);
+// Steps that explain themselves: one step at a time, light its row, mark
+// the matching subexpression in the source, and redraw the chart from that
+// step's value when it has one. The console, a Guide frame, a worksheet
+// cell and an experiment each have their own scope box.
+function showStep(box, idx, steps) {
   const rows = box.querySelectorAll('.step-row');
-  const chartEl = box.querySelector('.chart-box');
+  rows.forEach((r, n) => r.classList.toggle('step-current', n === idx));
+  const step = steps[idx];
+  const pre = box.querySelector('.steps-source');
+  if (!pre || !step) return;
+  const src = pre.textContent;
+  if (!Array.isArray(step.span) || step.span.length !== 2) return;
+  const a = Math.max(0, Math.min(src.length, step.span[0]));
+  const b = Math.max(a, Math.min(src.length, step.span[1]));
+  pre.textContent = '';
+  pre.appendChild(document.createTextNode(src.slice(0, a)));
+  if (b > a) {
+    const mark = document.createElement('mark');
+    mark.className = 'step-mark';
+    mark.textContent = src.slice(a, b);
+    pre.appendChild(mark);
+  }
+  pre.appendChild(document.createTextNode(src.slice(b)));
+}
+
+function stepContext(target) {
+  const box = target.closest('[data-scope]');
+  const node = box && box.querySelector('script.steps-data');
+  if (!box || !node) return null;
+  return { box, steps: JSON.parse(node.textContent) };
+}
+
+function stopPlaying(box) {
+  box._stepSeq = (box._stepSeq || 0) + 1;
+  clearTimeout(box._stepTimer);
+}
+
+// Clicking a step (or Enter/Space on it) stops any play and explains that
+// step: its row, its rule, its source span and its value's chart.
+function chooseStep(target) {
+  const ctx = stepContext(target);
+  if (!ctx) return;
+  const idx = +target.dataset.step;
+  if (!Number.isFinite(idx)) return;
+  stopPlaying(ctx.box);
+  showStep(ctx.box, idx, ctx.steps);
+  const chartEl = ctx.box.querySelector('.chart-box');
+  if (ctx.steps[idx] && ctx.steps[idx].chart && chartEl) drawSpec(chartEl.id, ctx.steps[idx].chart, true);
+}
+
+document.addEventListener('click', (e) => {
+  const row = e.target.closest('.step-row');
+  if (row) {
+    chooseStep(row);
+    return;
+  }
+  if (!e.target.closest('.play-steps')) return;
+  const ctx = stepContext(e.target);
+  if (!ctx) return;
+  stopPlaying(ctx.box);
+  const token = ctx.box._stepSeq;
+  const chartEl = ctx.box.querySelector('.chart-box');
   let i = 0;
   const tick = () => {
-    rows.forEach((r) => r.classList.remove('step-current'));
-    if (i >= steps.length) return;
-    if (rows[i]) rows[i].classList.add('step-current');
-    if (steps[i].chart && chartEl) drawSpec(chartEl.id, steps[i].chart, true);
+    if (ctx.box._stepSeq !== token || i >= ctx.steps.length) return;
+    showStep(ctx.box, i, ctx.steps);
+    if (ctx.steps[i].chart && chartEl) drawSpec(chartEl.id, ctx.steps[i].chart, true);
     i++;
-    setTimeout(tick, 400);
+    ctx.box._stepTimer = setTimeout(tick, 400);
   };
   tick();
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('.step-row')) return;
+  e.preventDefault();
+  chooseStep(e.target);
 });

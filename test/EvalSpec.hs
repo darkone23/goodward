@@ -3,6 +3,7 @@ module EvalSpec (spec) where
 import Array.Error
 import Array.Eval (prelude)
 import Array.Lang
+import Array.Syntax (Step (..))
 import Array.Value
 import Control.Monad (forM_, void)
 import Data.Text qualified as T
@@ -298,6 +299,33 @@ spec = do
             length inFunction `shouldBe` 1
             inQuery <- stepsOf "count select sum size by sym from t where size>1"
             length inQuery `shouldBe` 1
+        it "names each step's rule and its span in the source" $ do
+            store <- sampleStore
+            Right (_, _, steps, _) <- runTextTraced store farDeadline baseEnv "2*3+4"
+            map stText steps `shouldBe` ["3 + 4", "2 * 3 + 4"]
+            map stSpan steps `shouldBe` [Just (2, 5), Just (0, 5)]
+            map stRule steps `shouldBe` ["dyad + on two atoms, right side first", "dyad * on two atoms, right side first"]
+            map stSource steps `shouldBe` ["2*3+4", "2*3+4"]
+        it "explains scalar extension, a whole right side, folds, scans and each" $ do
+            let rulesOf src = do
+                    store <- sampleStore
+                    runTextTraced store farDeadline baseEnv src >>= \case
+                        Left e -> expectationFailure (T.unpack (renderError e)) >> pure []
+                        Right (_, _, ss, _) -> pure (map stRule ss)
+            rulesOf "1 2 3+10" >>= (`shouldBe` ["scalar extension: one atom meets every item"])
+            rulesOf "avg 1 2 3" >>= (`shouldBe` ["monadic avg takes its whole right side"])
+            fold <- rulesOf "+/1 2 3"
+            case fold of
+                (r : _) -> r `shouldSatisfy` T.isInfixOf "fold +/"
+                [] -> expectationFailure "the fold had no step"
+            scan <- rulesOf "+\\1 2 3"
+            case scan of
+                (r : _) -> r `shouldSatisfy` T.isInfixOf "scan +\\"
+                [] -> expectationFailure "the scan had no step"
+            each <- rulesOf "{x*x}'1 2 3"
+            case each of
+                (r : _) -> r `shouldSatisfy` T.isPrefixOf "each "
+                [] -> expectationFailure "the each had no step"
 
     describe "harmony" $ do
         it "xexp raises to a power, as in q" $ do

@@ -19,12 +19,12 @@ module Web.Render (
 ) where
 
 import Array.Error
-import Array.Syntax (sourceNumbers)
+import Array.Syntax (Step (..), sourceNumbers)
 import Array.Value
 import Control.Monad (forM_, unless, when)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as A
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Lazy qualified as TL
@@ -120,11 +120,11 @@ chartAria c =
 {- | A finished evaluation: the value, a chart when it suits one, and how
 long it took.
 -}
-renderResult :: Value -> Double -> [(Text, Value)] -> Html ()
+renderResult :: Value -> Double -> [Step] -> Html ()
 renderResult = renderResultScoped ""
 
 -- | The same, and also the quiet teaching notes the evaluation left.
-renderResultWithNotes :: Value -> Double -> [(Text, Value)] -> [Text] -> Html ()
+renderResultWithNotes :: Value -> Double -> [Step] -> [Text] -> Html ()
 renderResultWithNotes = renderResultScopedWithNotes ""
 
 {- | The same, in a scope: every element id the fragment carries is
@@ -132,10 +132,10 @@ suffixed, so a page can hold several results — a worksheet's cells, the
 experiments' cards — each with its own chart and its own steps that play.
 The empty scope is the console's own.
 -}
-renderResultScoped :: Text -> Value -> Double -> [(Text, Value)] -> Html ()
+renderResultScoped :: Text -> Value -> Double -> [Step] -> Html ()
 renderResultScoped scope v ms steps = renderResultScopedWithNotes scope v ms steps []
 
-renderResultScopedWithNotes :: Text -> Value -> Double -> [(Text, Value)] -> [Text] -> Html ()
+renderResultScopedWithNotes :: Text -> Value -> Double -> [Step] -> [Text] -> Html ()
 renderResultScopedWithNotes scope v ms steps notes =
     div_ ([class_ "bg-white rounded-lg shadow p-4", attr "data-scope" scope] <> [id_ ("result" <> scope) | not (T.null scope)]) $ do
         valueHtml v
@@ -168,22 +168,44 @@ scopedId base scope = if T.null scope then base else base <> "-" <> scope
 order it happened, with what it gave. Shown folded away, and only when there
 is more than one step to see.
 -}
-stepsHtml :: Text -> [(Text, Value)] -> Html ()
+stepsHtml :: Text -> [Step] -> Html ()
 stepsHtml scope steps =
     when (length steps > 1) $
         details_ [class_ "mt-3 steps"] $ do
             summary_ [class_ "text-sm text-gray-500 hover:text-gray-900"] (toHtml ("Steps, right to left (" <> T.pack (show (length steps)) <> ")"))
             div_ [class_ "flex justify-end"] $
                 button_ [type_ "button", class_ "play-steps text-xs text-accent-600 hover:underline"] "Play the steps"
+            forM_ (listToMaybe steps) $ \firstStep ->
+                unless (T.null (stSource firstStep)) $
+                    div_ [class_ "mt-2"] $ do
+                        p_ [class_ "text-xs text-gray-500"] "Source"
+                        pre_
+                            [ class_ "steps-source mono text-sm bg-muted-50 rounded p-2 mt-1 whitespace-pre-wrap"
+                            , attr "aria-label" "Source expression"
+                            ]
+                            (toHtml (stSource firstStep))
             table_ [class_ "text-sm mt-2"] $
                 tbody_ $
-                    forM_ (zip [1 :: Int ..] steps) $ \(i, (src, val)) -> tr_ [class_ "border-b border-gray-100 step-row"] $ do
-                        td_ [class_ "pr-3 py-1 text-gray-500 tabular-nums"] (toHtml (show i))
-                        td_ [class_ "pr-3 py-1 mono text-gray-700"] (toHtml src)
-                        td_ [class_ "py-1 mono text-gray-900"] (toHtml (stepValue val))
+                    forM_ (zip [0 :: Int ..] steps) $ \(idx, step) ->
+                        tr_
+                            [ class_ "border-b border-gray-100 step-row"
+                            , attr "data-step" (T.pack (show idx))
+                            , attr "tabindex" "0"
+                            ]
+                            $ do
+                                td_ [class_ "pr-3 py-1 text-gray-500 tabular-nums"] (toHtml (show (idx + 1)))
+                                td_ [class_ "pr-3 py-1 mono text-gray-700"] (toHtml (stText step))
+                                td_ [class_ "py-1 mono text-gray-900"] (toHtml (stepValue (stValue step)))
+                                td_ [class_ "pl-3 py-1 text-xs text-gray-500"] (toHtml (stRule step))
             script_ [id_ (scopedId "steps-data" scope), type_ "application/json", class_ "steps-data"] (jsonForScript (A.toJSON (map stepOf steps)))
   where
-    stepOf (src, val) = A.object ["expr" .= src, "chart" .= fromMaybe A.Null (chartSpec val)]
+    stepOf step =
+        A.object
+            [ "expr" .= stText step
+            , "rule" .= stRule step
+            , "span" .= maybe A.Null (\(a, b) -> A.toJSON [a, b]) (stSpan step)
+            , "chart" .= fromMaybe A.Null (chartSpec (stValue step))
+            ]
     stepValue val = case val of
         VTable _ -> shapeLine val
         _ | countValue val > 12 -> shapeLine val

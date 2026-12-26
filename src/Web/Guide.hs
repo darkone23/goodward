@@ -24,6 +24,7 @@ module Web.Guide (
 
 import Array.Error (EvalError)
 import Array.Store.DuckDB (Param (..), StoreHandle, queryTable, runSql)
+import Array.Syntax (Step)
 import Array.Types (Column (..), Table (..))
 import Array.Value (Value, matchValue)
 import Control.Monad (forM_, unless, when)
@@ -440,7 +441,7 @@ guideView solved l current = div_ [class_ "prose-column"] $ do
 verdict (yes, not yet, or explore). Wrapped with a data attribute so the
 tests, and the page's own styles if they want it, can tell the verdict.
 -}
-guideResult :: Text -> Frame -> Maybe (Lesson, Frame) -> Either EvalError (Value, Double, [(Text, Value)], [Text]) -> Maybe Value -> Html ()
+guideResult :: Text -> Frame -> Maybe (Lesson, Frame) -> Either EvalError (Value, Double, [Step], [Text]) -> Maybe Value -> Html ()
 guideResult src frame next outcome target =
     case outcome of
         Left e -> div_ [attr "data-guide-verdict" "error"] (renderErrorCard src e)

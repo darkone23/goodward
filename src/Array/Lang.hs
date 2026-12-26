@@ -17,7 +17,7 @@ import Array.Eval
 import Array.Parse (parseExpr)
 import Array.Query (runQueryHook)
 import Array.Store.Api
-import Array.Syntax (renderExpr)
+import Array.Syntax (Step (..), matchSpans, renderExpr, stepRuleFor)
 import Array.Value
 import Data.IORef (newIORef, readIORef)
 import Data.Text (Text)
@@ -37,12 +37,14 @@ not listed. At most forty steps are kept.
 -}
 runTextSteps :: StoreApi -> Deadline -> Env -> Text -> IO (Either EvalError (Value, Env, [(Text, Value)]))
 runTextSteps store deadline env src =
-    fmap (fmap (\(v, env', steps, _) -> (v, env', steps))) (runTextTraced store deadline env src)
+    fmap (fmap (\(v, env', steps, _) -> (v, env', [(stText s, stValue s) | s <- steps]))) (runTextTraced store deadline env src)
 
 {- | Like 'runText', and also the steps the last evaluation took and the
-quiet teaching notes it left (a @grad@ that fell back to nudging).
+quiet teaching notes it left (a @grad@ that fell back to nudging). Each
+step carries the phrase naming the rule that fired and the source span of
+the subexpression, matched against the statement as it was typed.
 -}
-runTextTraced :: StoreApi -> Deadline -> Env -> Text -> IO (Either EvalError (Value, Env, [(Text, Value)], [Text]))
+runTextTraced :: StoreApi -> Deadline -> Env -> Text -> IO (Either EvalError (Value, Env, [Step], [Text]))
 runTextTraced store deadline env src = case parseExpr src of
     Left e -> pure (Left e)
     Right e -> do
@@ -51,4 +53,17 @@ runTextTraced store deadline env src = case parseExpr src of
         r <- evalWith (Ctx store deadline runQueryHook Nothing (Just ref) (Just notes)) env e
         noted <- readIORef ref
         said <- readIORef notes
-        pure (fmap (\(v, env') -> (v, env', [(renderExpr x, y) | (x, y) <- take 40 (reverse noted)], reverse said)) r)
+        let raw = take 40 (reverse noted)
+            rendered = [renderExpr x | (x, _, _, _) <- raw]
+            spans = matchSpans src rendered
+            steps =
+                [ Step
+                    { stText = text
+                    , stValue = v
+                    , stRule = stepRuleFor x mfun args
+                    , stSpan = span'
+                    , stSource = src
+                    }
+                | ((x, mfun, args, v), text, span') <- zip3 raw rendered spans
+                ]
+        pure (fmap (\(v, env') -> (v, env', steps, reverse said)) r)

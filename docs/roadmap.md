@@ -7,7 +7,7 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (431 tests, 243 conformance
+mode. The tree is green under `just verify` (435 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 latest landing commit is clean.
 
@@ -308,25 +308,37 @@ reset clears only that sheet; a second sheet id is untouched; a failing
 cell leaves the saved sheet as it was; the console session sees none of
 it.
 
-### W15. Steps that explain themselves (medium–large; design sketch first)
+### W15. Steps that explain themselves (landed 26 December)
 
-Wishlist item 15, still open. Steps are the deepest teaching surface in
-the console — the program seen as it runs — and today they are a static
-table plus a play button.
+**Landed.** `Array.Syntax.Step` carries each step's text, value, one-phrase
+rule, source statement and token-matched character span (whitespace and
+grouping parentheses ignored; duplicate subexpressions take the rightmost
+unused occurrence). `stepRuleFor` names monadic whole-right-side, dyadic
+right-to-left/item-by-item, scalar extension, overhang, fold, scan, each,
+call and index; the rule that functions and queries expose no inner steps
+stands. The Steps panel shows the source line; clicking a row or
+Enter/Space marks the subexpression (`<mark class="step-mark">`) and lights
+the row; *Play the steps* walks the source highlight and values, redraws
+the chart per step, and a click stops playback. A chart-rendering fix rode
+along: redraws `clear()` the living ECharts instance instead of disposing
+and reusing it, stale render timers are cancelled, and charts wait for
+ECharts and a non-zero box before drawing. Design in `docs/design.md`
+under **Steps that explain themselves**. The original brief:
 
-Deliverables:
+Steps are the deepest teaching surface in the console — the program seen
+as it runs — and today they are a static table plus a play button.
 
 - Clicking a step highlights the corresponding subexpression in the
   source; playing walks the highlight with the values; each step names
   the kernel rule that just fired (right to left, a whole right side,
   scalar extension, a fold's step) in one honest phrase.
 - Keep the deliberate rule that what happens inside a function is not
-  listed; a design sketch comes before code. No new dependency; the
-  existing `renderResult`/`renderChart` contract stays.
+  listed; no new dependency; the existing `renderResult`/`renderChart`
+  contract stays.
 
-**Checks.** WebSpec pins the step markup/rule names for representative
-expressions; play/highlight stays responsive on the flagship expressions;
-reduced-motion yields as elsewhere.
+**Checks.** EvalSpec pins rules and spans for representative expressions;
+WebSpec pins the step markup, rule names, source highlight hooks and the
+chart-lifecycle fix; reduced motion still yields through the chart path.
 
 ### P3 follow-up (landed 26 December): the data companions in the reader
 

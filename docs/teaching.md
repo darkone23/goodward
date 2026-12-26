@@ -83,13 +83,19 @@ star, and `turtle 200#89` draws the spiral that made a generation of
 children look at geometry differently. The path appears in the order it
 was walked.
 
-**The steps play.** Under a result with more than one step, *Play the
-steps* walks the evaluation the way it happened — each application lit in
-turn, the chart redrawn from each value along the way. The random walk
-`sums rand[7;500]-0.5` draws itself; a line being fitted can be watched
-coming down the hill. Where Bret Victor asks that a program be seen as it
-runs, and manim narrates a transformation one frame at a time, this is the
-same thought at the size of one line of arithmetic.
+**The steps play and explain themselves.** Under a result with more than
+one step, the Steps panel shows the source line and every application in
+the order it happened, right to left. Each row names the rule that fired
+in one phrase — a monadic verb taking its whole right side, a dyad on two
+atoms or item by item, scalar extension, an overhang, a fold, scan or
+each, a call or index. Clicking a row (or pressing Enter/Space on it)
+marks the matching subexpression in the source line and lights the row;
+*Play the steps* walks the rows in order, redrawing the chart from each
+value along the way. The random walk `sums rand[7;500]-0.5` draws itself;
+a line being fitted can be watched coming down the hill. Where Bret Victor
+asks that a program be seen as it runs, and manim narrates a
+transformation one frame at a time, this is the same thought at the size
+of one line of arithmetic.
 
 **The words are to hand.** Under the glyph table, the **Words** panel lists
 every word and glyph of the language — kind, arity, one-line meaning, and a
