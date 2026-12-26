@@ -122,14 +122,16 @@ fresh pair of eyes**.
   opening chapter without it. *Checks:* the chapter's 15 checks run under
   `goodward check` and ScriptSpec (39 in the file); no evaluator syntax
   added.
-- **A way in: the room's map (P10 — medium).** One calm orientation block
-  on the console empty state and Quick start: three routes — learn the
-  language (Guide), practise (Learn), use it on a book (Books) — with
-  one-line promises, current progress if any, and a next step; consider
-  grouping the nine nav items. *Why:* there is more to find than a newcomer
-  can see from the nav. *Checks:* every route exists and is exercised in
-  WebSpec; progress reads the existing tables; no accounts, no console
-  pollution.
+- **A way in: the room's map (P10 — landed 26 December).** One calm
+  orientation block now sits on the console empty state and at the top of
+  Quick start: three routes — learn the language (Guide), practise
+  (Learn), use it on a book (Books) — each with a one-line promise,
+  current progress from the existing tables (`0 of 72 checked`, `0 of 51
+  solved`), and a next step. The nav is left as it is; the map is the
+  orientation. *Why:* there is more to find than a newcomer can see from
+  the nav. *Checks:* WebSpec follows every route, checks the progress and
+  next links on both surfaces, and proves the console session survives
+  untouched; no accounts, no console pollution.
 - **One book chapter walked as Guide frames (P11 — medium).** Pick one
   short TLL or d2l chapter and turn it into a lesson file with frames,
   linking to the companion reader for the long file. *Why:* bridges the
@@ -649,8 +651,8 @@ rule, which is deliberate.
 
 - **Want my own next step after living in the code:** the **A fresh
   wishlist** above and the third-iteration order in `docs/roadmap.md`
-  (Boas chapter 1 by pairs is landed; the room's map is next, then one
-  book chapter as frames, reading a chart and groups/joins, offline
+  (Boas chapter 1 by pairs and the room's map are landed; one book chapter
+  as frames is next, then reading a chart and groups/joins, offline
   assets, and a lighter Explore).
 - **Want a quick, visible win with a friend:** item 1 (word panel) or
   item 3 (empty state + share).

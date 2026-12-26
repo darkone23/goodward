@@ -294,9 +294,12 @@ values; at the prompt, `\s expr` lists the steps.
 Beside the result, the side column keeps the examples, the history, the
 glyph table and **Words** — every word and glyph of the language, one line
 each with a runnable example, filtered as you type. A fresh console offers
-its first steps one click away, and a line worth keeping can be copied as
-a link or downloaded as a script. When a line fails, a short line under
-the error says the rule behind it, and offers a line to try. The
+its first steps one click away, then a calm room's map with three ways in —
+learn the language (Guide), practise (Learn), use it on a book (Books) —
+each with its promise, current progress and next step; Quick start opens
+with the same map. A line worth keeping can be copied as a link or
+downloaded as a script. When a line fails, a short line under the error
+says the rule behind it, and offers a line to try. The
 **Quick start** page in the console takes one program apart a line at a
 time, for a reader with no background. The **Primer** page is the language
 and syntax reference — how expressions combine and the corner cases worth

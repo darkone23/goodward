@@ -389,9 +389,19 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
-        session <- liftIO (readMVar (appSession app))
-        pure (viewOr "/console" fromHtmx (consoleView (fromMaybe "" prefill) (sHistory session)))
-    start fromHtmx = pure (viewOr "/start" fromHtmx quickStartView)
+        (history, guideProgress, progress, stored) <- lockedS $ \session -> do
+            g <- loadGuideProgress (appHandle app)
+            p <- loadProgress (appHandle app)
+            stored <- storeTables store
+            pure (sHistory session, g, p, stored)
+        pure (viewOr "/console" fromHtmx (consoleView (fromMaybe "" prefill) history guideProgress progress stored))
+    start fromHtmx = do
+        (guideProgress, progress, stored) <- locked $ do
+            g <- loadGuideProgress (appHandle app)
+            p <- loadProgress (appHandle app)
+            stored <- storeTables store
+            pure (g, p, stored)
+        pure (viewOr "/start" fromHtmx (quickStartView guideProgress progress stored))
     primer fromHtmx = pure (viewOr "/primer" fromHtmx primerView)
     recursion fromHtmx = pure (viewOr "/recursion" fromHtmx recursionView)
     companionReady cf = case cfNeedsTable cf of

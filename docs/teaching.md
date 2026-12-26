@@ -111,11 +111,15 @@ shapes refuse to pair — and offers a line to try. It is a prompt for the
 lector's own "read errors aloud" move, not a replacement for it: the error
 itself is unchanged, and unusual errors get no advice at all.
 
-**First steps, and keeping a line.** A fresh console shows three one-click
-starts — `2*3+4`, `1 2 3+10`, and the Guide — and goes quiet once something
-has run. A line worth keeping can be copied as a link that reopens the
-console with it, or downloaded as a script file, one statement a line,
-ready for `goodward run`.
+**First steps, and keeping a line.** A fresh console shows two one-click
+starts — `2*3+4`, `1 2 3+10` — and beneath them the room's map: three ways
+in (learn the language through the Guide, practise through Learn, use it on
+a book through Books), each with its one-line promise, current progress
+from the progress tables, and a next step. Quick start opens with the same
+map, and it all goes quiet in the console once something has run. A line
+worth keeping can be copied as a link that reopens the console with it, or
+downloaded as a script file, one statement a line, ready for `goodward
+run`.
 
 **On paper.** The prose pages — Quick start, Guide, Books, Primer,
 Recursion — print without the chrome: the print stylesheet keeps the text

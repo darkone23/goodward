@@ -576,6 +576,78 @@ spec = do
                 -- the rendered share link carries the text, encoded
                 has "console?expr=a%0A1%20%2B%202" r
 
+    -- The room's map: three ways in, with progress read from the tables
+    -- and a next step, on the console's empty state and on Quick start.
+    describe "the room's map" $
+        withState sampleApp $ do
+            it "offers three ways in on a fresh console with progress and next steps" $ do
+                r <- getHx "/console"
+                mapM_
+                    (`has` r)
+                    [ "data-room-map"
+                    , "Three ways in"
+                    , "Learn the language"
+                    , "Take the Guide"
+                    , "0 of 72 checked"
+                    , "href=\"/guide/1/1\""
+                    , "Start with Lesson 1, frame 1: No precedence"
+                    , "Practise"
+                    , "0 of 51 solved"
+                    , "href=\"/learn/1\""
+                    , "Start with puzzle 1: Add to every item"
+                    , "Use it on a book"
+                    , "href=\"/books\""
+                    , "Open the chapter map"
+                    ]
+                get "/guide/1/1" `shouldRespondWith` 200
+                get "/learn/1" `shouldRespondWith` 200
+                get "/books" `shouldRespondWith` 200
+            it "shows the same map on Quick start" $ do
+                r <- getHx "/start"
+                mapM_
+                    (`has` r)
+                    [ "Quick start"
+                    , "data-room-map"
+                    , "Three ways in"
+                    , "0 of 72 checked"
+                    , "0 of 51 solved"
+                    , "href=\"/guide/1/1\""
+                    , "href=\"/learn/1\""
+                    , "href=\"/books\""
+                    ]
+            it "reads progress from the existing tables and points at the next step" $ do
+                _ <- postForm "/guide/check" [("lesson", "1"), ("frame", "1"), ("expr", "2*3+4")]
+                _ <- postForm "/learn/1/check" [("expr", "1 2 3+10")]
+                console <- getHx "/console"
+                mapM_
+                    (`has` console)
+                    [ "1 of 72 checked"
+                    , "Pick up at Lesson 1, frame 2: Parentheses make the order"
+                    , "href=\"/guide/1/2\""
+                    , "1 of 51 solved"
+                    , "Continue with puzzle 2: Right to left"
+                    , "href=\"/learn/2\""
+                    ]
+                start <- getHx "/start"
+                mapM_
+                    (`has` start)
+                    [ "1 of 72 checked"
+                    , "Pick up at Lesson 1, frame 2: Parentheses make the order"
+                    , "href=\"/guide/1/2\""
+                    , "1 of 51 solved"
+                    , "Continue with puzzle 2: Right to left"
+                    , "href=\"/learn/2\""
+                    ]
+                get "/guide/1/2" `shouldRespondWith` 200
+                get "/learn/2" `shouldRespondWith` 200
+            it "leaves the console session untouched" $ do
+                _ <- getHx "/start"
+                _ <- getHx "/console"
+                _ <- eval' "keepme: 4321"
+                _ <- getHx "/start"
+                _ <- getHx "/console"
+                eval' "keepme" >>= has "4321"
+
     -- The microworld: experiments with named knobs, and a worksheet whose
     -- cells share the sheet's one session, the way the script it saves is
     -- one session. Nothing here touches the console.

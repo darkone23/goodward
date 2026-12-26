@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (435 test examples, 243 conformance checks), `grad` is
+proves all of it (439 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -14,7 +14,8 @@ complex numbers by pairs (chapter 1, 39 checks), the Primer and a recursion
 guide check every example, and `goodward lesson FILE` checks lesson files
 without the test suite; the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
-starts in one click, `/explore` is a microworld — nine experiments with
+starts in one click and carries the room's map (Guide, Learn, Books) with
+progress and a next step, `/explore` is a microworld — nine experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
 language met on purpose as Guide lesson 6, the Guide now remembers
@@ -26,6 +27,42 @@ by a function** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## The room's map (26 December)
+
+P10, the second item of the third-iteration order, landed: one calm
+orientation block in the console's empty state and at the top of Quick
+start.
+
+- **Three ways in.** `Web.Pages.waysIn` renders the map with a one-line
+  promise, progress and a next step for each route:
+  - **Learn the language / Guide** — `0 of 72 checked` (solved checkable
+    frames from `_guide_progress`), next is the first unsolved checkable
+    frame via `firstUnsolved`: start at `/guide/1/1`, then e.g. pick up at
+    `/guide/1/2`; when all are checked it points back to `/guide`.
+  - **Practise / Learn** — `0 of 51 solved` (solved puzzles from
+    `_progress`), next is the first open unsolved puzzle whose chapter's
+    tables are present: start at `/learn/1`, then continue at `/learn/2`;
+    with no playable next it opens the chapters.
+  - **Use it on a book / Books** — `2 books · 17 chapters`, opening the
+    chapter map at `/books`.
+- **Reads existing state, pollutes nothing.** `/console` and `/start` load
+  `_guide_progress`, `_progress` and the store's table names under the one
+  session lock; rendering the map never changes the console's environment
+  or history, and there are no accounts or new stored progress.
+- **Nav left as it is.** The nine nav items stay ungrouped; the map is the
+  orientation on the two surfaces where a newcomer lands.
+- **Checks.** Four new WebSpec examples: a fresh console carries the map
+  with the three routes, counts (`0 of 72 checked`, `0 of 51 solved`), next
+  links and follows `/guide/1/1`, `/learn/1`, `/books` (all 200); Quick
+  start shows the same map; after solving Guide frame 1/1 and puzzle 1 the
+  counts become `1 of 72` and `1 of 51` and the next links point at
+  `/guide/1/2` and `/learn/2` (followed to 200); a console session
+  (`keepme: 4321`) survives visits to `/start` and `/console`.
+  `just verify` is green at **439 tests** (243 conformance, 22 example, 17
+  Euler).
+- **Docs updated:** README, `docs/teaching.md`, `docs/roadmap.md` (P10
+  section and item marked landed), `docs/wishlist.md`, this handoff.
 
 ## Boas chapter 1, by pairs (26 December)
 
@@ -905,6 +942,11 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **The room's map (26 December).** P10: the console empty state and Quick
+  start carry one orientation block with three ways in — Guide, Learn and
+  Books — each with a promise, progress from the existing tables and a next
+  step; the console session is untouched; WebSpec follows all three routes
+  and checks the progress and next links. Details above.
 - **Boas chapter 1, by pairs (26 December).** `examples/boas.txt` opens
   with 15 checks for complex numbers as two-number vectors (arithmetic,
   powers, conjugate, modulus, division, Euler's identity, polar form, De
@@ -1424,9 +1466,9 @@ wishlist**). The short order:
    opening chapter is in `examples/boas.txt` with 15 checks at 1e-9, and
    the decision to defer a complex value shape until a second real demand
    is recorded in `docs/design.md`; see the section above.
-1. **P10 — A way in: the room's map.** One orientation block (Guide /
-   Learn / Books) with progress and next step, on the console empty state
-   and Quick start.
+1. **P10 — A way in: the room's map (landed 26 December).** One calm
+   orientation block (Guide / Learn / Books) with progress and next step,
+   on the console empty state and Quick start; see the section above.
 2. **P11 — One book chapter walked as Guide frames.** A text lesson file
    bridging one short TLL or d2l chapter to the companion reader.
 3. **P12 — Reading a chart; groups and joins.** The two visible gaps in the
@@ -1468,7 +1510,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (435 examples, 243 conformance,
+  ~2 minutes with every book file in it (439 examples, 243 conformance,
   22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

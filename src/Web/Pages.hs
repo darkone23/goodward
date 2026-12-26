@@ -28,6 +28,7 @@ import Array.Puzzles
 import Array.Value (ColType (..), Value)
 import Control.Monad (forM_, unless, when)
 import Data.Map.Strict qualified as M
+import Data.Maybe (isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -37,6 +38,7 @@ import Network.HTTP.Types (urlEncode)
 import Web.Assets
 import Web.Companion (CompanionFile (..), CompanionSection (..), companionDocs, companionFileHref, companionHref, companionSectionFor)
 import Web.Glossary (wordPanel)
+import Web.Guide (Frame (..), Lesson (..), firstUnsolved, frameHref, lessons)
 import Web.Render
 
 -- | An htmx attribute.
@@ -310,8 +312,8 @@ card = div_ [class_ "bg-white rounded-lg shadow p-4"]
 sectionTitle :: Text -> Html ()
 sectionTitle = h2_ [class_ "text-lg font-light text-gray-500 mb-3"] . toHtml
 
-consoleView :: Text -> [Text] -> Html ()
-consoleView prefill history = do
+consoleView :: Text -> [Text] -> M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
+consoleView prefill history guideProgress progress stored = do
     form_ [hx "post" "/eval", hx "target" "#result", hx "swap" "innerHTML", class_ "mb-6"] $ do
         textarea_
             [ id_ "expr"
@@ -362,7 +364,7 @@ consoleView prefill history = do
         div_ $ do
             div_ [id_ "result"] $
                 if null history && T.null (T.strip prefill)
-                    then emptyState
+                    then emptyState guideProgress progress stored
                     else card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the list.")
         div_ $ do
             -- The examples lead the side column: a result replaces only the
@@ -398,12 +400,128 @@ consoleView prefill history = do
                         " each."
             wordPanel
 
-{- | The invitation a fresh console shows in place of an empty result panel:
-three first steps, each one click. Once something has run, the plain
-placeholder comes back — the invitation is for first contact only.
+{- | The room's map: the three routes from first contact — learn the
+language (Guide), practise (Learn), use it on a book (Books) — each with
+its one-line promise, current progress from the existing tables when there
+is any, and the next step. Shown on the console's empty state and on Quick
+start.
 -}
-emptyState :: Html ()
-emptyState =
+waysIn :: M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
+waysIn guideSolved puzzleProgress stored =
+    section_
+        [ class_ "mt-4 rounded-lg border border-gray-200 p-4"
+        , attr "data-room-map" ""
+        , attr "aria-label" "Three ways in"
+        ]
+        $ do
+            p_ [class_ "text-sm font-medium text-gray-700"] "Three ways in"
+            div_ [class_ "mt-2 space-y-2"] $ do
+                wayIn
+                    "Learn the language"
+                    "Guide"
+                    guideStatus
+                    "Take the Guide: a primer you type into, one small checked idea per frame."
+                    guideHref
+                    guideAction
+                wayIn
+                    "Practise"
+                    "Learn"
+                    learnStatus
+                    "Practise with the Learn puzzles: any expression that gives the target passes, whatever its form."
+                    nextLearnHref
+                    learnAction
+                wayIn
+                    "Use it on a book"
+                    "Books"
+                    booksStatus
+                    "Read The Little Learner or Dive into Deep Learning beside checked companion lines."
+                    "/books"
+                    "Open the chapter map →"
+  where
+    tshow :: (Show a) => a -> Text
+    tshow = T.pack . show
+
+    wayIn :: Text -> Text -> Text -> Text -> Text -> Text -> Html ()
+    wayIn title tag status promise href action =
+        div_ [class_ "rounded border border-gray-200 p-3"] $ do
+            div_ [class_ "flex flex-wrap items-baseline gap-x-2"] $ do
+                h3_ [class_ "text-sm font-medium text-gray-900"] (toHtml title)
+                span_ [class_ "text-xs text-gray-500"] (toHtml tag)
+                unless (T.null status) $
+                    span_ [class_ "ml-auto text-xs text-gray-500 tabular-nums"] (toHtml status)
+            p_ [class_ "text-xs text-gray-700 mt-1"] (toHtml promise)
+            a_
+                [ href_ href
+                , hx "get" href
+                , hx "target" "#view"
+                , hx "push-url" "true"
+                , class_ "inline-block mt-1 text-sm text-accent-600 hover:text-accent-700 hover:underline"
+                ]
+                (toHtml action)
+
+    guideTotal = length [() | l <- lessons, f <- leFrames l, isJust (frExpected f)]
+    guideSolvedCount =
+        length
+            [ ()
+            | l <- lessons
+            , f <- leFrames l
+            , isJust (frExpected f)
+            , M.lookup (leNo l, frNo f) guideSolved == Just True
+            ]
+    guideStatus = tshow guideSolvedCount <> " of " <> tshow guideTotal <> " checked"
+    (guideHref, guideAction) = case firstUnsolved guideSolved of
+        Just (l, f) ->
+            ( frameHref l f
+            , (if guideSolvedCount == 0 then "Start with " else "Pick up at ")
+                <> "Lesson "
+                <> tshow (leNo l)
+                <> ", frame "
+                <> tshow (frNo f)
+                <> ": "
+                <> frTitle f
+                <> " →"
+            )
+        Nothing -> ("/guide", "All " <> tshow guideTotal <> " checked — revisit the Guide →")
+
+    puzzleTotal = length puzzles
+    puzzleSolvedCount = length [() | p <- puzzles, solvedP p]
+    solvedP p = maybe False prSolved (M.lookup (pzId p) puzzleProgress)
+    learnStatus = tshow puzzleSolvedCount <> " of " <> tshow puzzleTotal <> " solved"
+    nextPuzzle =
+        listToMaybe
+            [ p
+            | p <- puzzles
+            , not (solvedP p)
+            , isOpen puzzleProgress p
+            , all (`elem` stored) (chapterNeeds (pzChapter p))
+            ]
+    (nextLearnHref, learnAction) = case nextPuzzle of
+        Just p ->
+            ( "/learn/" <> tshow (pzId p)
+            , (if puzzleSolvedCount == 0 then "Start with " else "Continue with ")
+                <> "puzzle "
+                <> tshow (pzId p)
+                <> ": "
+                <> pzTitle p
+                <> " →"
+            )
+        Nothing
+            | puzzleSolvedCount == puzzleTotal -> ("/learn", "All " <> tshow puzzleTotal <> " solved — open the chapters →")
+            | otherwise -> ("/learn", "Open the chapters →")
+
+    booksStatus =
+        tshow (length chapterMap)
+            <> " books · "
+            <> tshow (sum (map (length . snd) chapterMap))
+            <> " chapters"
+
+{- | The invitation a fresh console shows in place of an empty result panel:
+two first steps, each one click, then the room's map. Once something has
+run, the plain placeholder comes back — the invitation is for first contact
+only.
+-}
+emptyState :: M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
+emptyState guideProgress progress stored =
     card $ do
         p_ [class_ "text-sm text-gray-500"] "Results appear here."
         p_ [class_ "text-sm text-gray-700 mt-3 font-medium"] "First steps:"
@@ -414,15 +532,7 @@ emptyState =
             li_ $ do
                 "One verb, a whole list at once: "
                 starter "1 2 3+10"
-            li_ $
-                a_
-                    [ href_ "/guide"
-                    , hx "get" "/guide"
-                    , hx "target" "#view"
-                    , hx "push-url" "true"
-                    , class_ "text-accent-600 hover:text-accent-700 hover:underline"
-                    ]
-                    "Take the Guide — a primer you type into"
+        waysIn guideProgress progress stored
   where
     starter :: Text -> Html ()
     starter src =
@@ -724,11 +834,12 @@ aside from body =
         span_ [class_ "font-medium"] (toHtml (from <> ": "))
         body
 
-quickStartView :: Html ()
-quickStartView = div_ [class_ "prose-column"] $ do
+quickStartView :: M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
+quickStartView guideProgress progress stored = div_ [class_ "prose-column"] $ do
     h2_ [class_ "text-xl font-medium text-gray-900"] "Quick start"
     para "This page walks through one small program, slowly, a line at a time. You do not need to have programmed before. Every piece has a link that opens it in the console, so you can run it, see the answer, change a number and run it again. Nothing you do here can break anything: the data is made up, and `just reset-data` puts it back."
     para "The program is a day's bidding report. By the end you will have worked out, for one day of ad auctions: how often we won, what we spent, how many wins a lower bid would have kept, and how to pick things at random in proportion to a score."
+    waysIn guideProgress progress stored
 
     part "First, what an auction is"
     para "When a web page or an app with space for an ad loads, the space is sold in an auction that takes a fraction of a second. An exchange runs the auction. Buyers like us each send a bid: a price we are willing to pay. The highest bid wins and pays what it bid. Prices are quoted for a thousand showings of an ad, so a bid of 4.00 means four dollars for a thousand."

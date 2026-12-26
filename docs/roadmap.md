@@ -7,7 +7,7 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (435 tests, 243 conformance
+mode. The tree is green under `just verify` (439 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 latest landing commit is clean.
 
@@ -102,14 +102,16 @@ from the archaeology.
    lesson; it waits for a second concrete demand (complex tables, complex
    plotting, a Fourier companion). Writing the chapter in pairs was not
    painful enough to pay that cost.
-2. **P10 — A way in: the room's map (medium).** Put one calm orientation
-   block in the places a reader actually lands (console empty state and
-   Quick start): three routes — *learn the language* (Guide), *practise*
-   (Learn), *use it on a book* (Books) — each with its one-line promise,
-   current progress if any, and the next step. Group the nav or leave it,
-   but let one page answer "where am I and what next?" without accounts.
-   Checks: WebSpec follows every route, progress reads from the existing
-   tables, the console session is untouched.
+2. **P10 — A way in: the room's map (landed 26 December).** One calm
+   orientation block now sits in the places a reader actually lands (the
+   console empty state and Quick start): three routes — *learn the
+   language* (Guide), *practise* (Learn), *use it on a book* (Books) —
+   each with its one-line promise, current progress from the existing
+   tables, and the next step. The nav is left as it is; the map answers
+   "where am I and what next?" without accounts. WebSpec follows every
+   route, checks the progress counts and next steps on both surfaces, and
+   proves the console session is untouched. Details in the P10 section
+   below.
 3. **P11 — One book chapter walked as Guide frames (medium).** Take one
    short chapter — TLL's loss/slope or d2l's linear-regression chapter —
    and make a Guide lesson that walks its ideas as frames, linking to the
@@ -143,9 +145,10 @@ from the archaeology.
    add another surface or chart kind.
 
 **Deliberately not (third iteration).** No complex value shape or literal
-syntax before a second demand; no new top-level pages before P10; no new
-chart kinds before the existing ones are taught; no accounts; no
-generated-practice machine before one book bridge lesson exists.
+syntax before a second demand; no new top-level pages for this iteration —
+the room's map is the orientation; no new chart kinds before the existing
+ones are taught; no accounts; no generated-practice machine before one book
+bridge lesson exists.
 
 ## The computation program
 
@@ -273,6 +276,35 @@ Deliverables:
 isolation, and asserts every other area and the sample tables survive;
 the page lists solved counts accurately; `Run` state on the page does not
 pollute the console session.
+
+### P10. A way in: the room's map (landed 26 December)
+
+**Landed.** `Web.Pages` gains one `waysIn` block shown in the console's
+empty state and at the top of Quick start. Its three routes each carry a
+promise, progress and a next step: **Learn the language / Guide** (`0 of
+72 checked`, the first unsolved checkable frame, start or pick up), **Practise
+/ Learn** (`0 of 51 solved`, the first open unsolved puzzle whose chapter's
+tables are present, start or continue, with an open-the-chapters
+fallback), and **Use it on a book / Books** (2 books · 17 chapters, open
+the chapter map). `/console` and `/start` read `_progress`,
+`_guide_progress` and the store's table names under the session lock; they
+do not touch the console's environment or history. The nav is deliberately
+left as it is — the map is the orientation. WebSpec checks the fresh map on
+both surfaces, follows `/guide/1/1`, `/learn/1` and `/books`, then solves
+Guide frame 1/1 and puzzle 1 and checks the counts, next links
+(`/guide/1/2`, `/learn/2`) and that both routes answer 200; a final example
+proves a console session (`keepme: 4321`) survives visits to `/start` and
+`/console`. Original brief:
+
+Put one calm orientation block in the places a reader actually lands
+(console empty state and Quick start): three routes — *learn the language*
+(Guide), *practise* (Learn), *use it on a book* (Books) — each with its
+one-line promise, current progress if any, and the next step. Group the
+nav or leave it, but let one page answer "where am I and what next?"
+without accounts.
+
+**Checks.** WebSpec follows every route, progress reads from the existing
+tables, the console session is untouched, and every route exists.
 
 ### P9. The lesson library, beyond ten (three lessons landed 26 December; small per lesson)
 
@@ -482,8 +514,8 @@ companion file, the two new ones included.
 ## How to pick
 
 - **Want my own order after living in the tree:** see **A fresh pair of
-  eyes** above — Boas chapter 1 by pairs is landed; the map of the room
-  is next, then one book chapter as frames, the two missing lesson
+  eyes** above — Boas chapter 1 by pairs and the map of the room are
+  landed; one book chapter as frames is next, then the two missing lesson
   subjects, offline assets, and a lighter Explore page.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
