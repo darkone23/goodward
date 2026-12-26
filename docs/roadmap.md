@@ -91,16 +91,17 @@ from the archaeology.
 
 **The order I would take.**
 
-1. **C2b — Boas chapter 1, still by pairs (small–medium).** My
-   recommendation for the phase-2 conversation is to stay with pairs for
-   this iteration: write `boas.txt`'s missing opening chapter with the
-   already-checked pair words, polar/rotation and Euler's identity, all at
-   the 1e-9 tolerance the files use, and record the decision. A value shape
-   would touch `Value`, parsing, tables, printing, charts, `grad` and the
-   exact-chain audit for one chapter and a lesson; wait for a second demand
-   (complex tables, complex plotting, a Fourier companion) before paying
-   that. If writing the chapter in pairs is painful, that pain is the
-   evidence the conversation needs.
+1. **C2b — Boas chapter 1, still by pairs (landed 26 December).** The
+   phase-2 conversation is decided: stay with pairs for this iteration.
+   `boas.txt`'s opening chapter is written with the already-checked pair
+   words plus `cpow`, `cdiv` and `euler` built from them — addition,
+   multiplication, `i` squared, powers, conjugate, modulus, division,
+   Euler's identity, polar form, De Moivre and the cube roots of unity,
+   all checked at 1e-9. A value shape would touch `Value`, parsing, tables,
+   printing, charts, `grad` and the exact-chain audit for one chapter and a
+   lesson; it waits for a second concrete demand (complex tables, complex
+   plotting, a Fourier companion). Writing the chapter in pairs was not
+   painful enough to pay that cost.
 2. **P10 — A way in: the room's map (medium).** Put one calm orientation
    block in the places a reader actually lands (console empty state and
    Quick start): three routes — *learn the language* (Guide), *practise*
@@ -325,7 +326,7 @@ quoted values are the file's own `=>`-equivalents; the lesson's number is
 explicit and unique (the startup guard holds); `goodward lesson FILE`
 passes every new file, including any that uses `load`.
 
-### C2. Complex numbers, by pairs first (Phase 1 landed 26 December; conversation open)
+### C2. Complex numbers, by pairs first (Phases 1–3 landed 26 December; value shape deferred)
 
 Wishlist item 13. Phase 1 landed as two Guide lessons and an Explore
 experiment, with no new value shape or literal syntax:
@@ -345,12 +346,21 @@ experiment, with no new value shape or literal syntax:
   needs a nested closure, and a grid of pairs needs `trans` plus nested
   `each`; nothing needed a new value shape, and the lesson stays honest
   about that while the conversation remains open.
-- **Phase 2 — the conversation.** A value shape vs a convention, literal
-  syntax, real/imag accessors, `grad` through complex: the conversation
-  decides before any evaluator syntax is added. No evaluator change was
-  made in Phase 1.
-- **Phase 3 — the opening.** `boas.txt`'s missing chapter 1 gets its
-  arithmetic once the convention or shape is chosen.
+- **Phase 2 — the conversation (decided 26 December).** Stay with the
+  pairs convention for this iteration: no complex value shape, literal
+  syntax, real/imag accessors or `grad` through complex until a second
+  concrete demand appears (complex tables, complex plotting, a Fourier
+  companion). The decision is recorded in `docs/design.md`; writing Boas
+  chapter 1 in pairs was the test and it did not ask for a new shape. No
+  evaluator change was made.
+- **Phase 3 — the opening (landed 26 December).** `examples/boas.txt` now
+  opens with chapter 1, **Complex numbers, by pairs**: addition,
+  multiplication, `i` squared, powers, conjugate, modulus, division,
+  Euler's identity, polar form, De Moivre's theorem and the cube roots of
+  unity, all checked at 1e-9 with the pair words plus small `cpow`, `cdiv`
+  and `euler` definitions. The file is now 39 checks and runs under
+  `goodward check` and ScriptSpec; the console's Boas example group gains
+  a complex-numbers line.
 
 **Checks.** Pair arithmetic identities hold; the escape-time picture's
 values match the naive formula; the lesson/file loop runs the experiment;
@@ -457,8 +467,9 @@ companion file, the two new ones included.
 - **A new build step or web dependency.** Server-rendered, one JS file, no
   framework — the CSP says so in writing.
 - **Generated puzzles before the translation use is served** (item 14).
-- **A complex value shape before the pairs experiment proves demand**
-  (item 13's conversation comes after C2's experiment, not before).
+- **A complex value shape before a second concrete demand** — the pairs
+  experiment and Boas chapter 1 have carried the teaching without one;
+  the decision is recorded in `docs/design.md`.
 - **A smarter chat about errors** — the coach grows by lesson-proven
   branches only, one honest sentence each; it is not a chatbot.
 - **One grand reset that empties tables and progress together.** Resets
@@ -471,17 +482,17 @@ companion file, the two new ones included.
 ## How to pick
 
 - **Want my own order after living in the tree:** see **A fresh pair of
-  eyes** above — Boas chapter 1 by pairs, a map of the room, one book
-  chapter as frames, the two missing lesson subjects, offline assets,
-  and a lighter Explore page.
+  eyes** above — Boas chapter 1 by pairs is landed; the map of the room
+  is next, then one book chapter as frames, the two missing lesson
+  subjects, offline assets, and a lighter Explore page.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
 - **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the
   lector's page).
 - **Want a learner to keep a session:** C3 (resume the worksheet).
 - **Want new teaching content:** P9 (Your own data or the series sequel)
-  — the format and checks are free; or C2 phase 1 for the complex
-  experiment.
+  — the format and checks are free; or C2 (complex numbers by pairs,
+  including Boas chapter 1).
 - **Want the console's deepest surface to teach more:** W15 (steps that
   explain themselves).
 - **Want the tail:** C4/C5, measured first.

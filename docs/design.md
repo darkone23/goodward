@@ -768,6 +768,12 @@ image is a possible follow-up, not part of this build.
   null through. The prelude words are `til key count first where reverse
   group iasc idesc not distinct asc desc enlist floor neg gauss turtle`.
 - `-1 2` is the two-item vector, as in k; write `-(1 2)` to negate.
+- Complex numbers stay a pairs convention (`a b` is a+bi), not a value
+  shape or literal syntax. The pairs already carry Guide lessons 13-14,
+  the Mandelbrot picture and Boas chapter 1; a complex value shape would
+  touch `Value`, parsing, tables, printing, charts, `grad` and the
+  exact-chain audit, so it waits for a second concrete demand (complex
+  tables, complex plotting, a Fourier companion).
 - The language is defined by `spec/conformance.txt`, a file of
   `expression => expected` lines run by `just check`. An implementation is
   this language if that file passes, in the way a Shen port is certified by

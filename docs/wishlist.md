@@ -88,10 +88,10 @@ these are the learner-facing wishes it carries:
 - **A worksheet that keeps its cells** (C3, landed 26 December) — reload
   or come back and the cells and order are still there; a clearly-labelled
   forget for that sheet only.
-- **Complex numbers, by pairs first** (C2 — phase 1 landed 26 December) —
-  the pair-arithmetic lessons and escape-time Mandelbrot lesson plus the
-  Explore experiment are in; the value-shape/literal-syntax design
-  conversation is the open next step.
+- **Complex numbers, by pairs first** (C2 — phases 1–3 landed 26 December) —
+  the pair-arithmetic lessons, escape-time Mandelbrot lesson, Explore
+  experiment and Boas chapter 1 are in; the conversation decided to stay
+  with pairs and defer a value shape until a second concrete demand.
 - **Steps that explain themselves** (W15 — landed 26 December) —
   clicking a step lights up the source and names the rule that fired;
   play walks the highlight and values.
@@ -110,16 +110,18 @@ I would protect next is coherence and portability rather than more surfaces.
 The detailed order, sizes and checks are in `docs/roadmap.md` under **A
 fresh pair of eyes**.
 
-- **Boas chapter 1, still by pairs (C2b — small–medium).** Write the
-  missing opening chapter into `examples/boas.txt` with the pair words
-  already proved in Guide lesson 13: arithmetic, polar form, powers and
-  roots, Euler's identity, checked at the files' 1e-9 tolerance. Record the
-  decision to keep pairs for now; revisit a complex value shape only when a
-  second concrete demand appears. *Why:* the value shape would touch
-  `Value`, tables, parsing, printing, charts, `grad` and the exact audit;
-  the pairs convention has already carried two lessons and a picture.
-  *Checks:* chapter 1 runs under `goodward check` and ScriptSpec; no
-  evaluator syntax added.
+- **Boas chapter 1, still by pairs (C2b — landed 26 December).** The
+  missing opening chapter is now at the top of `examples/boas.txt` with the
+  pair words already proved in Guide lesson 13: addition, multiplication,
+  `i` squared, powers, conjugate, modulus, division, polar form, Euler's
+  identity, De Moivre and the cube roots of unity, all checked at 1e-9.
+  The decision is recorded: stay with pairs; revisit a complex value shape
+  only when a second concrete demand appears. *Why:* the value shape would
+  touch `Value`, tables, parsing, printing, charts, `grad` and the exact
+  audit; the pairs convention now carries two lessons, a picture and the
+  opening chapter without it. *Checks:* the chapter's 15 checks run under
+  `goodward check` and ScriptSpec (39 in the file); no evaluator syntax
+  added.
 - **A way in: the room's map (P10 — medium).** One calm orientation block
   on the console empty state and Quick start: three routes — learn the
   language (Guide), practise (Learn), use it on a book (Books) — with
@@ -573,7 +575,7 @@ Guide/Quick start is probably the best first slice.
 
 **Size.** Medium; avoid turning it into accounts.
 
-### 13. Complex numbers (Boas chapter 1) — iteration 2: pairs experiment C2 phase 1 landed 26 December
+### 13. Complex numbers (Boas chapter 1) — iteration 2: pairs experiment C2 phase 1 and Boas chapter 1 landed 26 December
 
 **What.** A value shape for complex numbers (or a two-column convention
 with words over it), enough to write Boas chapter 1's arithmetic and
@@ -584,14 +586,19 @@ with words over it), enough to write Boas chapter 1's arithmetic and
 shape vs convention, literal syntax, real/imag accessors, conjugate,
 magnitude, `grad` through complex?) before it is code.
 
-**As built (phase 1 only).** Lessons 13 and 14 carry complex arithmetic as
-pairs of reals and draw the Mandelbrot set by escape time, and `/explore`
-has the Mandelbrot experiment — all checked by the evaluator, with no new
-value shape or literal syntax. The Phase 2 conversation is still the gate
-before any evaluator change or `boas.txt` chapter 1.
+**As built.** Lessons 13 and 14 carry complex arithmetic as pairs of reals
+and draw the Mandelbrot set by escape time, `/explore` has the Mandelbrot
+experiment, and `examples/boas.txt` now opens with chapter 1 in the same
+pairs (15 checks: arithmetic, conjugate, modulus, division, polar form,
+Euler's identity, De Moivre powers, cube roots of unity, product modulus,
+at 1e-9). All are checked by the evaluator, with no new value shape or
+literal syntax. The Phase 2 conversation is decided: stay with pairs and
+defer a complex value shape until a second concrete demand appears; the
+decision is recorded in `docs/design.md` and `docs/roadmap.md`.
 
-**Size.** Large and design-first. The pairs experiment is done; the
-conversation decides the shape next.
+**Size.** Large and design-first; the pairs path has now carried the
+experiment, the lessons, the picture and Boas chapter 1 without a new
+shape.
 
 ### 14. Derived puzzles and generative practice
 
@@ -642,8 +649,9 @@ rule, which is deliberate.
 
 - **Want my own next step after living in the code:** the **A fresh
   wishlist** above and the third-iteration order in `docs/roadmap.md`
-  (Boas chapter 1 by pairs, the room's map, one book chapter as frames,
-  reading a chart and groups/joins, offline assets, a lighter Explore).
+  (Boas chapter 1 by pairs is landed; the room's map is next, then one
+  book chapter as frames, reading a chart and groups/joins, offline
+  assets, and a lighter Explore).
 - **Want a quick, visible win with a friend:** item 1 (word panel) or
   item 3 (empty state + share).
 - **Want to improve the teaching voice everywhere:** item 2 (error

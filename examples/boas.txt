@@ -3,20 +3,80 @@
 # A companion for working through Mary Boas's *Mathematical Methods in the
 # Physical Sciences* in this language: each section is one chapter's
 # calculation, written as definitions and a line, with the answer it should
-# give stated after `=>`. The chapters that work today are here: series
-# (chapter 2), partial derivatives via grad (chapter 4), quadrature
-# (chapter 5), vectors (chapter 6), ordinary differential equations
-# (chapter 8), special functions from power series (chapters 12-13), and
-# probability by Monte Carlo (chapter 15).
+# give stated after `=>`. The chapters that work today are here: complex
+# numbers by pairs (chapter 1), series (chapter 2), partial derivatives via
+# grad (chapter 4), quadrature (chapter 5), vectors (chapter 6), ordinary
+# differential equations (chapter 8), special functions from power series
+# (chapters 12-13), and probability by Monte Carlo (chapter 15).
 #
-# What waits: chapter 1 (complex numbers) is parked pending a design
-# conversation - there is no complex type, and the chapters here do not
-# need one. Chapter 7 (Fourier) uses the book's complex form; a real DFT
-# as a matrix product against a sin/cos basis is writable and is noted
-# here rather than pretended.
+# Complex numbers are pairs of real numbers, the convention Guide lesson 13
+# proves: `a b` is a+bi and the arithmetic is ordinary lines over the pair.
+# No complex value shape or literal syntax is added; that decision is
+# recorded in docs/design.md and waits for a second concrete demand.
+# Chapter 7 (Fourier) uses the book's complex form; a real DFT as a matrix
+# product against a sin/cos basis is writable and is noted here rather than
+# pretended.
 #
 # The trig words the book leans on are in the language: tan, tanh, asin,
 # acos, atan, sinh, cosh.
+
+# Complex numbers, by pairs (chapter 1)
+/ A complex number a+bi is the two-number vector `a b`, real part first.
+/ Addition and subtraction are the language's own vector words:
+/ (3+4i) + (1-2i) = 4+2i. The space before -2.0 keeps the sign in the number.
+(3.0 4.0)+(1.0 -2.0) => 4.0 2.0
+
+/ The product (1+2i)(3+4i) = (ac-bd) + (ad+bc)i = -5+10i, written as a word
+/ over pairs. The conjugation, modulus, power, division and rotation words
+/ below are built the same way from the language's own arithmetic.
+mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}
+conj: {[z] (z@0;-z@1)}
+modulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}
+cpow: {[z;n] {[w] mul[w;z]}/[n;1.0 0.0]}
+cdiv: {[z;w] s: 1.0%(((w@0)*(w@0))+(w@1)*(w@1)); s*mul[z;conj w]}
+euler: {[th] (cos th;sin th)}
+pi: 3.141592653589793
+i: 0.0 1.0
+mul[1.0 2.0;3.0 4.0] => -5.0 10.0
+
+/ i squared is -1, and the powers of i turn through the four directions;
+/ (1+i)^2 = 2i and (1+i)^4 = -4, both by the same word.
+mul[i;i] => -1.0 0.0
+cpow[1.0 1.0;2] => 0.0 2.0
+cpow[1.0 1.0;4] => -4.0 0.0
+
+/ The conjugate flips the imaginary part and the modulus is the distance
+/ from the origin. For z = 3+4i: conj z = 3-4i, |z| = 5, and z conj z = |z|^2.
+z: 3.0 4.0
+(conj z;modulus z;mul[z;conj z]) => (3.0 -4.0;5.0;25.0 0.0)
+
+/ Division by w multiplies numerator and denominator by conj w:
+/ (3+4i)/(1-2i) = (-5+10i)/5 = -1+2i, checked to 1e-9, and the quotient
+/ times the divisor returns the numerator.
+1.0e-9>max abs (cdiv[3.0 4.0;1.0 -2.0])-(-1.0 2.0) => 1b
+1.0e-9>max abs ((mul[cdiv[3.0 4.0;1.0 -2.0];1.0 -2.0])-(3.0 4.0)) => 1b
+
+/ Euler's formula: e^{i theta} = cos theta + i sin theta. At theta = pi
+/ the pair is minus one with zero imaginary part to 1e-9; at zero it is one.
+euler[0.0] => 1.0 0.0
+1.0e-9>max abs (euler[pi])-(-1.0 0.0) => 1b
+
+/ Polar form: r(cos theta + i sin theta). For 1+i, r = sqrt 2 and
+/ theta = pi/4, so sqrt 2 times e^{i pi/4} returns 1+i to 1e-9.
+1.0e-9>max abs (((sqrt 2.0)*euler[pi%4])-(1.0 1.0)) => 1b
+
+/ De Moivre: (cos theta + i sin theta)^n = cos(n theta) + i sin(n theta).
+/ Raising e^{i pi/3} to the sixth power turns it through 2 pi to 1.
+1.0e-9>max abs ((cpow[euler[pi%3];6])-(1.0 0.0)) => 1b
+
+/ The three cube roots of 1 are e^{2 pi i k/3} for k = 0, 1, 2. Their sum
+/ is zero and each one cubed is 1, both to 1e-9.
+1.0e-9>max abs (euler[0.0]+euler[2*pi%3]+euler[4*pi%3]) => 1b
+1.0e-9>max abs ((cpow[euler[2*pi%3];3])-(1.0 0.0)) => 1b
+
+/ The modulus of a product is the product of the moduli:
+/ |(3+4i)(1+2i)| = 5 sqrt 5 to 1e-9.
+1.0e-9>abs (modulus mul[3.0 4.0;1.0 2.0])-((modulus 3.0 4.0)*modulus 1.0 2.0) => 1b
 
 # Series and expansions (chapter 2)
 / Geometric series: the sum of 1/2^k for k from 0 to 29 is 2 to ten figures.

@@ -9,8 +9,9 @@ companion-file section into a live checked page linked from the Books page
 (including the two Fashion-MNIST companions when their table is there, and
 the fetch recipe when it is not), the sample data now includes the
 `sequences` table of famous series seeded by the language's own one-liners
-with a **Number sequences** Learn chapter, the Primer and a recursion guide
-check every example, and `goodward lesson FILE` checks lesson files
+with a **Number sequences** Learn chapter, the Boas companion opens with
+complex numbers by pairs (chapter 1, 39 checks), the Primer and a recursion
+guide check every example, and `goodward lesson FILE` checks lesson files
 without the test suite; the teaching surfaces grew: the
 console now carries a word panel and error coaching, a fresh console
 starts in one click, `/explore` is a microworld — nine experiments with
@@ -25,6 +26,36 @@ by a function** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## Boas chapter 1, by pairs (26 December)
+
+The first item of the third-iteration order landed, with no evaluator
+change:
+
+- **Chapter 1 is at the top of `examples/boas.txt`.** It carries complex
+  numbers as two-number pairs using the convention Guide lesson 13 proved:
+  addition and subtraction are the vector words, and `mul`, `conj`,
+  `modulus`, `cpow`, `cdiv` and `euler` are ordinary definitions over the
+  pair. Fifteen checks at the files' 1e-9 tolerance cover (3+4i)+(1-2i),
+  (1+2i)(3+4i), `i` squared, (1+i)^2 and (1+i)^4, conjugate/modulus/z
+  conjugate, division and the quotient-times-divisor identity, Euler's
+  identity at pi and zero, polar form of 1+i, De Moivre at pi/3, the three
+  cube roots of unity (sum zero, each cubed one), and |zw| = |z||w|.
+- **The decision is recorded.** Stay with pairs for this iteration; a
+  complex value shape, literal syntax, real/imag accessors or `grad`
+  through complex waits for a second concrete demand (complex tables,
+  complex plotting, a Fourier companion). `docs/design.md` has the
+  decision, `docs/roadmap.md` marks C2 phases 1–3 landed and the
+  conversation decided, and the Boas header no longer says chapter 1 is
+  parked.
+- **Checks and surface.** ScriptSpec now pins the Boas file at 39 checks
+  (up from 24), the console's Boas example group gains a complex-numbers
+  line, and the companion reader cross-check covers the new opening
+  section like any other. `goodward check examples/boas.txt` is 39 of 39;
+  `just verify` is green at **435 tests** (243 conformance, 22 example, 17
+  Euler).
+- **Docs updated:** README, `docs/teaching.md`, `docs/design.md`,
+  `docs/roadmap.md`, `docs/wishlist.md`, this handoff.
 
 ## A fresh pair of eyes (26 December)
 
@@ -874,6 +905,12 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Boas chapter 1, by pairs (26 December).** `examples/boas.txt` opens
+  with 15 checks for complex numbers as two-number vectors (arithmetic,
+  powers, conjugate, modulus, division, Euler's identity, polar form, De
+  Moivre, cube roots of unity, product modulus at 1e-9); the value shape
+  is deferred until a second demand, recorded in `docs/design.md`; the
+  file is 39 checks and ScriptSpec pins it. Details above.
 - **Grid views carry physical axes (26 December).** `grid` accepts a
   dictionary of data, x, y and optional axis names; the Mandelbrot lesson
   and Explore experiment now label the heat chart re/im instead of sample
@@ -1383,10 +1420,10 @@ The forward view is now in `docs/roadmap.md` under **A fresh pair of eyes**
 (and the learner-facing list in `docs/wishlist.md` under **A fresh
 wishlist**). The short order:
 
-0. **C2b — Boas chapter 1 by pairs.** Write the checked opening chapter in
-   `examples/boas.txt` using the lesson-13 pair words and the 1e-9
-   tolerance; record the recommendation to defer a complex value shape
-   until a second real demand appears.
+0. **C2b — Boas chapter 1 by pairs (landed 26 December).** The checked
+   opening chapter is in `examples/boas.txt` with 15 checks at 1e-9, and
+   the decision to defer a complex value shape until a second real demand
+   is recorded in `docs/design.md`; see the section above.
 1. **P10 — A way in: the room's map.** One orientation block (Guide /
    Learn / Books) with progress and next step, on the console empty state
    and Quick start.
@@ -1432,8 +1469,8 @@ quotes values, and a quoted value is a claim.
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
   ~2 minutes with every book file in it (435 examples, 243 conformance,
-  22 example, 17 Euler checks as of 26 December). `gann.txt` and
-  `boas.txt` are 24 checks each and run in milliseconds.
+  22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
+  and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):
   softmax 600 pictures 2.2 s, 0.78 held-back; MLP 784-16-10 600 pictures
   3.4 s, 0.74 held-back; both check an exact full-width gradient against

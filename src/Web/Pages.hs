@@ -160,7 +160,8 @@ examples =
     ,
         ( "Boas"
         ,
-            [ ("A geometric series: the sum of 1/2^k to k=29 is 2", "+/2 xexp neg til 30")
+            [ ("Complex numbers by pairs: add, multiply, and i squared is -1", "mul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}\n(3.0 4.0)+(1.0 -2.0)\nmul[1.0 2.0;3.0 4.0]\nmul[0.0 1.0;0.0 1.0]")
+            , ("A geometric series: the sum of 1/2^k to k=29 is 2", "+/2 xexp neg til 30")
             , ("The exponential as its power series", "fac: {*/1+til x}\nsum {1%fac x}'til 12")
             , ("The sine series equals sin 1", "fac: {*/1+til x}\nsink: {[k] ((-1 xexp k)*1%fac (2*k)+1)}\nsum {sink x}'til 10")
             , ("The hyperbolics the book's series lean on", "sinh 1.0\ncosh 1.0\ntanh 0.5")

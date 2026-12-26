@@ -194,8 +194,9 @@ before escape, checks the three-by-three escape-time grid value for value,
 and draws the Mandelbrot set on the grid view, with the grid carrying its
 real and imaginary axes (a dictionary of data, x, y and axis names); the
 same experiment sits on `/explore` with span and step-budget knobs. No
-complex value shape or literal syntax is added: the pairs are a convention
-the lesson proves before the design conversation decides anything more.
+complex value shape or literal syntax is added: the pairs are the
+convention these lessons and Boas chapter 1 all use, and a complex value
+shape waits for a second concrete demand (recorded in `docs/design.md`).
 
 Beside the Guide is the **Language and syntax primer** (`/primer`,
 `src/Web/Primer.hs`): the learner's reference for how the language is put
