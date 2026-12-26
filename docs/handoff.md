@@ -26,6 +26,32 @@ listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
 
+## A fresh pair of eyes (26 December)
+
+Having spent the last landings inside the evaluator, the chart layer, the
+lesson files and the test suite, my own forward view is now written down
+in `docs/roadmap.md` (**A fresh pair of eyes: what I would carry next**) and
+`docs/wishlist.md` (**A fresh wishlist**). The short version:
+
+- The core habits are strong: the evaluator is the judge, lessons are
+  checked files, the no-build-step web surface holds, and charts now state
+  their scales and origins honestly.
+- The main risks now are coherence and portability rather than missing
+  pieces: nine top-level destinations with no single "where do I start?",
+  five CDN assets the page needs for style/htmx/charts, `/explore`
+  computing every experiment on every request under the lock, and a
+  handoff that has grown longer than a newcomer can read.
+- My order: (1) **C2b — Boas chapter 1 by the pairs convention**, recording
+  the recommendation to defer a complex value shape until a second demand;
+  (2) **P10 — a way in: the room's map**; (3) **P11 — one book chapter
+  walked as Guide frames**; (4) **P12 — reading a chart and groups/joins
+  lessons**; (5) **T1 — work without the network**; (6) **P13 — keep
+  Explore light**; then seeded practice and the measured perf tail only
+  after that.
+- Deliberately not yet: a complex value shape or literal syntax, more
+  top-level pages, more chart kinds, accounts, or a generated-practice
+  machine before one book bridge lesson exists.
+
 ## Complex numbers by pairs, escape time, and the data companions in the reader (26 December)
 
 Three open pieces from the second program landed together, with no evaluator
@@ -1333,35 +1359,51 @@ same few rules wearing different hats.
     sliders among them — silently never registered. Body listeners belong
     in the existing `DOMContentLoaded` block. WebSpec pins the rule: no
     `document.body.addEventListener` before `DOMContentLoaded`.
+20. **A disposed chart instance is still a truthy handle.** `echarts.dispose()`
+    tears the canvas out but leaves the old instance object in hand; reusing
+    it in `existing || echarts.init(el)` silently blanks the chart. Redraws
+    should `resize()`/`clear()` the living instance; if a library instance
+    is ever disposed, null it before re-init. Pair that with cancelling old
+    render timers per chart id, waiting for the library and a non-zero box,
+    and retrying late arrivals — a chart is a race as much as a drawing.
+21. **Trace-to-source matching is a separate honest problem.** A step's
+    rendered expression is not the source text (spacing and grouping change);
+    match token sequences ignoring whitespace and parentheses, prefer the
+    rightmost unused occurrence because evaluation runs right to left, and
+    leave the span empty rather than pointing at the wrong character.
+22. **Charts are claims about geometry and indexing.** Equal units for a
+    coordinate path, square cells for a matrix, zero guides for the origin
+    when it is in view, and 0-based labels matching the language are not
+    polish — they are what makes the picture true. When adding a plot kind,
+    write its rules in `docs/design.md` first.
 
 ## The remaining work, in order
 
-The teaching-side ideas are collected in `docs/wishlist.md` (prioritized,
-with sketches and checks); what is now built is marked in its headings —
-of the suggested order, the word panel, error coaching, the first steps,
-the experiments, the wrong turns, the sheet's shared session, the knob
-drag's animation, the Guide's progress and the lesson-file format are in.
-The teaching list below is the immediate view; the forward program —
-pedagogy and computation together, with reasons and the deliberate
-not-doing — is `docs/roadmap.md`.
+The forward view is now in `docs/roadmap.md` under **A fresh pair of eyes**
+(and the learner-facing list in `docs/wishlist.md` under **A fresh
+wishlist**). The short order:
 
-0. **More Guide lessons, in files now** (item 7) — lessons 9–14 have
-   landed (derivatives, sin, your own data, the series sequel, complex
-   numbers by pairs, escape time); a book chapter as frames and the other
-   famous series (the Catalan trail, perfect numbers, the primes by sieve)
-   remain. A lesson is text in `examples/guide/`; the checks come free with
-   the every-frame loop.
-1. **The C2 conversation** — value shape vs pairs convention, literal
-   syntax, `grad` through complex: decide before any evaluator change.
-   Then the derived puzzle chapters and the perf pushdown — all still
-   parked with reasons.
-2. **The perf list** (measured, lower priority): group-aggregate pushdown
-   for high-cardinality keys; text-read micro-optimizations.
-3. **Wider d2l chapters** — the real-pixel files cover chapters 3–4 at
-   reduced sample size (600 pictures); fuller Fashion-MNIST runs and the
-   convolutional chapters remain open.
-4. **More Guide lessons** — a book chapter as frames and the other famous
-   series remain candidates; the format and checks are free.
+0. **C2b — Boas chapter 1 by pairs.** Write the checked opening chapter in
+   `examples/boas.txt` using the lesson-13 pair words and the 1e-9
+   tolerance; record the recommendation to defer a complex value shape
+   until a second real demand appears.
+1. **P10 — A way in: the room's map.** One orientation block (Guide /
+   Learn / Books) with progress and next step, on the console empty state
+   and Quick start.
+2. **P11 — One book chapter walked as Guide frames.** A text lesson file
+   bridging one short TLL or d2l chapter to the companion reader.
+3. **P12 — Reading a chart; groups and joins.** The two visible gaps in the
+   lesson library; both are small checked files.
+4. **T1 — Work without the network.** Embed or fall back from the five CDN
+   assets so the console and charts still work offline/tailnet; at minimum
+   say so.
+5. **P13 — Keep Explore light.** Measure `/explore`, then load experiment
+   cards separately or group them instead of computing all nine per
+   request under the lock.
+6. **Parked, named, with reasons:** seeded practice variations (P14) after
+   the room is easier to enter; the measured perf tail (C4/C5); wider d2l
+   chapters; a complex value shape only after a second demand; derived
+   puzzle chapters; accounts.
 
 The web learning path lives at `/books` (see above); if you extend it,
 every snippet there must be run in WebSpec before it ships — the page
@@ -1389,7 +1431,8 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~55 s with every book file in it (315 examples). `gann.txt` and
+  ~2 minutes with every book file in it (435 examples, 243 conformance,
+  22 example, 17 Euler checks as of 26 December). `gann.txt` and
   `boas.txt` are 24 checks each and run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):
   softmax 600 pictures 2.2 s, 0.78 held-back; MLP 784-16-10 600 pictures

@@ -100,6 +100,76 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
+## A fresh wishlist (26 December, after living in the code)
+
+This is my own list after working across the evaluator, charts, lesson
+files, companion reader and test suite. The project is unusually healthy:
+the evaluator is the judge everywhere, lessons are files and every quoted
+value is checked, and the no-build-step web surface has stayed small. What
+I would protect next is coherence and portability rather than more surfaces.
+The detailed order, sizes and checks are in `docs/roadmap.md` under **A
+fresh pair of eyes**.
+
+- **Boas chapter 1, still by pairs (C2b — small–medium).** Write the
+  missing opening chapter into `examples/boas.txt` with the pair words
+  already proved in Guide lesson 13: arithmetic, polar form, powers and
+  roots, Euler's identity, checked at the files' 1e-9 tolerance. Record the
+  decision to keep pairs for now; revisit a complex value shape only when a
+  second concrete demand appears. *Why:* the value shape would touch
+  `Value`, tables, parsing, printing, charts, `grad` and the exact audit;
+  the pairs convention has already carried two lessons and a picture.
+  *Checks:* chapter 1 runs under `goodward check` and ScriptSpec; no
+  evaluator syntax added.
+- **A way in: the room's map (P10 — medium).** One calm orientation block
+  on the console empty state and Quick start: three routes — learn the
+  language (Guide), practise (Learn), use it on a book (Books) — with
+  one-line promises, current progress if any, and a next step; consider
+  grouping the nine nav items. *Why:* there is more to find than a newcomer
+  can see from the nav. *Checks:* every route exists and is exercised in
+  WebSpec; progress reads the existing tables; no accounts, no console
+  pollution.
+- **One book chapter walked as Guide frames (P11 — medium).** Pick one
+  short TLL or d2l chapter and turn it into a lesson file with frames,
+  linking to the companion reader for the long file. *Why:* bridges the
+  books' primary text and the interactive machine, and tests the frame
+  format on book material before copying more of it. *Checks:* every frame
+  by the every-frame loop; companion links resolve; `goodward lesson FILE`
+  passes.
+- **Reading a chart (P12 — small).** A Guide lesson on what the chart
+  grammar means: axes and units, zero/origin, start/end, square cells,
+  colour scales, line vs bar vs path; tasks on `grid`, `turtle`, descent
+  and `waves`. *Why:* the charts now have rules (`docs/design.md`); they
+  should be taught, not only obeyed. *Checks:* every frame and its want
+  checked by the evaluator; every chart claim matches the spec.
+- **Groups and joins (P12 — small).** A Guide lesson for `select ... by`,
+  `group`, and `lj` on the sample tables, after the filtered select.
+  *Why:* the query teaching stops just before the surface a business user
+  reaches for next. *Checks:* frame values checked against the sample
+  tables.
+- **Work without the network (T1 — medium).** Embed the pinned libraries
+  or otherwise keep the console and charts usable when the CDN is
+  unreachable; at minimum show a quiet note when a library cannot load.
+  *Why:* a tailnet/classroom promise should not depend on public internet,
+  and charts are the newest dependency to fail this way. *Checks:* asset
+  sizes and licences recorded; integrity pins preserved; a page smoke-test
+  with the network off.
+- **Keep Explore light (P13 — small–medium).** Measure `/explore`, then
+  render experiment shells first and load each default separately (or
+  group the cards under headings) instead of computing all nine under the
+  session lock for every page request. *Why:* ~250 ms per page now and
+  each new card adds to it. *Checks:* page timing before/after; every card
+  still runs at default and an alternate; worksheet saves unchanged.
+- **Seeded practice variations (P14 — medium–large, later).** Start with
+  generated variations of an existing puzzle or lesson concept, checking
+  any expression by value. *Why:* the evaluator makes unlimited practice
+  cheap, but the room needs P10/P11 first. *Checks:* seed visible, answer
+  accepted by value, no new persistent progress shape.
+- **A one-page state (H1 — small, housekeeping).** Split or preface
+  `docs/handoff.md` with a one-screen current-state file so a newcomer
+  does not have to read the whole chronicle; keep learnables and history
+  where they are. *Why:* the handoff is now longer than the beginner
+  material. *Checks:* every fact in the state links to its detailed record.
+
 ## Suggested order
 
 The first iteration's suggested order — all four landed — was:
@@ -570,6 +640,10 @@ rule, which is deliberate.
 
 ## How to pick one
 
+- **Want my own next step after living in the code:** the **A fresh
+  wishlist** above and the third-iteration order in `docs/roadmap.md`
+  (Boas chapter 1 by pairs, the room's map, one book chapter as frames,
+  reading a chart and groups/joins, offline assets, a lighter Explore).
 - **Want a quick, visible win with a friend:** item 1 (word panel) or
   item 3 (empty state + share).
 - **Want to improve the teaching voice everywhere:** item 2 (error

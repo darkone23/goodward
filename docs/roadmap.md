@@ -60,6 +60,92 @@ Pointers: `docs/handoff.md` (state and learnables), `docs/teaching.md`
 (how to teach with it), `docs/wishlist.md` (the original didactic list,
 with a new next-iteration section), `docs/microworld.md` (Explore design).
 
+## A fresh pair of eyes: what I would carry next (third iteration, 26 December)
+
+Having spent the last landings inside the evaluator, the chart layer, the
+lesson files and the test suite, here is my own read of the project. It is
+not a replacement for the second iteration; it is what I would do next
+with it.
+
+**What is strong.** The core habit is right and rare: every quoted value is
+a claim, every teaching surface is checked by the same evaluator, and the
+lesson-file format makes content cheap without making it sloppy. The "no
+new build step" discipline is holding; the page is one server-rendered
+surface plus one JS file. The evaluator is honest about its slope limits,
+and the charts now say what they claim (named axes, one unit per path,
+square cells, zero guides, visible colour scales).
+
+**What I would worry about.** Breadth has begun to outrun orientation.
+There are nine top-level destinations, fourteen Guide lessons, fifty-one
+puzzles, eleven companion files, nine experiments, reference pages and a
+lector page; a newcomer has no single answer to "what do I do first?".
+Second, the page still depends on five CDN assets for its styling, htmx
+and every chart: a tailnet or classroom without the public internet is an
+unstyled dead page. Third, `/explore` computes every experiment at its
+default on every request under the session lock (~250 ms now, growing with
+each card). Fourth, the temptation of C2 is to add a complex value shape
+before there is a second demand for it; the pairs convention already
+carried two lessons and a picture. And `docs/handoff.md` is becoming a
+chronicle longer than a newcomer can read; the state should be separable
+from the archaeology.
+
+**The order I would take.**
+
+1. **C2b — Boas chapter 1, still by pairs (small–medium).** My
+   recommendation for the phase-2 conversation is to stay with pairs for
+   this iteration: write `boas.txt`'s missing opening chapter with the
+   already-checked pair words, polar/rotation and Euler's identity, all at
+   the 1e-9 tolerance the files use, and record the decision. A value shape
+   would touch `Value`, parsing, tables, printing, charts, `grad` and the
+   exact-chain audit for one chapter and a lesson; wait for a second demand
+   (complex tables, complex plotting, a Fourier companion) before paying
+   that. If writing the chapter in pairs is painful, that pain is the
+   evidence the conversation needs.
+2. **P10 — A way in: the room's map (medium).** Put one calm orientation
+   block in the places a reader actually lands (console empty state and
+   Quick start): three routes — *learn the language* (Guide), *practise*
+   (Learn), *use it on a book* (Books) — each with its one-line promise,
+   current progress if any, and the next step. Group the nav or leave it,
+   but let one page answer "where am I and what next?" without accounts.
+   Checks: WebSpec follows every route, progress reads from the existing
+   tables, the console session is untouched.
+3. **P11 — One book chapter walked as Guide frames (medium).** Take one
+   short chapter — TLL's loss/slope or d2l's linear-regression chapter —
+   and make a Guide lesson that walks its ideas as frames, linking to the
+   companion reader for the long file. This is the real bridge between the
+   books' primary text and the interactive machine, and it tests whether
+   the frame format fits book material before copying more of it.
+   Checks: every frame checked by the every-frame loop; companion links
+   resolve; `goodward lesson FILE` passes.
+4. **P12 — The two missing lesson subjects (small each).** **Reading a
+   chart** (what an axis says, units, zero/origin, start and end, square
+   cells, colour scale — now that the charts have a stated grammar) and
+   **groups and joins** (the query surface after the filtered select).
+   Both are gaps a learner meets immediately after the existing six
+   introductory lessons; the format and checks are free.
+5. **T1 — Work without the network (medium).** Either embed the pinned
+   libraries (litewind, htmx, Alpine, ECharts) or provide a local fallback
+   that keeps the console and charts usable when the CDN is unreachable;
+   at minimum, say so quietly instead of dying silently. Check the asset
+   sizes/licences, keep the integrity pins as hashes, and smoke-test a page
+   with the network off. This is an operational promise for the same
+   classroom/tailnet use the project already talks about.
+6. **P13 — Keep Explore light (small–medium).** Measure `/explore` first,
+   then stop computing every card on first paint: render the shells and
+   load each experiment's default with its own request (or group the cards
+   under headings), keeping the worksheet responsive. Checks: page time,
+   first paint without all cards, each card still checked at default and
+   alternate.
+7. **Then, once the room is easier to enter:** seeded practice variations
+   (P14, parked), the measured perf tail (C4/C5), and a complex value
+   shape only if Boas/Fourier actually asks for it. Until then I would not
+   add another surface or chart kind.
+
+**Deliberately not (third iteration).** No complex value shape or literal
+syntax before a second demand; no new top-level pages before P10; no new
+chart kinds before the existing ones are taught; no accounts; no
+generated-practice machine before one book bridge lesson exists.
+
 ## The computation program
 
 ### C1. The exact-chain audit (landed 26 December; the highest leverage; first)
@@ -384,6 +470,10 @@ companion file, the two new ones included.
 
 ## How to pick
 
+- **Want my own order after living in the tree:** see **A fresh pair of
+  eyes** above — Boas chapter 1 by pairs, a map of the room, one book
+  chapter as frames, the two missing lesson subjects, offline assets,
+  and a lighter Explore page.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
 - **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the
