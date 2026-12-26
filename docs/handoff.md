@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (422 test examples, 232 conformance checks), `grad` is
+proves all of it (423 test examples, 232 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page,
@@ -63,7 +63,7 @@ Three more of iteration 2's items landed together:
   failing cell and console untouched.
 - Docs: README, `docs/roadmap.md` (P6, P8, C3 marked landed),
   `docs/wishlist.md` headings, this handoff. `just verify` is green at
-  **422 tests** (232 conformance, 22 example, 17 Euler).
+  **423 tests** (232 conformance, 22 example, 17 Euler).
 
 ## The exact-chain audit (26 December, iteration 2's C1)
 
@@ -1143,6 +1143,13 @@ same few rules wearing different hats.
     `{[y] y-0.01*grad[o;y]}` is the way out when the loop variable wants
     to be y. Found while writing the Explore page's first experiment;
     the count of a scan is the quickest probe (`count f\\[50;…]`).
+19. **Scripts in the head run before `document.body` exists.** `app.js`
+    loads in `<head>`; attaching a new `htmx:configRequest` listener with
+    `document.body.addEventListener(...)` at top level threw on null and
+    stopped the whole file, so every later handler — the `/explore`
+    sliders among them — silently never registered. Body listeners belong
+    in the existing `DOMContentLoaded` block. WebSpec pins the rule: no
+    `document.body.addEventListener` before `DOMContentLoaded`.
 
 ## The remaining work, in order
 

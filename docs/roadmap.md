@@ -7,7 +7,7 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (422 tests, 232 conformance
+mode. The tree is green under `just verify` (423 tests, 232 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 first landing commit is clean.
 

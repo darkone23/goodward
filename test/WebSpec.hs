@@ -650,6 +650,10 @@ spec = do
             it "saves the worksheet in the page's script" $ do
                 js <- get "/assets/app.js"
                 mapM_ (`has` js) ["sheetCells", "/explore/sheet", "htmx:configRequest"]
+            it "registers body listeners only after the DOM exists" $ do
+                js <- get "/assets/app.js"
+                let (beforeReady, _) = T.breakOn "DOMContentLoaded" (bodyOf js)
+                liftIO $ T.isInfixOf "document.body.addEventListener" beforeReady `shouldBe` False
             it "keeps only the newest few sheets" $ do
                 app <- getState
                 _ <- postForm "/explore/cell" [("expr", "e1: 1"), ("scope", "c1"), ("sheet", "s1"), ("cells", cellsJson ["e1: 1"])]

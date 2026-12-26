@@ -8,6 +8,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.addEventListener('htmx:afterSettle', syncNav);
   document.body.addEventListener('htmx:responseError', (e) => showToast('The server answered ' + e.detail.xhr.status + '.'));
   document.body.addEventListener('htmx:sendError', () => showToast('The server did not answer. Is it still running?'));
+  document.body.addEventListener('htmx:configRequest', (e) => {
+    if (e.detail && e.detail.path === '/explore/cell') {
+      e.detail.parameters.cells = JSON.stringify(sheetCells());
+    }
+  });
 });
 function syncNav() {
   if (window.Alpine && Alpine.store('nav')) Alpine.store('nav').activePath = window.location.pathname;
@@ -149,12 +154,9 @@ document.addEventListener('input', (e) => {
 });
 
 // Attach the whole sheet's cells to a run so a successful cell saves the
-// sheet as it stands; a failed cell saves nothing.
-document.body.addEventListener('htmx:configRequest', (e) => {
-  if (e.detail && e.detail.path === '/explore/cell') {
-    e.detail.parameters.cells = JSON.stringify(sheetCells());
-  }
-});
+// sheet as it stands; a failed cell saves nothing. The listener itself is
+// registered on DOMContentLoaded, above, because this script loads in the
+// head before document.body exists.
 
 document.addEventListener('click', (e) => {
   if (e.target.closest('#add-cell')) {
