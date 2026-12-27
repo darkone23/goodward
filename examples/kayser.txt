@@ -1,0 +1,139 @@
+# Hans Kayser's harmonic analysis, as checked lines
+#
+# A companion for Hans Kayser's *Textbook of Harmonics* and the harmonic
+# analysis around it: the overtone series, the Lambdoma table of harmonic
+# and subharmonic ratios, harmonic proportions and combination tones, and
+# just intonation against tempered scales. Every line uses the language
+# that already exists: intervals are floating ratios, the Lambdoma is a
+# list of rows drawn with `grid`, and the Fourier tie keeps the pair
+# convention of Guide lessons 13-14, Boas chapter 1 and
+# examples/fourier.txt. No new value shape, literal syntax or word was
+# added for this file.
+
+/ The overtone series and intervals. A stretched string vibrates as a
+/ whole and in halves, thirds, quarters and so on, giving the harmonics
+/ 1, 2, 3, ... times its fundamental. Kayser's harmonic analysis starts
+/ from these whole-number ratios: what the ear hears as an interval is
+/ the ratio of two frequencies, not their difference. The first eight
+/ harmonics of a 110 Hz tone are 110, 220, ..., 880; each harmonic over
+/ the one below is an octave (2:1), fifth (3:2), fourth (4:3), major
+/ third (5:4), and the smaller intervals that follow. The cent is a
+/ logarithmic unit, 1200 times the base-2 logarithm of the ratio, so an
+/ octave is exactly 1200 cents and pure and tempered intervals can be
+/ compared on one scale.
+/ Equal temperament divides the octave into twelve equal ratios, each
+/ 100 cents. The just fifth is 1.955 cents wide of 2^(7/12), the just
+/ major third is 13.686 cents narrow of 2^(4/12), and twelve just fifths
+/ overshoot seven octaves by the Pythagorean comma, about 23.46 cents.
+h: 1+til 8
+h => 1 2 3 4 5 6 7 8
+110*h => 110 220 330 440 550 660 770 880
+ratio: (1_h)%-1_h
+want: 2.0 1.5 1.3333333333333333 1.25 1.2 1.1666666666666667 1.1428571428571428
+1.0e-9>max abs (ratio-want) => 1b
+cents: {[r] 1200*2 xlog r}
+1.0e-9>abs (cents (2%1))-1200 => 1b
+1.0e-9>abs (cents (3%2))-701.9550008653874 => 1b
+1.0e-9>abs (cents (4%3))-498.0449991346125 => 1b
+1.0e-9>abs (cents (5%4))-386.3137138648348 => 1b
+
+et5: 2 xexp 7%12
+et3: 2 xexp 4%12
+1.0e-9>abs (cents et5)-700 => 1b
+1.0e-9>abs (cents et3)-400 => 1b
+gap5: (cents (3%2))-(cents et5)
+1.0e-9>abs gap5-1.955000865387433 => 1b
+gap3: (cents et3)-(cents (5%4))
+1.0e-9>abs gap3-13.686286135165176 => 1b
+comma: (1.5 xexp 12)%2 xexp 7
+commaCents: 1200*2 xlog comma
+1.0e-9>abs commaCents-23.460010384649014 => 1b
+
+/ The Lambdoma. Kayser draws the harmonic and subharmonic series as one
+/ table, the Lambdoma: the first n harmonics run across and the same
+/ numbers run down as divisors, so each cell is a ratio n_j / n_i. The
+/ diagonal compares a harmonic with itself and is all 1; swapping row
+/ and column reciprocates the ratio; and octave equivalence folds every
+/ ratio into one octave by taking the fractional part of its base-2
+/ logarithm. Rendered with `grid`, the table is one picture of the same
+/ ratios, not a new kind of value.
+n: 1+til 6
+lam: {n%x}'n
+count lam => 6
+count (lam@0) => 6
+diag: {[i] (lam@i)@i}'til 6
+diag => 1.0 1.0 1.0 1.0 1.0 1.0
+reciprocal: (lam*trans lam)-1
+1.0e-9>max {max abs x}'reciprocal => 1b
+(grid lam)@"view" => "grid"
+((grid lam)@"data")~lam => 1b
+fold: {[r] v: 2 xlog r; v-_v}
+fold 2 => 0.0
+fold 0.5 => 0.0
+1.0e-9>abs (fold 3)-(fold 6) => 1b
+1.0e-9>abs (fold 1.5)-(fold 3) => 1b
+1.0e-9>abs (fold 3)-0.5849625007211562 => 1b
+notes: {[r] {fold x}'r}'lam
+ndiag: {[i] (notes@i)@i}'til 6
+1.0e-9>max abs ndiag => 1b
+
+/ Harmonic proportions and combination tones. For the just major third
+/ 5:4, the fourth and fifth harmonics of a base f are 4f and 5f. A
+/ nonlinear ear also hears combination tones at their difference and
+/ sum: (5-4)f = f and (5+4)f = 9f, the fundamental and ninth harmonic.
+/ The arithmetic, geometric and harmonic means of 4 and 5 sit in order
+/ between them, and arithmetic mean times harmonic mean is the product
+/ 4*5 = 20. A ratio chain from a base frequency multiplies by 3/2 at
+/ each step.
+(h@3;h@4) => 4 5
+(h@4)%(h@3) => 1.25
+f0: 100.0
+lo: 4*f0
+hi: 5*f0
+(hi-lo) => 100.0
+(hi+lo) => 900.0
+(hi-lo)%f0 => 1.0
+(hi+lo)%f0 => 9.0
+a: 4.0
+b: 5.0
+am: (a+b)%2
+hm: (2*a*b)%(a+b)
+gm: sqrt (a*b)
+1.0e-9>abs am-4.5 => 1b
+1.0e-9>abs hm-(40%9) => 1b
+1.0e-9>abs (gm*gm)-(a*b) => 1b
+(hm<gm)&(gm<am) => 1b
+1.0e-9>abs (am*hm)-(a*b) => 1b
+basef: 110.0
+basef*1.5 xexp til 4 => 110.0 165.0 247.5 371.25
+1.5 xexp til 4 => 1.0 1.5 2.25 3.375
+
+/ Scales, tempering and beats. Stack seven just fifths starting one
+/ fifth below the home note and fold each into the octave: the result
+/ is the just major scale, 1, 9/8, 81/64, 4/3, 3/2, 27/16, 243/128,
+/ built from 3:2 alone. Comparing its cents with equal temperament's
+/ 0, 200, 400, ... cents gives the small deviations 0, +3.91, +7.82,
+/ -1.955, +1.955, +5.865 and +9.775 cents, a Pythagorean comma shared
+/ out. Tempering the fifth to 2^(7/12) removes the pure ratio and
+/ leaves a slow beat: at A = 440 Hz, the just fifth is 660 Hz and the
+/ tempered fifth is about 659.255 Hz, so the two differ by about 0.745
+/ beats a second. The Fourier companion examples/fourier.txt projects a
+/ sampled tone onto integer harmonics; the same harmonic numbers are the
+/ partials summed here.
+fifths: 1.5 xexp -1+til 7
+major: asc 2 xexp {x-_x} 2 xlog fifths
+want: 1.0 1.125 1.265625 1.3333333333333333 1.5 1.6875 1.8984375
+1.0e-9>max abs (major-want) => 1b
+count major => 7
+offset: (1200*2 xlog major)-100*0 2 4 5 7 9 11
+want: 0.0 3.9100017307748374 7.820003461549675 -1.9550008653874897 1.955000865387433 5.865002596161958 9.775004326936823
+1.0e-9>max abs (offset-want) => 1b
+fA: 440.0
+just5: 1.5*fA
+temp5: fA*(2 xexp 7%12)
+just5 => 660.0
+1.0e-9>abs (just5-temp5)-0.7448861742601594 => 1b
+pi: 3.141592653589793
+half: pi%2
+hs: sum {[k] (sin k*half)%k}'1+til 4
+1.0e-9>abs hs-(2%3) => 1b

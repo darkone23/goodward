@@ -139,6 +139,13 @@ experiments =
         [ Knob "n" "fifths" "2" "24" "1" "12"
         ]
     , Experiment
+        "x-lambdoma"
+        "Kayser's Lambdoma"
+        "The harmonic and subharmonic series laid out as one table: across are the harmonics, down are the subharmonics, and each cell is their ratio. The diagonal is all 1, reciprocals mirror across it, and equal shades repeat across octaves. Move the size and watch Kayser's ratio table grow."
+        "n: 1+til {{n}}\ngrid {n%x}'n"
+        [ Knob "n" "size" "2" "12" "1" "8"
+        ]
+    , Experiment
         "x-spiral"
         "The poly-spiral"
         "A leg that grows: each side walks one step farther than the last, then turns by the same angle — the straight steps are zero turns, the corner is the angle. Ninety degrees draws a square shell; 144 draws a star. Move the knobs and watch the shell become another."

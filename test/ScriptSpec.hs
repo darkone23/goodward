@@ -206,6 +206,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 34
+        it "the Kayser companion checks the overtone series, Lambdoma, proportions, scales and beats" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/kayser.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 43
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"

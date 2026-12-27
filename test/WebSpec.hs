@@ -162,6 +162,7 @@ companionFiles =
     , "gann.txt"
     , "boas.txt"
     , "fourier.txt"
+    , "kayser.txt"
     ]
 
 assertCompanionFile :: Text -> CompanionFile -> Expectation
@@ -1011,6 +1012,7 @@ spec = do
                         , ("x-dropout", [("p", "0.0")])
                         , ("x-shade", [("cut", "0.25")])
                         , ("x-comma", [("n", "7")])
+                        , ("x-lambdoma", [("n", "5")])
                         , ("x-spiral", [("legs", "7"), ("angle", "144")])
                         , ("x-net", [("alpha", "0.1"), ("steps", "40")])
                         , ("x-mandel", [("span", "0.8"), ("steps", "20")])
@@ -1664,6 +1666,33 @@ spec = do
             has "data-guide-verdict=\"yes\"" ok
             has "8 2" ok
             miss <- postForm "/companion/fourier/1/check" [("cell", "5"), ("expr", "1+1")]
+            has "data-guide-verdict=\"not-yet\"" miss
+
+        it "serves the Kayser companion as four checked harmonic sections" $ do
+            index <- getHx "/companion/kayser"
+            mapM_
+                (`has` index)
+                [ "harmonic analysis, as checked lines"
+                , "1. The overtone series and intervals"
+                , "2. The Lambdoma"
+                , "3. Harmonic proportions and combination tones"
+                , "4. Scales, tempering and beats"
+                , "/companion/kayser/4"
+                ]
+            get "/companion/kayser/1" >>= has "<html"
+            section <- getHx "/companion/kayser/1"
+            mapM_
+                (`has` section)
+                [ "The overtone series and intervals"
+                , "h: 1+til 8"
+                , "cents: {[r] 1200*2 xlog r}"
+                , "1 2 3 4 5 6 7 8"
+                , "/companion/kayser/1/check"
+                ]
+            ok <- postForm "/companion/kayser/1/check" [("cell", "0"), ("expr", "h")]
+            has "data-guide-verdict=\"yes\"" ok
+            has "1 2 3 4 5 6 7 8" ok
+            miss <- postForm "/companion/kayser/1/check" [("cell", "0"), ("expr", "1+1")]
             has "data-guide-verdict=\"not-yet\"" miss
 
         it "links the books page to the companion reader" $ do

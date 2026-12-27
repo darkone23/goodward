@@ -82,9 +82,8 @@ data CompanionCell = CompanionCell
     deriving (Eq, Show)
 
 {- | The companion files, built into the program and parsed once. They are
-the nine files the Books page's chapter map walks, plus the two
-Fashion-MNIST companions that join the reader when @fashion@ is in the
-store.
+the companion files the Books page walks, plus the two Fashion-MNIST
+companions that join the reader when @fashion@ is in the store.
 -}
 companionSources :: [(Text, Text)]
 companionSources =
@@ -100,6 +99,7 @@ companionSources =
     , ("gann", utf8 "examples/gann.txt" $(embedFile "examples/gann.txt"))
     , ("boas", utf8 "examples/boas.txt" $(embedFile "examples/boas.txt"))
     , ("fourier", utf8 "examples/fourier.txt" $(embedFile "examples/fourier.txt"))
+    , ("kayser", utf8 "examples/kayser.txt" $(embedFile "examples/kayser.txt"))
     ]
   where
     utf8 :: FilePath -> ByteString -> Text
