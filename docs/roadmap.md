@@ -7,7 +7,7 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (457 tests, 243 conformance
+mode. The tree is green under `just verify` (460 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 latest landing commit is clean.
 
@@ -137,12 +137,13 @@ from the archaeology.
    access; a headless browser with all non-local requests blocked still
    loaded styles, htmx, Alpine, ECharts and drew a chart. Details in the T1
    section below.
-6. **P13 — Keep Explore light (small–medium).** Measure `/explore` first,
-   then stop computing every card on first paint: render the shells and
-   load each experiment's default with its own request (or group the cards
-   under headings), keeping the worksheet responsive. Checks: page time,
-   first paint without all cards, each card still checked at default and
-   alternate.
+6. **P13 — Keep Explore light (landed 26 December).** `/explore` renders
+   experiment shells only; each card loads its default from its own scoped
+   `GET /explore/experiment/<id>` request. The page fell from ~255 ms to
+   ~1.4 ms (160 KB to 19 KB) with per-card defaults loading independently;
+   knob moves abort/drop waiting defaults, and worksheet behavior is
+   unchanged. WebSpec pins the shell contract, every default endpoint and
+   the lazy-load race/retry hooks. Details in the P13 section below.
 7. **Then, once the room is easier to enter:** seeded practice variations
    (P14, parked), the measured perf tail (C4/C5), and a complex value
    shape only if Boas/Fourier actually asks for it. Until then I would not
@@ -180,6 +181,36 @@ and embedded in the binary, so the page needs no public CDN:
   every non-local request aborted still had `htmx`, `Alpine`, `echarts` and
   a drawn chart. `just verify` is green at **457 tests** (243 conformance,
   22 example, 17 Euler).
+
+### P13. Keep Explore light (landed 26 December)
+
+`/explore` now paints immediately and loads each experiment's default
+separately:
+
+- **Shells first.** `Explore.exploreView` renders all nine experiment cards
+  with knobs, default line and a scoped result panel
+  (`result-panel-<id>`) carrying `hx-get="/explore/experiment/<id>"`,
+  `hx-trigger="load"`, target itself and a quiet "loading the default…"
+  note. The `/explore` server route now only reads the session's sheet id
+  and saved cells under the lock — no experiment evaluation.
+- **Per-card defaults.** New `GET /explore/experiment/:id` resolves the
+  experiment, runs `fillKnobs` fresh under the one lock and returns the
+  existing scoped result fragment (`renderResultScopedWithNotes (xId x)`);
+  unknown ids are 404. The page request median fell from **~255 ms to
+  ~1.4 ms** (HX body 159,795 B → 19,226 B); eight defaults are
+  milliseconds and the auction what-if is ~243 ms, none blocking first
+  paint.
+- **No lazy/knob race.** `app.js` marks a card `_knobMoved` on knob input,
+  aborts a waiting default with `htmx:abort`, and `htmx:beforeSwap` drops a
+  late default swap; a failed waiting default retries quietly three times
+  with backoff before the toast. Existing knob throttling, sequence guard,
+  living-chart animation and reduced motion are preserved.
+- **Checks.** WebSpec pins all shells, defaults/lines, scoped panel targets
+  and hx attributes; asserts `/explore` contains no precomputed
+  scopes/charts/chart-data; checks every default endpoint's scoped result,
+  chart, render call and 404; keeps default/alternate evaluation and every
+  worksheet test; pins the lazy-load JS/CSS hooks. `just verify` is green
+  at **460 tests** (243 conformance, 22 example, 17 Euler).
 
 ## From using the console (26 December)
 
@@ -653,9 +684,9 @@ companion file, the two new ones included.
 
 - **Want my own order after living in the tree:** see **A fresh pair of
   eyes** above — Boas chapter 1 by pairs, the map of the room, one book
-  chapter as frames, reading a chart and groups/joins, and offline assets
-  are landed; a lighter Explore page is next, then the HUD/formatting
-  follow-ups.
+  chapter as frames, reading a chart and groups/joins, offline assets and
+  a lighter Explore page are landed; the HUD/formatting follow-ups are
+  next.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
 - **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the

@@ -3,10 +3,11 @@
 {- | Explore: the microworld page. Two things live here.
 
 The **experiments** are working lines with named knobs — the step size of a
-descent, the turns of a turtle, the window of a moving average — each
-pre-run at its default and redrawn as a knob moves. A scrub chip turns a
-number physical; a knob turns it into a variable with a name, the way
-Victor's *Learnable Programming* says a constant becomes something to vary.
+descent, the turns of a turtle, the window of a moving average — rendered
+as shells whose default result loads in its own request, then redrawn as a
+knob moves. A scrub chip turns a number physical; a knob turns it into a
+variable with a name, the way Victor's *Learnable Programming* says a
+constant becomes something to vary.
 
 The **worksheet** is a stack of cells over one shared session — the
 sheet's — the way a script is one session: a name one cell defines, the
@@ -23,6 +24,7 @@ module Web.Explore (
     Experiment (..),
     Knob (..),
     experiments,
+    findExperiment,
     fillKnobs,
     fillWith,
     exploreView,
@@ -36,11 +38,8 @@ module Web.Explore (
     loadSheetSummaries,
 ) where
 
-import Array.Error (EvalError)
 import Array.Store.DuckDB (Param (..), StoreHandle, queryTable, runSql)
-import Array.Syntax (Step)
 import Array.Types (Column (..), Table (..))
-import Array.Value (Value)
 import Control.Monad (forM_)
 import Data.Int (Int64)
 import Data.Text (Text)
@@ -50,7 +49,6 @@ import Data.Vector.Unboxed qualified as U
 import Lucid
 import Lucid.Base (makeAttributes)
 import Web.Pages (hx)
-import Web.Render (renderErrorCard, renderResultScopedWithNotes)
 
 -- | An HTML attribute, the way the pages write them.
 attr' :: Text -> Text -> Attributes
@@ -170,6 +168,10 @@ experiments =
         ]
     ]
 
+-- | One experiment by its id, for the request that runs its default.
+findExperiment :: Text -> Maybe Experiment
+findExperiment eid = lookup eid [(xId x, x) | x <- experiments]
+
 -- Worksheet persistence ------------------------------------------------------
 -- The cells' text lives against the sheet id in a hidden store table, in
 -- the same pattern as _progress and _guide_progress. At most maxSheetCount
@@ -242,19 +244,20 @@ loadSheetSummaries h = do
             zip (V.toList ss) (map fromIntegral (U.toList ns))
         _ -> []
 
-{- | The page: an invitation, the experiments (each with the line it runs,
-shown so the knobs can be read against it), and the worksheet beneath. The
-session's stable sheet id rides in every cell, hidden; saved cells resume
-on a reload, and a fresh sheet starts with the starter cells.
+{- | The page: an invitation, the experiment shells (each with the line it
+runs, shown so the knobs can be read against it, and a result panel that
+asks for its default separately), and the worksheet beneath. The session's
+stable sheet id rides in every cell, hidden; saved cells resume on a reload,
+and a fresh sheet starts with the starter cells.
 -}
-exploreView :: Text -> [(Experiment, Either EvalError (Value, Double, [Step], [Text]))] -> [Text] -> Html ()
-exploreView sheetId cards savedCells = do
+exploreView :: Text -> [Text] -> Html ()
+exploreView sheetId savedCells = do
     div_ [class_ "prose-column mb-6"] $ do
         h2_ [class_ "text-xl font-medium text-gray-900"] "Explore"
         p_ [class_ "text-sm text-gray-700 mt-2"] "A page for playing with ideas. The experiments below are working lines with named knobs — move one and the answer is redrawn. Beneath them, the worksheet keeps every attempt you run side by side, so three what-ifs can sit together and be compared."
         p_ [class_ "text-sm text-gray-700 mt-2"] "The sheet is one session, the way a script is: a name one cell defines, the cells after it can use — what a cell sees is what has run so far. It is the page's own session; the console sees none of it. A sheet keeps its cells across a reload, and Forget this sheet clears only this sheet's cells and names."
     h2_ [class_ "text-lg font-light text-gray-500 mb-3"] "Experiments"
-    div_ [class_ "card-grid mb-8"] $ forM_ cards experimentCard
+    div_ [class_ "card-grid mb-8"] $ forM_ experiments experimentCard
     div_ [class_ "flex items-center mb-3"] $ do
         h2_ [class_ "text-lg font-light text-gray-500"] "The worksheet"
         span_ [class_ "ml-auto flex gap-4 text-sm"] $ do
@@ -286,13 +289,16 @@ exploreView sheetId cards savedCells = do
         , ""
         ]
 
-{- | One experiment card: the knobs, the line they rewrite, and the answer,
-run at the defaults before the page was sent.
+{- | One experiment shell: the knobs and the line they rewrite, with a
+result panel that asks for its default in its own request. The panel is
+scoped by the experiment's id, so a lazy answer and a knob move answer into
+the same card and nowhere else.
 -}
-experimentCard :: (Experiment, Either EvalError (Value, Double, [Step], [Text])) -> Html ()
-experimentCard (x, outcome) =
+experimentCard :: Experiment -> Html ()
+experimentCard x =
     div_
         [ class_ "experiment"
+        , id_ ("experiment-" <> xId x)
         , attr' "data-exp" (xId x)
         , attr' "data-template" (xTemplate x)
         ]
@@ -301,9 +307,15 @@ experimentCard (x, outcome) =
             p_ [class_ "text-sm text-gray-700 mt-1"] (toHtml (xBlurb x))
             div_ [class_ "mt-3 flex flex-wrap gap-x-6 gap-y-2"] $ forM_ (xKnobs x) knob
             p_ [class_ "mono text-xs text-gray-500 mt-3 value-wrap"] (toHtml (fillKnobs x))
-            div_ [class_ "cell-result mt-3"] $ case outcome of
-                Left e -> renderErrorCard (fillKnobs x) e
-                Right (v, ms, steps, notes) -> renderResultScopedWithNotes (xId x) v ms steps notes
+            div_
+                [ class_ "cell-result experiment-result mt-3"
+                , id_ ("result-panel-" <> xId x)
+                , hx "get" ("/explore/experiment/" <> xId x)
+                , hx "trigger" "load"
+                , hx "target" "this"
+                , hx "swap" "innerHTML"
+                ]
+                $ p_ [class_ "experiment-waiting text-xs text-gray-400"] "loading the default…"
 
 -- | One knob: its name, a slider, and the value as it stands.
 knob :: Knob -> Html ()

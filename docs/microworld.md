@@ -65,8 +65,9 @@ can move.
   **Experiments** shelf — eight working lines with named knobs (the
   descent's alpha, the turtle's turns, the moving average's window,
   dropout's p, the what-if's bid cut, the stacked fifths, the
-  poly-spiral's legs and angle, the network's alpha), pre-run at their
-  defaults, redrawn as a knob moves — above a **worksheet** of cells over
+  poly-spiral's legs and angle, the network's alpha), rendered as shells
+  whose defaults load in their own per-card requests, redrawn as a knob
+  moves — above a **worksheet** of cells over
   one shared session, the sheet's, like the script it saves, with add,
   remove, and save-as-script.
 - A knob **drag animates the chart** rather than redrawing it: the living

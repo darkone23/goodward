@@ -107,6 +107,9 @@ details > summary { cursor: pointer; }
 .cell textarea { min-height: 4.5rem; }
 .knob-input { accent-color: #f4a26b; cursor: pointer; }
 .knob-value { min-width: 3.5rem; text-align: right; }
+.experiment-result { min-height: 4rem; }
+.experiment-result.htmx-request { opacity: 0.6; }
+.experiment-waiting { margin: 0; }
 /* A hand that has asked for less motion gets less motion: the turtle's
    reveal waits for it, and the charts never animated to begin with. */
 @media (prefers-reduced-motion: reduce) {

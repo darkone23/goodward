@@ -26,7 +26,7 @@ import Array.Value
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar
 import Control.Exception (AsyncException (..), Exception (fromException), SomeException, bracket, displayException, evaluate, throwIO, try)
-import Control.Monad (forM, forM_, join)
+import Control.Monad (forM_, join)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
@@ -347,6 +347,7 @@ type API =
         :<|> "companion" :> Capture "file" Text :> Capture "section" Int :> View
         :<|> "companion" :> Capture "file" Text :> Capture "section" Int :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "explore" :> View
+        :<|> "explore" :> "experiment" :> Capture "id" Text :> Get '[HTML] (Html ())
         :<|> "explore" :> "run" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "explore" :> "cell" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "explore" :> "sheet" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
@@ -389,7 +390,7 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts)
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> experimentDefault :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts)
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
@@ -447,16 +448,25 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                                                 Left _ -> pure Nothing
                                             pure (o, mt)
                                         pure (companionResult src (ccWant cc) outcome target)
-    -- the microworld page: the experiments are run at their defaults before
-    -- the page is sent, so a card shows its picture at once. The store is
-    -- read under the session lock, like every use of it. The session's
-    -- stable sheet id is kept, and its saved cells resume on a reload.
+    -- the microworld page: the experiment cards are shells whose defaults
+    -- each load in their own /explore/experiment/<id> request, so serving
+    -- the page only reads the session's sheet. The session's stable sheet
+    -- id is kept, and its saved cells resume on a reload.
     explore fromHtmx = do
-        (sheetId, cards, cells) <- lockedS $ \session -> do
-            cards <- forM experiments $ \x -> (,) x <$> freshRun app (fillKnobs x)
+        (sheetId, cells) <- lockedS $ \session -> do
             cells <- loadSheetCells (appHandle app) (sSheet session)
-            pure (sSheet session, cards, cells)
-        pure (viewOr "/explore" fromHtmx (exploreView sheetId cards cells))
+            pure (sSheet session, cells)
+        pure (viewOr "/explore" fromHtmx (exploreView sheetId cells))
+    -- one experiment's default: a fresh session, under the one lock, with
+    -- the answer scoped to the card that asked for it.
+    experimentDefault eid = case findExperiment eid of
+        Nothing -> throwError err404
+        Just x -> do
+            let src = fillKnobs x
+            r <- locked (freshRun app src)
+            pure $ case r of
+                Left e -> renderErrorCard src e
+                Right (v, ms, steps, notes) -> renderResultScopedWithNotes (xId x) v ms steps notes
     -- one experiment knob move: run in a fresh session, keep nothing,
     -- answer only the asking card. The scope is a word the client made up
     -- for its own element ids, and only a plain word is believed.

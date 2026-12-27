@@ -6,8 +6,23 @@ document.addEventListener('alpine:init', () => {
 });
 document.addEventListener('DOMContentLoaded', () => {
   document.body.addEventListener('htmx:afterSettle', syncNav);
-  document.body.addEventListener('htmx:responseError', (e) => showToast('The server answered ' + e.detail.xhr.status + '.'));
-  document.body.addEventListener('htmx:sendError', () => showToast('The server did not answer. Is it still running?'));
+  document.body.addEventListener('htmx:responseError', (e) => {
+    if (retryExperimentDefault(e)) return;
+    showToast('The server answered ' + e.detail.xhr.status + '.');
+  });
+  document.body.addEventListener('htmx:sendError', (e) => {
+    if (retryExperimentDefault(e)) return;
+    showToast('The server did not answer. Is it still running?');
+  });
+  document.body.addEventListener('htmx:beforeSwap', (e) => {
+    const panel = e.detail && e.detail.target;
+    if (!panel || !panel.classList || !panel.classList.contains('experiment-result')) return;
+    const card = panel.closest('.experiment');
+    if (card && card._knobMoved) {
+      e.detail.shouldSwap = false;
+      e.detail.isError = false;
+    }
+  });
   document.body.addEventListener('htmx:configRequest', (e) => {
     if (e.detail && e.detail.path === '/explore/cell') {
       e.detail.parameters.cells = JSON.stringify(sheetCells());
@@ -281,6 +296,30 @@ document.addEventListener('click', (e) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
+// A card's default result arrives from its own /explore/experiment/<id>
+// request. A knob move takes over the card: the pending default is aborted
+// and any late default swap is dropped. A default that fails while the card
+// is still waiting is retried quietly a few times before the error toast.
+function retryExperimentDefault(e) {
+  const detail = e.detail || {};
+  const source = detail.elt || detail.target || e.target;
+  const panel = source && source.closest ? source.closest('.experiment-result') : null;
+  if (!panel) return false;
+  const card = panel.closest('.experiment');
+  if (!card || card._knobMoved) return true;
+  if (!panel.querySelector('.experiment-waiting')) return true;
+  const url = panel.getAttribute('hx-get');
+  const tries = +(panel.dataset.loadTries || 0);
+  if (!url || tries >= 3) return false;
+  panel.dataset.loadTries = String(tries + 1);
+  clearTimeout(panel._loadTimer);
+  panel._loadTimer = setTimeout(() => {
+    if (card._knobMoved || !panel.querySelector('.experiment-waiting')) return;
+    if (window.htmx) window.htmx.ajax('GET', url, { target: panel, swap: 'innerHTML' });
+  }, 250 * (tries + 1));
+  return true;
+}
+
 // An experiment's knob: the constant made into a variable. Moving one
 // rewrites the line from the card's template and answers as it moves, on a
 // short clock, in a fresh session that keeps nothing. A drag streams moves:
@@ -291,6 +330,11 @@ document.addEventListener('input', (e) => {
   if (!knob) return;
   const card = knob.closest('.experiment');
   if (!card) return;
+  card._knobMoved = true;
+  const panel = card.querySelector('.experiment-result');
+  if (panel && panel.querySelector('.experiment-waiting') && window.htmx && window.htmx.trigger) {
+    window.htmx.trigger(panel, 'htmx:abort');
+  }
   const shown = card.querySelector('.knob-value[data-knob="' + knob.dataset.knob + '"]');
   const step = knob.step || '1';
   const decimals = (String(step).split('.')[1] || '').length;

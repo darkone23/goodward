@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (457 test examples, 243 conformance checks), `grad` is
+proves all of it (460 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -28,6 +28,35 @@ Groups and joins** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## Explore loads its experiments light (26 December)
+
+P13 landed: `/explore` paints experiment shells immediately and loads each
+default in its own scoped request.
+
+- **Page vs cards.** `Explore.exploreView` renders the nine shells (knobs,
+  default line, scoped `result-panel-<id>` with
+  `hx-get="/explore/experiment/<id>"`, `hx-trigger="load"` and a quiet
+  waiting note); the `/explore` route only reads sheet id and saved cells
+  under the lock. New `GET /explore/experiment/:id` runs one experiment in
+  a fresh session under the lock and returns its scoped result fragment;
+  unknown ids 404. Measured median (10 HX GETs, warmed, curl): **~255 ms →
+  ~1.4 ms**, body **159,795 B → 19,226 B**; eight defaults are milliseconds
+  and the auction what-if ~243 ms, now off first paint.
+- **Race handling.** On knob input a card marks `_knobMoved`, aborts a
+  waiting default (`htmx:abort`) and `htmx:beforeSwap` drops any late
+  default swap; a failed waiting default retries three times with backoff
+  before the existing toast. Knob throttle/sequence guard, living-chart
+  animation, reduced motion and all worksheet behavior (shared sheet
+  session, saves, Forget, console isolation) are unchanged.
+- **Checks.** WebSpec pins shells without precomputed scopes/charts, every
+  experiment's default endpoint's scoped output/chart/render call, 404,
+  default/alternate evaluation, worksheet tests and the lazy-load JS/CSS
+  hooks. `just verify` is green at **460 tests** (243 conformance, 22
+  example, 17 Euler).
+- **Docs updated:** README, `docs/teaching.md`, `docs/microworld.md`,
+  `docs/roadmap.md` (P13 section and item landed), `docs/wishlist.md`, this
+  handoff.
 
 ## Work without the network (26 December)
 
@@ -1096,6 +1125,10 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Explore loads its experiments light (26 December).** P13: `/explore`
+  renders shells and each card loads its default from its own scoped
+  request; page median fell ~255 ms to ~1.4 ms, with lazy/knob race and
+  retry handling and worksheet tests unchanged. Details above.
 - **Work without the network (26 December).** T1: litewind, htmx, Alpine
   and ECharts are vendored under `assets/vendor/`, embedded in the binary,
   served locally with SRI pins and no CDN hosts in the CSP; verified offline
@@ -1668,9 +1701,9 @@ wishlist**). The short order:
 4. **T1 — Work without the network (landed 26 December).** The four
    libraries are vendored and embedded, served locally with SRI pins and
    no CDN in the CSP; see the section above.
-5. **P13 — Keep Explore light.** Measure `/explore`, then load experiment
-   cards separately or group them instead of computing all nine per
-   request under the lock.
+5. **P13 — Keep Explore light (landed 26 December).** `/explore` paints
+   experiment shells and loads each default in its own scoped request; see
+   the section above.
 6. **U1 / P15 follow-ups.** Further HUD passes (compact table toggles,
    result focus modes, mobile dock polish) and multiline freedom in check
    files and lesson fields; see `docs/roadmap.md` and `docs/wishlist.md`.
@@ -1686,12 +1719,11 @@ quotes values, and a quoted value is a claim.
 ## Numbers to keep honest
 
 - Flagship query ~150 ms (target 500); text-scan 83 ms (was 1485).
-- `/explore` runs its nine experiments at their defaults on every page
-  request, under the session lock: eight are milliseconds (the network's
-  loss curve is ~14 ms, the Mandelbrot 19×19 grid ~31 ms), and the what-if
-  experiment reads a day of the sample auctions, so the page still costs
-  about a quarter of a second — acceptable for a teaching page, and worth
-  revisiting if the experiments grow.
+- `/explore` renders shells in ~1.4 ms (median 10 HX requests, body ~19 KB);
+  each card then fetches its default from `/explore/experiment/<id>` under
+  the session lock: eight are milliseconds and the what-if reads a day of
+  the sample auctions (~243 ms), none blocking first paint. Before P13 the
+  page itself cost ~255 ms and shipped ~160 KB with all nine results.
 - `mm`: 784×128×10 in ~175 ms; 1024-cube in ~4.4 s — the hand-written
   in-language product was ~0.1 s at 100×100, so the native word is the
   difference between "expressible" and "usable".
@@ -1705,7 +1737,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (457 examples, 243 conformance,
+  ~2 minutes with every book file in it (460 examples, 243 conformance,
   22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

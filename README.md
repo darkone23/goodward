@@ -339,7 +339,8 @@ reader when `fashion` is in the store and show the `just fetch-fashion`
 recipe when it is not. The **Explore** page is the room to play in: nine
 experiments whose numbers are named knobs a hand can move — a descent's
 step size, a turtle's turning angle, the Mandelbrot set's span and step
-budget — and a worksheet of cells kept side by side in one sheet session; a
+budget — each shell loading its default answer in its own request, and a
+worksheet of cells kept side by side in one sheet session; a
 sheet keeps its cells and order across reloads, can be saved as a script,
 and has a clearly-labelled Forget this sheet control. The
 **Teaching** page (`/teach`) is the lector's local view of puzzle and Guide

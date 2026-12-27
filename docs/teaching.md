@@ -300,7 +300,8 @@ The **experiments** are working lines with named knobs: the descent's step
 size, the turtle's turning angle, the moving average's window, dropout's
 probability, the quick start's bid cut, the stack of fifths folding into
 the octave, the poly-spiral's growing legs, and the books' own softmax
-network and its step size. Each opens already running at its default, and
+network and its step size. Each starts as a shell whose default answer
+arrives in its own request (the page itself paints in milliseconds), and
 moving a knob rewrites the line and answers as the hand moves — the chart
 glides between answers rather than blinking, the drag streams updates
 while the server answers them in order, and everything yields to a reader

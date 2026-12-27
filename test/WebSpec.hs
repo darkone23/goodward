@@ -29,7 +29,7 @@ import Test.Hspec.Wai
 import Web.Assets (Asset (..), alpine, echarts, htmx, litewind)
 import Web.Coach (Advice (..), coach)
 import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionHref, companionSectionFor, parseCompanionFile)
-import Web.Explore (Experiment (..), experiments, fillWith, loadSheetCells, loadSheetSummaries)
+import Web.Explore (Experiment (..), experiments, fillKnobs, fillWith, loadSheetCells, loadSheetSummaries)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
 import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw, parseLessons)
@@ -780,7 +780,7 @@ spec = do
     -- one session. Nothing here touches the console.
     describe "the explore page" $
         withState sampleApp $ do
-            it "is in the nav, with its experiments and its worksheet" $ do
+            it "is in the nav, with its experiment shells and its worksheet" $ do
                 nav <- get "/console"
                 has "href=\"/explore\"" nav
                 r <- getHx "/explore"
@@ -792,18 +792,39 @@ spec = do
                     , "Add a cell"
                     , "Save as script"
                     , "id=\"cell-template\""
-                    , "Watch the loss fall"
-                    , "The turtle&#39;s turns"
-                    , "Smoothing a walk"
-                    , "Dropout&#39;s zeroes"
-                    , "The what-if, as a knob"
-                    , "Fifths, folded"
-                    , "The poly-spiral"
-                    , "The network&#39;s step"
-                    , "The Mandelbrot set"
                     , "data-template=\"o: {[x] +/x*x}; o&#39;{x-"
                     , "type=\"range\""
                     ]
+                forM_ experiments $ \x -> do
+                    has ("id=\"experiment-" <> xId x <> "\"") r
+                    has ("data-exp=\"" <> xId x <> "\"") r
+                    has ("id=\"result-panel-" <> xId x <> "\"") r
+                    has ("hx-get=\"/explore/experiment/" <> xId x <> "\"") r
+                    has "hx-trigger=\"load\"" r
+                    has (htmlEsc (xTitle x)) r
+                    has (htmlEsc (fillKnobs x)) r
+            it "renders experiment shells without precomputing every default" $ do
+                r <- getHx "/explore"
+                let b = bodyOf r
+                liftIO $ do
+                    T.isInfixOf "experiment-waiting" b `shouldBe` True
+                    T.isInfixOf "chart-data" b `shouldBe` False
+                    forM_ experiments $ \x -> do
+                        T.isInfixOf ("hx-get=\"/explore/experiment/" <> xId x <> "\"") b `shouldBe` True
+                        T.isInfixOf ("data-scope=\"" <> xId x <> "\"") b `shouldBe` False
+                        T.isInfixOf ("id=\"result" <> xId x <> "\"") b `shouldBe` False
+                        T.isInfixOf ("id=\"chart-" <> xId x <> "\"") b `shouldBe` False
+            it "serves each experiment's default on its own scoped request" $ do
+                forM_ experiments $ \x -> do
+                    r <- getHx (TE.encodeUtf8 ("/explore/experiment/" <> xId x))
+                    mapM_
+                        (`has` r)
+                        [ "data-scope=\"" <> xId x <> "\""
+                        , "id=\"result" <> xId x <> "\""
+                        , "id=\"chart-" <> xId x <> "\""
+                        , "renderChart('chart-" <> xId x <> "'"
+                        ]
+                getHx "/explore/experiment/no-such-experiment" `shouldRespondWith` 404
             it "runs every experiment at its default and at an alternate" $ do
                 app <- getState
                 let alternates =
@@ -859,6 +880,11 @@ spec = do
                     >>= \r -> mapM_ (`has` r) ["id=\"chart-x-t\"", "data-scope=\"x-t\""]
             it "serves the knob drag as an animated swap of the living chart" $
                 get "/assets/app.js" >>= \js -> mapM_ (`has` js) ["swapResult", "drawSpec(oldBox.id, spec, true)"]
+            it "keeps knob moves ahead of lazily loaded defaults" $ do
+                js <- get "/assets/app.js"
+                mapM_ (`has` js) ["retryExperimentDefault", "htmx:beforeSwap", "_knobMoved", "htmx:abort"]
+                css <- get "/assets/app.css"
+                mapM_ (`has` css) [".experiment-result", ".experiment-result.htmx-request", ".experiment-waiting"]
             it "answers with a chart under the cell's own scope" $ do
                 sheet <- freshSheet
                 r <- postForm "/explore/cell" [("expr", "1 2 3"), ("scope", "c7"), ("sheet", sheet)]
