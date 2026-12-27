@@ -54,7 +54,7 @@ What it is not: a general-purpose programming language. It does not build
 web sites, move files about or talk to other systems. It is for the
 calculation in the middle.
 
-Current state in one screen: `docs/state.md`. Design: `docs/design.md`.
+Coworker pickup: `HANDOFF.md`. Current state in one screen: `docs/state.md`. Design: `docs/design.md`.
 Teaching with it: `docs/teaching.md`. Working through the books after the
 puzzles: `docs/learning-path.md`. History and learnables: `docs/handoff.md`.
 Forward view: `docs/roadmap.md`. Ideas for the next teaching pieces:

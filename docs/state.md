@@ -1,6 +1,7 @@
 # Goodward — current state
 
-One screen, brought current 27 December 2026. Detailed records:
+One screen, brought current 27 December 2026. New coworker pickup:
+[../HANDOFF.md](../HANDOFF.md). Detailed records:
 [design](design.md), [teaching](teaching.md), [microworld](microworld.md),
 [handoff](handoff.md) (history and learnables), and the forward view in
 [roadmap](roadmap.md) and [wishlist](wishlist.md).
