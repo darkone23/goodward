@@ -115,7 +115,7 @@ document.addEventListener('click', (e) => {
   if (item.dataset.run !== 'no') input.form.requestSubmit();
 });
 
-// ---- Console examples: one subject and one example at a time --------------
+// ---- Console examples: every subject visible, every line in the list -------
 function exampleCatalogue() {
   const node = document.getElementById('examples-data');
   if (!node) return null;
@@ -125,49 +125,43 @@ function exampleCatalogue() {
     return null;
   }
 }
-function showExample(box, group, index) {
+function showExampleGroup(box, group) {
   const catalogue = exampleCatalogue();
   if (!catalogue || !catalogue[group]) return;
   const [name, entries] = catalogue[group];
-  if (!entries.length) return;
-  const at = Math.max(0, Math.min(entries.length - 1, index));
-  const [label, src] = entries[at];
   box.dataset.exampleGroup = String(group);
-  box.dataset.exampleIndex = String(at);
   box.querySelectorAll('[data-example-group-pick]').forEach((chip) => {
     chip.setAttribute('aria-pressed', Number(chip.dataset.exampleGroupPick) === group ? 'true' : 'false');
   });
-  const run = box.querySelector('#example-run');
-  if (run) {
-    run.dataset.expr = src;
-    run.title = src;
-    run.setAttribute('aria-label', 'Run example: ' + label);
-    const labelNode = run.querySelector('.example-label');
-    const codeNode = run.querySelector('.example-code');
-    if (labelNode) labelNode.textContent = label;
-    if (codeNode) codeNode.textContent = src;
+  const list = box.querySelector('[data-example-list]');
+  if (list) {
+    list.setAttribute('aria-label', name + ' examples');
+    list.textContent = '';
+    entries.forEach(([label, src]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'example-item';
+      button.dataset.expr = src;
+      button.title = src;
+      button.setAttribute('aria-label', 'Run example: ' + label);
+      const labelNode = document.createElement('span');
+      labelNode.className = 'example-label text-sm font-medium text-gray-800';
+      labelNode.textContent = label;
+      const codeNode = document.createElement('span');
+      codeNode.className = 'example-code mono text-xs';
+      codeNode.textContent = src;
+      button.append(labelNode, codeNode);
+      list.appendChild(button);
+    });
   }
   const count = box.querySelector('[data-example-count]');
-  if (count) count.textContent = (at + 1) + ' / ' + entries.length;
-  const groupLabel = box.querySelector('[data-example-group-label]');
-  if (groupLabel) groupLabel.textContent = name;
-  box.querySelectorAll('[data-example-step]').forEach((button) => {
-    const step = Number(button.dataset.exampleStep);
-    button.disabled = step < 0 ? at === 0 : at >= entries.length - 1;
-  });
+  if (count) count.textContent = entries.length + (entries.length === 1 ? ' example' : ' examples');
 }
 document.addEventListener('click', (e) => {
   const pick = e.target.closest('[data-example-group-pick]');
-  if (pick) {
-    const box = pick.closest('#examples');
-    if (box) showExample(box, Number(pick.dataset.exampleGroupPick), 0);
-    return;
-  }
-  const step = e.target.closest('[data-example-step]');
-  if (!step) return;
-  const box = step.closest('#examples');
-  if (!box) return;
-  showExample(box, Number(box.dataset.exampleGroup || 0), Number(box.dataset.exampleIndex || 0) + Number(step.dataset.exampleStep || 0));
+  if (!pick) return;
+  const box = pick.closest('#examples');
+  if (box) showExampleGroup(box, Number(pick.dataset.exampleGroupPick));
 });
 
 // The word panel beside the console: typing in its filter hides the words

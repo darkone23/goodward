@@ -121,9 +121,10 @@ opens with the same map, and it all goes quiet in the console once
 something has run. The console is a compact HUD: the result scrolls inside
 a bounded panel, with Focus and Compact controls in its header, and the
 side column shows Examples, History, Glyphs and Words as visible panels
-with bounded scrolls. Examples show every subject
-as a chip and one example at a time — pick a subject and step through it
-with the arrows. A line worth keeping can be copied as a link that reopens
+with bounded scrolls. Examples show every subject as a chip and every
+example in the chosen subject as a visible scrollable list — pick a subject
+and click any line; there is no pager hiding the rest. A line worth keeping
+can be copied as a link that reopens
 the console with it, or downloaded as a script file, one statement a line,
 ready for `goodward run`; newlines are whitespace inside an expression, and
 statements continue while delimiters are open or the next line is indented.
@@ -262,7 +263,7 @@ the same check-file gate — so `learner.txt` §3 sees `line` from §1, and a
 file's own want, and renders the ordinary Guide result card (value, chart,
 steps). Companion indexes at `/companion/<file>` list every section; the
 Books page links each chapter-map row to its section and lists all eleven
-files — the two Fashion-MNIST companions show the `just fetch-fashion`
+files — including the checked Fourier and Kayser harmonic companions, and the two Fashion-MNIST companions, which show the `just fetch-fashion`
 recipe and hold their checks back as text until `fashion` is in the store. WebSpec cross-checks every section's cells against the file's own
 `=>` lines, resolves every chapter-map entry to a section, and runs the
 Books → section → check round trip (including a later section whose check

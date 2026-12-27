@@ -398,16 +398,21 @@ spec = do
                 , "rand[7;500]"
                 , "id=\"examples-data\""
                 , "id=\"example-group\""
-                , "id=\"example-run\""
-                , "data-example-step=\"-1\""
-                , "data-example-step=\"1\""
+                , "id=\"example-list\""
+                , "data-example-list"
                 ]
             let body = bodyOf r
                 (_, afterResult) = T.breakOn "id=\"result\"" body
                 resultPanel = T.take 400 afterResult
-            -- only the active example is a runnable button; the rest of the
-            -- catalogue rides along as data for the picker and arrow buttons
-            liftIO $ T.count "class=\"example-item" body `shouldBe` 1
+            -- every example in the active subject is a visible runnable button;
+            -- no pager hides the rest behind previous/next
+            let firstGroup = case examples of
+                    ((_, entries) : _) -> entries
+                    [] -> []
+            liftIO $ T.count "class=\"example-item" body `shouldBe` length firstGroup
+            liftIO $ T.count "data-example-step" body `shouldBe` 0
+            lacks "1 / " r
+            mapM_ (\(label, _) -> has (htmlEsc label) r) firstGroup
             has "data-expr=\"1+til 10\"" r
             -- the examples stay outside the panel a result replaces; the
             -- fresh page's first-step invitation lives there by design, and
@@ -448,16 +453,18 @@ spec = do
             js <- get "/assets/app.js"
             mapM_
                 (`has` js)
-                [ "showExample"
+                [ "showExampleGroup"
                 , "exampleCatalogue"
                 , "examples-data"
                 , "data-example-group-pick"
-                , "data-example-step"
-                , "run.dataset.expr = src"
-                , "button.disabled = step < 0 ? at === 0 : at >= entries.length - 1"
+                , "data-example-list"
+                , "list.textContent = ''"
+                , "button.dataset.expr = src"
+                , "button.append(labelNode, codeNode)"
                 , "is-active"
                 , "aria-current"
                 ]
+            lacks "data-example-step" js
             css <- get "/assets/app.css"
             mapM_
                 (`has` css)
@@ -470,7 +477,8 @@ spec = do
                 , ".gw-chip"
                 , ".gw-tool-grid"
                 , ":focus-visible"
-                , ".example-active"
+                , ".example-list"
+                , ".example-item"
                 , ".history-list"
                 ]
 

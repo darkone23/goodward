@@ -7,7 +7,7 @@ One screen, brought current 27 December 2026. Detailed records:
 
 ## Green line
 
-- `just verify` is green: **470 test examples** (3 pending when the optional
+- `just verify` is green: **486 test examples** (3 pending when the optional
   Fashion-MNIST data is absent), **243** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
   under [checking the work](teaching.md#checking-the-work).
@@ -19,9 +19,9 @@ One screen, brought current 27 December 2026. Detailed records:
 
 - **The tool surfaces:** `/console` (a bounded result HUD with Focus and
   Compact controls and visible Examples, History, Glyphs and Words panels),
-  `/explore` (nine knob experiments with lazy defaults and a worksheet),
+  `/explore` (ten knob experiments with lazy defaults and a worksheet, including the Lambdoma and Fourier-linked harmonic experiments),
   `/start` (Quick start), `/guide` (17 text-file lessons, 101 frames),
-  `/learn` (51 puzzles in 7 chapters), `/books` (11 companion files),
+  `/learn` (51 puzzles in 7 chapters), `/books` (13 companion files),
   `/primer`, `/recursion`, `/tables` and `/teach`. The page chassis, shared
   `Web.UI` components and chart rules are in [the page](design.md#the-page);
   the microworld is in [microworld](microworld.md#as-built-26-december) and
@@ -42,5 +42,12 @@ One screen, brought current 27 December 2026. Detailed records:
 
 There is no separate pending checklist in this file or in the handoff. The
 ordered forward view and parked items with their reasons are in
-[the roadmap](roadmap.md#how-to-pick); the learner-facing list is in
-[the wishlist](wishlist.md).
+[the roadmap](roadmap.md#target-stack-priorities-27-december); the
+learner-facing list is in [the wishlist](wishlist.md#target-stack-wishlist-27-december).
+Current stack: **C4a performance foundation landed** (`mm`/`reshape`
+784×128×10 ~214 ms → 3–5 ms; benchmark recipes in `just bench`); **C4b**
+group-aggregate pushdown/text reads next, alongside **T2 Gann-style trading
+exploration**; **P16 Fourier** and **P17 Kayser** harmonic companions landed
+(with the Lambdoma experiment); **C5 d2l/Little Learner chapters** once the
+performance gate is measured. **P14** seeded practice variations also landed
+as supporting infrastructure.

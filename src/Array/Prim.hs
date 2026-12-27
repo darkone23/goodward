@@ -1093,9 +1093,9 @@ matrixProduct x y
     | hasDual x || hasDual y = do
         let xp = stripDuals x
             yp = stripDuals y
-        primal <- plainMm xp yp
         mx <- asMx "mm" xp
         my <- asMx "mm" yp
+        primal <- mmValue mx my
         (sx, sy) <- case (mx, my) of
             (MatVec _, MatVec _) -> Right ([SMul yp], [SMul xp])
             (MatRows _, MatVec _) -> do
@@ -1111,7 +1111,7 @@ matrixProduct x y
         bx <- sideBack x xp sx
         by <- sideBack y yp sy
         Right (mkDualV primal (bx <> by))
-    | otherwise = plainMm x y
+    | otherwise = asMx "mm" x >>= \mx -> asMx "mm" y >>= \my -> mmValue mx my
   where
     -- one side's edges. A whole dual takes the share as it is; a list
     -- that holds duals is routed: one node takes the whole side's
@@ -1130,31 +1130,44 @@ matrixProduct x y
                 rd `seq` Right [Back (Just rd) ops]
         _ -> Right []
 
-plainMm :: Value -> Value -> R Value
-plainMm x y = do
-    mx <- asMx "mm" x
-    my <- asMx "mm" y
-    case (mx, my) of
-        (MatVec a, MatVec b)
-            | U.length a /= U.length b -> bad LengthErr "mm" (T.pack (show (U.length a)) <> " against " <> T.pack (show (U.length b)))
-            | otherwise -> Right (VFloat (dot a b))
-        (MatRows a, MatVec b) -> do
-            checkInner (rowLen a) (U.length b)
-            Right (VVec (CFloat (U.fromList (map (`dot` b) a))))
-        (MatVec a, MatRows b) -> do
-            checkInner (U.length a) (length b)
-            Right (VVec (CFloat (U.fromList [dot a c | c <- columns b])))
-        (MatRows a, MatRows b) -> do
-            checkInner (rowLen a) (length b)
-            let cols = columns b
-            Right (VList (V.fromList [VVec (CFloat (U.fromList [dot r c | c <- cols])) | r <- a]))
+-- | The product of two matrices already read into rows or bare vectors.
+mmValue :: Mx -> Mx -> R Value
+mmValue mx my = case (mx, my) of
+    (MatVec a, MatVec b)
+        | U.length a /= U.length b -> bad LengthErr "mm" (T.pack (show (U.length a)) <> " against " <> T.pack (show (U.length b)))
+        | otherwise -> Right (VFloat (dot a b))
+    (MatRows a, MatVec b) -> do
+        checkInner (rowLen a) (U.length b)
+        let rows = V.fromList a
+        Right (VVec (CFloat (U.generate (V.length rows) (\i -> dot (rows V.! i) b))))
+    (MatVec a, MatRows b) -> do
+        checkInner (U.length a) (length b)
+        let cols = columns b
+        Right (VVec (CFloat (U.generate (V.length cols) (\j -> dot a (cols V.! j)))))
+    (MatRows a, MatRows b) -> do
+        checkInner (rowLen a) (length b)
+        let cols = columns b
+        Right (VList (V.fromList [VVec (CFloat (U.generate (V.length cols) (\j -> dot r (cols V.! j)))) | r <- a]))
   where
-    dot a b = U.sum (U.zipWith (*) a b)
+    -- Stride the strict unboxed vectors once, without allocating the
+    -- elementwise product vector that zipWith would build per dot.
+    dot :: U.Vector Double -> U.Vector Double -> Double
+    dot a b = go 0 0
+      where
+        n = U.length a
+        go !i !acc
+            | i == n = acc
+            | otherwise = go (i + 1) (acc + U.unsafeIndex a i * U.unsafeIndex b i)
     rowLen = \case [] -> 0; (r : _) -> U.length r
     checkInner v w = unless (v == w) (bad LengthErr "mm" (T.pack (show v) <> " against " <> T.pack (show w)))
+    columns :: [U.Vector Double] -> V.Vector (U.Vector Double)
     columns rows = case rows of
-        [] -> []
-        (r : _) -> [U.fromList [r' U.! j | r' <- rows] | j <- [0 .. U.length r - 1]]
+        [] -> V.empty
+        (r : _) ->
+            let rs = V.fromList rows
+                nrows = V.length rs
+                ncols = U.length r
+             in V.generate ncols (\j -> U.generate nrows (\i -> U.unsafeIndex (rs V.! i) j))
 
 {- | @s reshape x@: the items of x folded into the shape s, a list of
 lengths read outer first, the way `shape` writes them. @2 3 reshape til 6@
@@ -1164,17 +1177,35 @@ reshapeValue :: Value -> Value -> R Value
 reshapeValue s x = case s of
     VVec (CInt dims)
         | U.null dims -> bad LengthErr "reshape" "the shape needs lengths"
-        | product ds == countValue x -> Right (nest ds (items x))
+        | product ds == countValue x -> Right (folded ds)
         | otherwise -> bad LengthErr "reshape" (T.pack (show (product ds)) <> " against " <> T.pack (show (countValue x)))
       where
         ds = map fromIntegral (U.toList dims) :: [Int]
+        folded dims' = case (dims', x) of
+            (_ : _, VVec c) | all (> 0) dims' -> nestCol dims' c 0
+            _ -> nest dims' (items x)
     v -> bad TypeErr "reshape" ("the shape is a list of lengths, not a " <> typeName v)
   where
+    -- a flat typed column reshapes into slices of itself, leaving the
+    -- elements in place instead of boxing and rebuilding every row
+    nestCol :: [Int] -> Column -> Int -> Value
+    nestCol [] c _ = VVec c
+    nestCol [d] c off = VVec (colSlice off d c)
+    nestCol (d : rest) c off =
+        let sz = product rest
+         in VList (V.fromList [nestCol rest c (off + k * sz) | k <- [0 .. d - 1]])
     nest [] _ = VList V.empty
     nest [d] vs = mkList (take d vs)
-    nest (d : rest) vs =
-        let sz = product rest
-         in mkList [nest rest (take sz (drop (k * sz) vs)) | k <- [0 .. d - 1]]
+    nest (d : rest) vs
+        | all (> 0) (d : rest) = mkList (go d vs)
+        | otherwise = mkList [nest rest (take sz (drop (k * sz) vs)) | k <- [0 .. d - 1]]
+      where
+        sz = product rest
+        go k ys
+            | k <= 0 = []
+            | otherwise =
+                let (chunk, more) = splitAt sz ys
+                 in nest rest chunk : go (k - 1) more
 
 -- Text ------------------------------------------------------------------------
 

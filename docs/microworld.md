@@ -63,11 +63,11 @@ can move.
 
 - `/explore` (**Explore** in the nav, and one of the room map's ways in)
   is the microworld page: an index that jumps to every experiment, then
-  an **Experiments** shelf — nine working lines with named knobs (the
+  an **Experiments** shelf — ten working lines with named knobs (the
   descent's alpha, the turtle's turns, the moving average's window,
-  dropout's p, the what-if's bid cut, the stacked fifths, the
-  poly-spiral's legs and angle, the network's alpha, and the Mandelbrot
-  set's span and step budget), rendered as two-column cards whose defaults
+  dropout's p, the what-if's bid cut, the stacked fifths, Kayser's
+  Lambdoma size, the poly-spiral's legs and angle, the network's alpha,
+  and the Mandelbrot set's span and step budget), whose defaults
   load in their own scoped requests and redraw as a knob moves — above a
   **worksheet** of cells over one shared session, the sheet's, like the
   script it saves, with an add/save/forget toolbar, visible cell labels,

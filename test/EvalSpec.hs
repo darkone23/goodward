@@ -155,11 +155,20 @@ spec = do
             "((1 2);(3 4)) mm 1 0" `shouldEvalTo` "1 3"
             "1 2 mm ((1 0);(0 1))" `shouldEvalTo` "1 2"
             "2 3 mm 1 2" `shouldEvalTo` "8.0"
-        it "mm checks inner dimensions" $
+        it "mm handles non-square dimensions and views" $ do
+            "((1 2 3);(4 5 6)) mm ((1 0);(0 1);(1 1))" `shouldEvalTo` "((4 5);(10 11))"
+            "((1 2 3);(4 5 6)) mm 1 1 1" `shouldEvalTo` "6 15"
+            "1 2 3 mm ((1 0);(0 1);(1 1))" `shouldEvalTo` "4 5"
+            "((2 3) reshape 1+til 6) mm ((3 2) reshape 1.0+til 6)" `shouldEvalTo` "((22 28);(49 64))"
+        it "mm checks inner dimensions" $ do
             "((1 2);(3 4)) mm til 3" `shouldFailWith` LengthErr
+            "((1 2 3);(4 5 6)) mm ((1 2);(3 4))" `shouldFailWith` LengthErr
+            "((1 2);(3 4)) mm 1 2 3" `shouldFailWith` LengthErr
         it "reshape folds a list into a shape" $ do
             "(2 3) reshape til 6" `shouldEvalTo` "((0 1 2);(3 4 5))"
             "shape (2 3) reshape til 6" `shouldEvalTo` "2 3"
+            "shape (2 3 2) reshape til 12" `shouldEvalTo` "2 3 2"
+            "((2 3) reshape 1+til 6)@1" `shouldEvalTo` "4 5 6"
         it "reshape refuses a shape that does not fit" $
             "(2 3) reshape til 7" `shouldFailWith` LengthErr
         it "dates and times" $ do

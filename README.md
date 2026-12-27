@@ -302,8 +302,8 @@ marks the matching part of the source and playing walks the highlights and
 values; at the prompt, `\s expr` lists the steps.
 Beside the result, a compact dock keeps **Examples**, **History**,
 **Glyphs** and **Words** visible as four stacked panels with bounded scrolls.
-Examples show every subject as a visible chip, with one active example at a
-time to step through with the arrows and click to fill and run; the result
+Examples show every subject as a visible chip and every example in the
+chosen subject as a visible list — click any line to fill and run it; the result
 sits in a bounded HUD panel that scrolls internally instead of stretching
 the page. Words lists every word and glyph of the language, one line each
 with a runnable example, filtered as you type. A fresh console offers its

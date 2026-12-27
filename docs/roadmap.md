@@ -29,6 +29,56 @@ second asks what lets a learner *keep* a session, a lector take a lesson
 into a room without screens, and the machine stay honest everywhere a
 lesson says "the machine checks the algebra."
 
+## Target stack: priorities (27 December)
+
+The project's target is explicit: **Gann-style trading algorithm
+exploration**, **Kayser-style harmonic analysis**, **modern deep-learning
+fundamentals** through *The Little Learner* and *Dive into Deep Learning*,
+on a fast **array + store** foundation that stays reliable on large data.
+The third-iteration polish and interface/authoring follow-ups are landed;
+what remains is growth in that target stack. Order:
+
+1. **C4 — Performance foundation for the target stack (C4a landed; C4b next).**
+   C4a landed reproducible target workloads in `just bench` (grouped
+   queries, high-cardinality price profile, matrix products, harmonic trig
+   sums, Gann backtest over 100 seeds) and optimized `mm`/`reshape`:
+   784×128×10 fell from ~214 ms to **3–5 ms** (the quadratic reshape slice
+   was most of it), 128×128 to ~1 ms, with EvalSpec and ExactSpec coverage.
+   C4b next: group-aggregate pushdown for high-cardinality keys (and
+   repeated low-cardinality keys), then text-read micro-optimizations and
+   the `MatVec × MatRows` dual-gradient follow-up noted in the handoff;
+   recorded before/after numbers are in `docs/handoff.md`.
+2. **Harmonic analysis — Fourier and Kayser (P16 and P17 landed).**
+   P16 landed `examples/fourier.txt`: a checked real DFT by pairs (tone and
+   transform, inverse/energy, two tones, square wave partials; 34 checks) in
+   the companion reader. P17 landed `examples/kayser.txt` (43 checks): the
+   overtone series and cents, Kayser's Lambdoma with reciprocal symmetry and
+   octave folding, harmonic means and combination tones, just scales,
+   tempering and beats, plus the `x-lambdoma` Explore experiment with a
+   size knob. Both are demand tests for the pairs convention, not a new
+   complex value shape.
+3. **Gann-style trading exploration (T2 — now next).** The checked `gann.txt`
+   rules are in place; add an interactive seeded trading shelf on Explore
+   (moving-average/trend rule versus random control, range/retracement and
+   position-size knobs) so a strategy can be varied by hand over a seeded
+   walk and saved in a worksheet. No new language syntax; honest comparison
+   against the random control stays the rule.
+4. **Deep-learning fundamentals (C5 after C4).** The Little Learner and d2l
+   chapters 1–4 and 9 are covered by checked files; once the performance
+   foundation lands, widen the real-pixel d2l runs and add the next
+   chapters that `mm`/group pushdown unlock (folding the measured limits
+   into each companion's stated scope). `examples/iris.txt` stays the TLL
+   capstone; exact AD and wider chapters follow measured bottlenecks, not
+   guesses.
+
+**Supporting / cross-cutting:** P14 seeded practice variations (landed as
+supporting practice infrastructure) sits below the target pillars;
+UI/design-system and authoring maintenance stay incremental. **Parked with
+reasons:** a complex value shape (only if P16/P17 demand survives the
+pairs test), accounts/multi-user (non-goal), new build step/dependencies
+(non-goal), a full generated-practice machine beyond P14, new chart kinds,
+and C5's convolutional/wider-d2l frontier until C4 measures the gate.
+
 ## What landed from the first program
 
 - **Guide, ten deep, all in text.** Lessons 1–6 migrated from `Web.Guide`
@@ -145,15 +195,17 @@ from the archaeology.
    unchanged. WebSpec pins the shell contract, every default endpoint and
    the lazy-load race/retry hooks. Details in the P13 section below.
 7. **Then, once the room is easier to enter:** seeded practice variations
-   (P14, parked), the measured perf tail (C4/C5), and a complex value
-   shape only if Boas/Fourier actually asks for it. Until then I would not
-   add another surface or chart kind.
+   (P14, supporting the target stack above), the
+   measured perf tail (C4/C5), and a complex value shape only if
+   Boas/Fourier actually asks for it. Until then I would not add another
+   surface or chart kind.
 
 **Deliberately not (third iteration).** No complex value shape or literal
 syntax before a second demand; no new top-level pages for this iteration —
 the room's map is the orientation; no new chart kinds — the existing ones
 are now taught in lesson 16; no accounts; no generated-practice machine
-yet — P14 stays parked even though the bridge lesson now exists.
+yet — P14's first slice is the next item above, once its loop is proven a
+full generated-practice machine still waits.
 
 ### T1. Work without the network (landed 26 December)
 

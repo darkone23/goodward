@@ -6,6 +6,51 @@ detailed record and learnables for whoever picks the work up; the forward
 view and parked items live in [docs/roadmap.md](roadmap.md) and
 [docs/wishlist.md](wishlist.md).
 
+## Harmonic companions, performance, visible examples, and target-stack priorities (27 December)
+
+- **P16 Fourier companion by pairs.** New `examples/fourier.txt` (34 checks,
+  four sections) builds the real DFT from cos/sin basis matrices and pairs:
+  a tone and its transform, inverse and Parseval energy, two tones/beating,
+  and a square-wave partial sum with a checked Gibbs bound. It is in
+  `Web.Companion.companionSources`, the companion reader (`/companion/fourier`),
+  ScriptSpec and WebSpec; no new value shape or evaluator words were added.
+- **P17 Kayser harmonic companion and Lambdoma experiment.**
+  `examples/kayser.txt` (43 checks, four sections) turns Kayser's
+  *Textbook of Harmonics* into checked lines: overtone series and cents,
+  the Lambdoma (reciprocal symmetry and octave folding), harmonic means and
+  combination tones, and just scales, tempering and beats. It joins the
+  companion reader (`/companion/kayser`), ScriptSpec and WebSpec; the
+  Explore shelf gained `x-lambdoma` with a size knob and checked default and
+  alternate values.
+- **C4a performance foundation.** `just bench` now measures target-domain
+  workloads (flagship grouped queries, high-cardinality price profile,
+  784×128×10 and 128×128 `mm`, 128-bin harmonic trig sum, and the Gann
+  ten-day trend backtest over 100 seeds). `Array.Prim` parses matrices once,
+  uses a strict unboxed dot loop and a single-pass `reshape`/`slice` view
+  path: 784×128×10 fell from ~214–231 ms to **3–5 ms**, 128×128 from ~6 ms to
+  ~1 ms; grouped query timings are unchanged/noisy as expected. EvalSpec adds
+  non-square matrix/vector/reshape checks and ExactSpec now covers
+  matrix-vector and matrix-matrix `mm` gradients. Follow-up noted for C4b:
+  C4b group-aggregate pushdown/text reads, plus auditing the `MatVec ×
+  MatRows` dual-gradient shape.
+- **Examples without a pager.** Following UI/UX feedback and Smashing
+  Magazine's pagination research (pagers make users browse far fewer items;
+  growing/visible lists preserve discoverability and comparison), the
+  console Examples panel now shows every example in the selected subject as
+  a visible, bounded-scroll list of runnable `data-expr` buttons. Subject
+  chips remain visible; previous/next and the `1 / N` count are gone; JS
+  rebuilds the list with `textContent`/DOM nodes.
+- **Target-stack roadmap.** Re-centered `docs/roadmap.md`,
+  `docs/wishlist.md` and `docs/state.md` on the user's target domains:
+  performance/data scale (C4), harmonic analysis (Fourier landed, Kayser
+  next), Gann-style trading exploration (T2), and d2l/Little Learner
+  fundamentals (C5 after C4). P14 seeded practice variations landed as
+  supporting infrastructure; complex value shape/accounts/new build steps
+  remain parked with reasons.
+- **Checks.** Full suite is green at **486 tests** (3 expected pending when
+  Fashion-MNIST data is absent), 243 conformance checks, 22 example checks
+  and 17 Euler checks, with `fourmolu` and `hlint` clean.
+
 ## Multiline authoring, HUD controls, and a one-page state (27 December)
 
 Three roadmap/wishlist follow-ups landed together, with no evaluator change:

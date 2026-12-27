@@ -335,8 +335,10 @@ htmx swap.
   four tools — **Examples**, **History**, **Glyphs** and **Words** — each
   visible with its own count and bounded scroll rather than hidden behind a
   tab. Examples show every subject as a chip (the full catalogue rides as
-  JSON) and one active example at a time with previous/next, so a subject is
-  discoverable without opening a picker, and History stays
+  JSON) and every example in the chosen subject as a visible, scrollable list
+  of runnable buttons — no pager hiding the rest — so the catalogue is
+  browsable and comparable at a glance (Smashing Magazine's pagination
+  research finds users browse far fewer items behind pagers), and History stays
   out-of-band-swappable and clickable to re-run. The HUD header has
   **Focus** (expands the result over the viewport, Escape exits) and
   **Compact** (tightens table rows) controls; small screens tighten dock

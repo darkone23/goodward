@@ -55,7 +55,14 @@ audits =
     , Audit "lsq" Severed ["1.0e-6>max abs (grad[{[p] sum p*first (1.0 1.0 1.0) lsq p};1.0 2.0 3.0])-(96%196;24%196;-48%196)"] ["lsq"]
     , Audit "max" Exact ["(grad[{max x};3.0 1.0 2.0])~1.0 0.0 0.0"] []
     , Audit "min" Exact ["(grad[{min x};3.0 1.0 2.0])~0.0 1.0 0.0"] []
-    , Audit "mm" Exact ["(grad[{[p] 2.0 3.0 mm p};(4.0;5.0)])~2.0 3.0"] []
+    , Audit
+        "mm"
+        Exact
+        [ "(grad[{[p] 2.0 3.0 mm p};(4.0;5.0)])~2.0 3.0"
+        , "(grad[{[p] sum (p mm 1.0 2.0)};((1.0;2.0);(3.0;4.0))])~(1.0 2.0;1.0 2.0)"
+        , "(grad[{[p] sum {+/x}' (p mm p)};((1.0;2.0);(3.0;4.0))])~(7.0 11.0;9.0 13.0)"
+        ]
+        []
     , Audit "rand" Plain ["1.0e-9>abs (grad[{sum x*rand 3};1.0])-sum rand 3"] []
     , Audit "rank" Severed ["(grad[{sum x*rank x};1.0 2.0])~1.0 1.0"] ["shape"]
     , Audit "reshape" Severed ["(grad[{[p] +/ ,/ 2 2 reshape p};1.0 2.0 3.0 4.0])~1.0 1.0 1.0 1.0"] ["reshape"]

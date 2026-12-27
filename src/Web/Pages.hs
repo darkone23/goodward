@@ -413,11 +413,10 @@ consoleView prefill history guideProgress progress stored = do
             section_ [id_ "panel-glyphs", class_ "dock-panel", attr "aria-label" "Glyphs"] glyphsPanel
             section_ [id_ "panel-words", class_ "dock-panel", attr "aria-label" "Words"] wordPanel
 
-{- | One group, and one example inside it, at a time. Every subject is
-visible as a chip so the catalogue can be browsed without opening a picker;
-the full list rides along as data for the chips and arrow buttons, and the
-active example itself is a normal @data-expr@ button that fills and runs
-the console exactly like every other example.
+{- | Every subject is visible as a chip, and every example in the chosen
+subject is shown as its own runnable @data-expr@ button — no pager hiding
+the rest. The full list rides along as data so switching subjects rebuilds
+the visible list in place.
 -}
 examplesPanel :: Html ()
 examplesPanel =
@@ -425,7 +424,6 @@ examplesPanel =
         [ id_ "examples"
         , class_ "dock-card gw-panel"
         , attr "data-example-group" "0"
-        , attr "data-example-index" "0"
         ]
         $ do
             div_ [class_ "gw-panel-head"] $ do
@@ -435,13 +433,13 @@ examplesPanel =
                     , attr "data-example-count" ""
                     , attr "aria-live" "polite"
                     ]
-                    (toHtml ("1 / " <> T.pack (show (length firstEntries))))
+                    (toHtml (T.pack (show (length firstEntries)) <> " examples"))
             p_ [class_ "gw-panel-note"] $
                 toHtml
                     ( T.pack (show (length examples))
                         <> " subjects · "
                         <> T.pack (show totalExamples)
-                        <> " runnable lines. Pick a subject, then click the active line to run it."
+                        <> " runnable lines. Pick a subject, then click any line to run it."
                     )
             div_
                 [ id_ "example-group"
@@ -459,45 +457,30 @@ examplesPanel =
                         , title_ ("Show the " <> group <> " examples")
                         ]
                         (toHtml group)
-            div_ [class_ "mt-2"] $ do
-                button_
-                    [ type_ "button"
-                    , id_ "example-run"
-                    , attr "data-expr" firstSrc
-                    , title_ firstSrc
-                    , attr "aria-label" ("Run example: " <> firstLabel)
-                    , class_ "example-item example-active"
-                    ]
-                    $ do
-                        span_ [class_ "example-label text-sm font-medium text-gray-800"] (toHtml firstLabel)
-                        span_ [class_ "example-code mono text-xs"] (toHtml firstSrc)
-                div_ [class_ "mt-2 flex items-center gap-2"] $ do
-                    let prevAttrs =
-                            [ type_ "button"
-                            , class_ "example-step"
-                            , attr "data-example-step" "-1"
-                            , attr "aria-label" "Previous example"
-                            , attr "disabled" "disabled"
-                            ]
-                        nextAttrs =
-                            [ type_ "button"
-                            , class_ "example-step"
-                            , attr "data-example-step" "1"
-                            , attr "aria-label" "Next example"
-                            ]
-                                <> [attr "disabled" "disabled" | length firstEntries <= 1]
-                    button_ prevAttrs "←"
-                    span_ [class_ "text-xs text-gray-500", attr "data-example-group-label" ""] (toHtml firstGroup)
-                    span_ [class_ "ml-auto text-xs text-gray-400"] "click to run"
-                    button_ nextAttrs "→"
+            div_
+                [ id_ "example-list"
+                , class_ "example-list mt-2"
+                , attr "data-example-list" ""
+                , attr "role" "group"
+                , attr "aria-label" (firstGroup <> " examples")
+                ]
+                $ forM_ firstEntries
+                $ \(label, src) ->
+                    button_
+                        [ type_ "button"
+                        , attr "data-expr" src
+                        , title_ src
+                        , attr "aria-label" ("Run example: " <> label)
+                        , class_ "example-item"
+                        ]
+                        $ do
+                            span_ [class_ "example-label text-sm font-medium text-gray-800"] (toHtml label)
+                            span_ [class_ "example-code mono text-xs"] (toHtml src)
             script_ [id_ "examples-data", type_ "application/json"] examplesDataJson
   where
     (firstGroup, firstEntries) = case examples of
         (g : _) -> g
         [] -> ("", [])
-    (firstLabel, firstSrc) = case firstEntries of
-        (e : _) -> e
-        [] -> ("", "")
     totalExamples = sum (map (length . snd) examples)
 
 -- | The full example catalogue, safe to put inside a script element.

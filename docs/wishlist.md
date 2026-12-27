@@ -102,6 +102,55 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
+## Target-stack wishlist (27 December)
+
+The target is fixed: Gann-style trading exploration, Kayser-style harmonic
+analysis, Little Learner/d2l fundamentals, and a fast array+store base to
+churn large data. The wishes in that order:
+
+- **C4 — Performance foundation for the target stack (C4a landed; C4b next).**
+  C4a landed reproducible target workloads in `just bench` and sped up
+  `mm`/`reshape` dramatically: 784×128×10 fell from ~214 ms to **3–5 ms**,
+  128×128 to ~1 ms, with differential/exact tests. C4b next: group-aggregate
+  pushdown for high-cardinality/repeated keys, text-read micro-optimizations
+  and the noted `MatVec × MatRows` dual-gradient follow-up. *Why:* every
+  target domain gets better when the array/store base gets faster; it is
+  the foundation, not a side quest. *Checks:* benchmark numbers recorded,
+  semantics unchanged, full `just verify` green.
+- **Fourier companion by pairs (P16 — landed 27 December).**
+  `examples/fourier.txt` develops the real DFT with cos/sin sums and the
+  existing pair convention, checked end-to-end in `goodward check` and the
+  companion reader (34 checks across four sections). *Checks:* every `=>`
+  line holds; direct/inverse transforms agree and energy is preserved;
+  `/companion/fourier/<n>` works.
+- **Kayser harmonic companion (P17 — landed 27 December).**
+  `examples/kayser.txt` (43 checks, four sections) covers the overtone
+  series and cents, Kayser's Lambdoma (reciprocal symmetry and octave
+  folding), harmonic proportions/combination tones, and just scales,
+  tempering and beats; the `x-lambdoma` Explore experiment exposes the
+  Lambdoma with a size knob. *Checks:* every `=>` line holds in the real
+  evaluator; every section lands in the companion reader; default and
+  alternate experiment values run; no new value shape.
+- **Gann-style trading exploration (T2 — now next).** An Explore shelf of
+  seeded strategy experiments with knobs (trend window, entry rule, range /
+  retracement, position size) and an honest random-control comparison,
+  usable in the worksheet. *Why:* the target is exploring trading
+  algorithms, not only reading static checked rules. *Checks:* every
+  experiment default/alternate runs; knobs rewrite the line; results chart
+  and stay out of the console session.
+- **Deep-learning fundamentals (C5 — after C4).** Widen the real-pixel d2l
+  runs and add the next chapters once `mm`/group pushdown unlock them;
+  keep `iris.txt` as the Little Learner capstone. *Checks:* every new
+  companion/section runs under WebSpec and ScriptSpec within the stated
+  time, with tolerances stated honestly.
+
+**Supporting:** P14 seeded practice variations (landed as supporting
+infrastructure) is useful but below the target pillars; UI/authoring upkeep
+stays incremental. **Parked:**
+complex value shape (until a second demand survives P16/P17), accounts,
+new build step, full generated-practice machine, new chart kinds, and C5's
+convolutional frontier until C4 measures the gate.
+
 ## A fresh wishlist (26 December, after living in the code)
 
 This is my own list after working across the evaluator, charts, lesson
@@ -184,12 +233,12 @@ fresh pair of eyes**.
   default endpoint's scoped result/chart/render call, 404, default and
   alternate evaluation, lazy-default retry/race hooks, and all worksheet
   saves/tests unchanged.
-- **Seeded practice variations (P14 — medium–large, later).** Start with
-  generated variations of an existing puzzle or lesson concept, checking
-  any expression by value. *Why:* the evaluator makes unlimited practice
-  cheap; the room now has its map and bridge lesson, but this stays parked
-  until those settle. *Checks:* seed visible, answer accepted by value, no
-  new persistent progress shape.
+- **Seeded practice variations (P14 — first slice next; full machine later).**
+  Start with generated variations of an existing puzzle or lesson concept,
+  checking any expression by value. *Why:* the evaluator makes unlimited
+  practice cheap; the room and its map are settled, so the first slice is
+  now the top item of the fourth wishlist above. *Checks:* seed visible,
+  answer accepted by value, no new persistent progress shape.
 - **A one-page state (H1 — landed 27 December).** `docs/state.md` is the
   one-screen current state, linked from README and prefaced in
   `docs/handoff.md`; every fact points at its detailed record. The handoff
@@ -677,6 +726,13 @@ decision is recorded in `docs/design.md` and `docs/roadmap.md`.
 **Size.** Large and design-first; the pairs path has now carried the
 experiment, the lessons, the picture and Boas chapter 1 without a new
 shape.
+
+### 16. A checked Fourier companion by pairs (P16 — next in the fourth wishlist above)
+
+A companion file for the real DFT built from cos/sin sums and the existing
+pairs convention, closing Boas chapter 7's noted gap without deciding a
+complex value shape. The detailed scope and checks are in the fourth
+wishlist above and the fourth iteration block of `docs/roadmap.md`.
 
 ### 14. Derived puzzles and generative practice
 
