@@ -7,7 +7,7 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (455 tests, 243 conformance
+mode. The tree is green under `just verify` (457 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 latest landing commit is clean.
 
@@ -128,13 +128,15 @@ from the archaeology.
    `lj` on the sample tables. `goodward lesson` now seeds the sample tables
    so a lesson can query them. WebSpec pins both lessons' frames and the
    chart lesson's kinds and axis names. Details in the P12 section below.
-5. **T1 — Work without the network (medium).** Either embed the pinned
-   libraries (litewind, htmx, Alpine, ECharts) or provide a local fallback
-   that keeps the console and charts usable when the CDN is unreachable;
-   at minimum, say so quietly instead of dying silently. Check the asset
-   sizes/licences, keep the integrity pins as hashes, and smoke-test a page
-   with the network off. This is an operational promise for the same
-   classroom/tailnet use the project already talks about.
+5. **T1 — Work without the network (landed 26 December).** The four pinned
+   libraries are vendored under `assets/vendor/` (exact CDN bytes, licences
+   and provenance recorded), embedded in the binary, served locally at
+   `/assets/vendor/...` with their sha384 integrity pins, and the CSP no
+   longer names any CDN host. WebSpec checks local paths, hashes, exact
+   bytes/content types/cache headers, no CDN hosts and token-gated asset
+   access; a headless browser with all non-local requests blocked still
+   loaded styles, htmx, Alpine, ECharts and drew a chart. Details in the T1
+   section below.
 6. **P13 — Keep Explore light (small–medium).** Measure `/explore` first,
    then stop computing every card on first paint: render the shells and
    load each experiment's default with its own request (or group the cards
@@ -151,6 +153,33 @@ syntax before a second demand; no new top-level pages for this iteration —
 the room's map is the orientation; no new chart kinds — the existing ones
 are now taught in lesson 16; no accounts; no generated-practice machine
 yet — P14 stays parked even though the bridge lesson now exists.
+
+### T1. Work without the network (landed 26 December)
+
+The four pinned browser libraries are now vendored under `assets/vendor/`
+and embedded in the binary, so the page needs no public CDN:
+
+- **Assets.** `litewind-2.0.1.css` (1,174,346 bytes, MIT/Tailwind 4.1.10),
+  `htmx-2.0.4.min.js` (50,917, 0BSD), `alpine-3.14.9.min.js` (44,758, MIT),
+  `echarts-6.1.0.min.js` (1,121,883, Apache-2.0): 2,451,904 bytes (~2.34
+  MiB) total, downloaded verbatim from the pinned URLs and matching the
+  existing sha384 pins byte-for-byte. Licences and `assets/vendor/README.md`
+  record provenance, sizes, hashes and how to move a pin.
+- **Serving.** `Web.Assets` holds an `Asset` record (path, version, sha384
+  integrity, embedded bytes) for each; `Pages.page` links local
+  `/assets/vendor/...` paths with the same `integrity` attributes (and no
+  `crossorigin`, so the token cookie is sent); `Server` adds local vendor
+  routes with the existing content types/cache/security headers; the CSP
+  drops both CDN hosts. `goodward.cabal` lists every vendor file for Nix
+  packaging.
+- **Checks.** WebSpec pins the four local paths and four sha384 hashes,
+  asserts no CDN host or `https://cdn.`/`crossorigin=` appears, checks the
+  CSP names no CDN, smoke-tests every route's status, content type,
+  `Cache-Control: no-store`, exact size/bytes and content marker, and checks
+  a cookie-gated request fetches a vendored asset. A Playwright run with
+  every non-local request aborted still had `htmx`, `Alpine`, `echarts` and
+  a drawn chart. `just verify` is green at **457 tests** (243 conformance,
+  22 example, 17 Euler).
 
 ## From using the console (26 December)
 
@@ -624,8 +653,9 @@ companion file, the two new ones included.
 
 - **Want my own order after living in the tree:** see **A fresh pair of
   eyes** above — Boas chapter 1 by pairs, the map of the room, one book
-  chapter as frames, reading a chart and groups/joins are landed; offline
-  assets are next, then a lighter Explore page.
+  chapter as frames, reading a chart and groups/joins, and offline assets
+  are landed; a lighter Explore page is next, then the HUD/formatting
+  follow-ups.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
 - **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the

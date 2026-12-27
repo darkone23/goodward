@@ -442,8 +442,8 @@ function drawSpec(elId, spec, animate) {
   if (!el) return;
   el._chartSpec = spec;
   if (!window.echarts) {
-    // A slow or blocked CDN script can arrive after the first result; keep
-    // the spec and try again instead of losing the chart for good.
+    // A slow local script can arrive after the first result; keep the spec
+    // and try again instead of losing the chart for good.
     if (!el._chartRetry) {
       el._chartRetry = setTimeout(() => {
         el._chartRetry = null;

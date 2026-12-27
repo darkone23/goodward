@@ -8,6 +8,16 @@ build-type:         Simple
 extra-source-files: assets/theme.css
                     assets/app.js
                     assets/app.css
+                    assets/vendor/README.md
+                    assets/vendor/litewind-2.0.1.css
+                    assets/vendor/htmx-2.0.4.min.js
+                    assets/vendor/alpine-3.14.9.min.js
+                    assets/vendor/echarts-6.1.0.min.js
+                    assets/vendor/htmx.LICENSE
+                    assets/vendor/alpine.LICENSE
+                    assets/vendor/echarts.LICENSE
+                    assets/vendor/echarts.NOTICE
+                    assets/vendor/tailwindcss.LICENSE
                     test/fixtures/*.gz
                     spec/*.txt
                     examples/*.txt

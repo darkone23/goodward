@@ -337,12 +337,13 @@ One chassis with three views, switched by htmx with `hx-push-url`:
 - **Tables.** A card per stored table: row count, columns with types, a
   "query it" link that pre-fills the console.
 
-The stack's rules: litewind, htmx, Alpine and ECharts at pinned versions
-from a CDN with integrity hashes kept in one module; colours in a small
+The stack's rules: litewind, htmx, Alpine and ECharts are vendored under
+`assets/vendor/` at pinned versions, embedded in the binary, and served
+locally with their integrity hashes kept in one module; colours in a small
 theme stylesheet of the project's own; no arbitrary-value classes; charts
 hydrated by an inline script in the fragment (dispose, then init, data from
-a JSON blob); every interpolated value escaped. Local assets are embedded
-in the binary.
+a JSON blob); every interpolated value escaped. All assets are embedded in
+the binary, and the CSP names no external host.
 
 **Ways of looking.** A learner builds intuition from a picture that matches
 the idea, so five words tag a value with how to draw it: `waves` (lists as
@@ -415,7 +416,7 @@ program seen as it runs, so each step carries more than a value:
   clears its options rather than disposing it (a disposed instance leaves
   the old object in hand and blanks the canvas); pending render timers are
   cancelled per chart, and a chart waits for ECharts and a non-zero box
-  size before drawing, retrying if the CDN script arrives late.
+  size before drawing, retrying if the embedded script arrives late.
 
 ## The game
 
@@ -754,8 +755,9 @@ image is a possible follow-up, not part of this build.
 - The finance data is generated; the real public database is IMDb's movie
   files, chosen over music and books because they load as two flat files.
   MusicBrainz and Open Library ship as much larger database dumps.
-- The movie data is an optional download, so the first run works offline
-  apart from the CDN assets.
+- The movie data is an optional download; the web libraries are vendored
+  and embedded, so the console and charts work with the public internet
+  unreachable.
 - Nulls follow the SQL comparison rule rather than q's.
 - Unsupported column types fail a `load` rather than being converted.
 - `load` is local files only.

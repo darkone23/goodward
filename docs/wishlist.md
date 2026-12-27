@@ -162,13 +162,16 @@ fresh pair of eyes**.
   the surface a business user reaches for next. *Checks:* frame values
   checked against the sample tables; `goodward lesson` seeds those tables
   now.
-- **Work without the network (T1 — medium).** Embed the pinned libraries
-  or otherwise keep the console and charts usable when the CDN is
-  unreachable; at minimum show a quiet note when a library cannot load.
-  *Why:* a tailnet/classroom promise should not depend on public internet,
-  and charts are the newest dependency to fail this way. *Checks:* asset
-  sizes and licences recorded; integrity pins preserved; a page smoke-test
-  with the network off.
+- **Work without the network (T1 — landed 26 December).** All four browser
+  libraries (litewind CSS, htmx, Alpine, ECharts: 2.45 MB with licences and
+  provenance in `assets/vendor/`) are embedded in the binary and served
+  locally at `/assets/vendor/...` with their sha384 pins; the CSP names no
+  CDN host. *Why:* a tailnet/classroom promise should not depend on public
+  internet, and charts were the newest dependency to fail this way.
+  *Checks:* sizes, versions, licences and hashes recorded; WebSpec pins
+  local paths, pins, bytes, headers, no CDN and cookie access; a headless
+  browser with non-local requests blocked still loaded the page and drew a
+  chart.
 - **Keep Explore light (P13 — small–medium).** Measure `/explore`, then
   render experiment shells first and load each default separately (or
   group the cards under headings) instead of computing all nine under the
@@ -710,8 +713,8 @@ rule, which is deliberate.
 - **Want my own next step after living in the code:** the **A fresh
   wishlist** above and the third-iteration order in `docs/roadmap.md`
   (Boas chapter 1 by pairs, the room's map, one book chapter as frames,
-  reading a chart and groups/joins are landed; offline assets are next,
-  then a lighter Explore).
+  reading a chart and groups/joins, and offline assets are landed; a
+  lighter Explore page is next, then the HUD/formatting follow-ups).
 - **Want a quick, visible win with a friend:** item 1 (word panel) or
   item 3 (empty state + share).
 - **Want to improve the teaching voice everywhere:** item 2 (error

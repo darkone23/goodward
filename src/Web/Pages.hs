@@ -61,13 +61,13 @@ page version path view =
             meta_ [charset_ "utf-8"]
             meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1"]
             title_ "Goodward"
-            link_ [rel_ "stylesheet", href_ (assetUrl litewind), integrity_ (assetIntegrity litewind), crossorigin_ "anonymous"]
+            link_ [rel_ "stylesheet", href_ (assetPath litewind), integrity_ (assetIntegrity litewind)]
             link_ [rel_ "stylesheet", href_ "/assets/theme.css"]
             link_ [rel_ "stylesheet", href_ "/assets/app.css"]
-            cdnScript htmx []
-            cdnScript echarts []
+            vendoredScript htmx []
+            vendoredScript echarts []
             script_ [src_ "/assets/app.js"] ("" :: Text)
-            cdnScript alpine [defer_ ""]
+            vendoredScript alpine [defer_ ""]
         body_ [class_ "min-h-screen bg-gray-50 text-gray-900", attr "x-data" ""] $ do
             header_ [class_ "bg-white border-b border-gray-200"] $
                 div_ [class_ "max-w-7xl mx-auto px-6 py-3 flex items-center"] $ do
@@ -93,7 +93,7 @@ page version path view =
     navOn = "border-accent-500 text-gray-900"
     navOff = "border-transparent text-gray-500"
     teacherSuffixFromPath = if "?teacher=1" `T.isSuffixOf` path then "?teacher=1" else ""
-    cdnScript a extra = script_ ([src_ (assetUrl a), integrity_ (assetIntegrity a), crossorigin_ "anonymous"] <> extra) ("" :: Text)
+    vendoredScript a extra = script_ ([src_ (assetPath a), integrity_ (assetIntegrity a)] <> extra) ("" :: Text)
 
 -- | The kernel glyphs: what each means alone and between two things.
 glyphs :: [(Text, Text, Text)]

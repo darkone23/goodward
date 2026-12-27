@@ -40,6 +40,10 @@ whole arrays in Fortran will recognise the first of them.
   by a file of examples that anyone can run.
 - **One small program.** A prompt at the terminal, a script runner and a
   web page are the same binary.
+- **Works without the public internet.** The page's styles, htmx, Alpine
+  and ECharts are vendored under `assets/vendor/` and embedded in the
+  binary, so the console and charts work on a tailnet or classroom without
+  a CDN.
 
 Finance took to this style of tool decades ago for plain reasons: the
 questions change by the hour, a wrong number is expensive, and the people
@@ -497,8 +501,9 @@ What that covers is this project's own code, examples and writing. It does
 not cover things the project fetches or links to when you run it:
 
 - the libraries it is built with (DuckDB, the Haskell packages) and the
-  four browser libraries the web page loads from a CDN keep their own
-  licences;
+  four browser libraries vendored under `assets/vendor/` (and embedded in
+  the binary) keep their own licences; see `assets/vendor/README.md` for
+  versions, sizes and hashes;
 - the movie files `just fetch-movies` downloads are IMDb's, offered for
   personal, non-commercial use, and are never part of this project;
 - the Project Euler problems belong to projecteuler.net. `examples/euler.txt`

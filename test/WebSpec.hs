@@ -26,6 +26,7 @@ import Network.HTTP.Types (methodGet, methodPost)
 import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
+import Web.Assets (Asset (..), alpine, echarts, htmx, litewind)
 import Web.Coach (Advice (..), coach)
 import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionHref, companionSectionFor, parseCompanionFile)
 import Web.Explore (Experiment (..), experiments, fillWith, loadSheetCells, loadSheetSummaries)
@@ -227,22 +228,62 @@ spec = do
         it "sends the root to the console" $
             get "/" `shouldRespondWith` 302{matchHeaders = ["Location" <:> "/console"]}
 
-        it "serves a whole page on a direct visit, with every CDN asset pinned" $ do
+        it "serves a whole page on a direct visit, with every library vendored locally and pinned" $ do
             r <- get "/console"
             liftIO (simpleStatus r `shouldBe` toEnum 200)
             has "<html" r
-            mapM_ (`has` r) ["litewind-2.0.1.css", "htmx.org@2.0.4", "alpinejs@3.14.9", "echarts@6.1.0"]
+            mapM_
+                (`has` r)
+                [ "/assets/vendor/litewind-2.0.1.css"
+                , "/assets/vendor/htmx-2.0.4.min.js"
+                , "/assets/vendor/alpine-3.14.9.min.js"
+                , "/assets/vendor/echarts-6.1.0.min.js"
+                , "integrity=\"sha384-vp/idfxhSZ9KDmnggIse3TSdm5J+HyE56Bwe2AG0+v1E4c/gdtZYXBHKxSJwMLha\""
+                , "integrity=\"sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+\""
+                , "integrity=\"sha384-9Ax3MmS9AClxJyd5/zafcXXjxmwFhZCdsT6HJoJjarvCaAkJlk5QDzjLJm+Wdx5F\""
+                , "integrity=\"sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD\""
+                ]
             liftIO (T.count "integrity=\"sha384-" (bodyOf r) `shouldBe` 4)
+            mapM_ (`lacks` r) ["cdn.jsdelivr.net", "cdn.html-first.com", "https://cdn.", "crossorigin="]
 
         it "serves only the view when htmx asks" $ getHx "/console" >>= lacks "<html"
 
-        it "sets the security headers" $
-            get "/console" `shouldRespondWith` 200{matchHeaders = ["X-Frame-Options" <:> "DENY", "X-Content-Type-Options" <:> "nosniff", "Cache-Control" <:> "no-store"]}
+        it "sets the security headers" $ do
+            r <- get "/console"
+            liftIO (simpleStatus r `shouldBe` toEnum 200)
+            mapM_
+                (\(name, value) -> liftIO (lookup name (simpleHeaders r) `shouldBe` Just value))
+                [ ("X-Frame-Options", "DENY")
+                , ("X-Content-Type-Options", "nosniff")
+                , ("Cache-Control", "no-store")
+                ]
+            liftIO $ do
+                let csp = TE.decodeUtf8 (fromMaybe "" (lookup "Content-Security-Policy" (simpleHeaders r)))
+                csp `shouldSatisfy` (not . T.isInfixOf "cdn.")
+                csp `shouldSatisfy` T.isInfixOf "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
 
         it "serves its own assets" $ do
             get "/assets/app.js" `shouldRespondWith` 200
             get "/assets/app.css" `shouldRespondWith` 200
             get "/assets/theme.css" `shouldRespondWith` 200
+
+        it "serves the vendored libraries locally with their content types and exact bytes"
+            $ forM_
+                ( [ (litewind, 1174346, "text/css", "tailwindcss v4.1.10")
+                  , (htmx, 50917, "text/javascript", "htmx")
+                  , (alpine, 44758, "text/javascript", "Alpine")
+                  , (echarts, 1121883, "text/javascript", "Apache")
+                  ] ::
+                    [(Asset, Int, String, Text)]
+                )
+            $ \(asset, size, contentType, marker) -> do
+                r <- get (TE.encodeUtf8 (assetPath asset))
+                liftIO (simpleStatus r `shouldBe` toEnum 200)
+                liftIO (lookup "Content-Type" (simpleHeaders r) `shouldSatisfy` maybe False (T.isPrefixOf (T.pack contentType) . TE.decodeUtf8))
+                liftIO (lookup "Cache-Control" (simpleHeaders r) `shouldBe` Just "no-store")
+                liftIO (BL.length (simpleBody r) `shouldBe` fromIntegral size)
+                liftIO (simpleBody r `shouldBe` BL.fromStrict (assetBytes asset))
+                has marker r
 
         it "evaluates an expression and says how long it took" $ do
             r <- eval' "1+til 3"
@@ -1147,6 +1188,8 @@ spec = do
                 liftIO (bodyOf h `shouldSatisfy` (not . T.isInfixOf "data-expr=\"x: 5\""))
             it "serves a request that carries the cookie" $
                 request methodGet "/console" [("Cookie", "goodward_token=sesame")] "" `shouldRespondWith` 200
+            it "serves the vendored assets to a request that carries the cookie" $
+                request methodGet "/assets/vendor/htmx-2.0.4.min.js" [("Cookie", "goodward_token=sesame")] "" `shouldRespondWith` 200
             it "serves a request that carries the bearer header" $
                 request methodGet "/console" [("Authorization", "Bearer sesame")] "" `shouldRespondWith` 200
             it "reads the bearer scheme without regard to case" $

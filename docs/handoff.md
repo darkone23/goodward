@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (455 test examples, 243 conformance checks), `grad` is
+proves all of it (457 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -28,6 +28,38 @@ Groups and joins** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## Work without the network (26 December)
+
+T1 landed: the page's four browser libraries are vendored, embedded and
+served locally, so a tailnet/classroom without public internet still gets
+the styled console and charts.
+
+- **Vendored assets.** `assets/vendor/` holds the exact pinned files:
+  `litewind-2.0.1.css` (1,174,346 bytes, MIT/Tailwind 4.1.10),
+  `htmx-2.0.4.min.js` (50,917, 0BSD), `alpine-3.14.9.min.js` (44,758, MIT)
+  and `echarts-6.1.0.min.js` (1,121,883, Apache-2.0) — 2,451,904 bytes
+  (~2.34 MiB) — with their licences, notices and a provenance/README file.
+  Every file matched the previous sha384 pin byte-for-byte.
+- **Local serving.** `Web.Assets` now carries `Asset` records (path,
+  version, integrity, embedded bytes); `Pages.page` loads
+  `/assets/vendor/...` with the same SRI attributes and no `crossorigin`
+  (so the token cookie is sent); `Server` adds the four local vendor routes
+  with the existing content types and `Cache-Control: no-store`; the CSP
+  drops both CDN hosts. `goodward.cabal` lists all vendor files for
+  packaging.
+- **Checks.** WebSpec pins the four local paths and four sha384 hashes,
+  asserts no CDN host/`https://cdn.`/`crossorigin=` appears, checks the CSP
+  names no CDN, smoke-tests each vendor route's status, content type,
+  cache header, exact size/bytes and marker, and checks cookie-gated
+  access. A headless Playwright pass with every non-local request aborted
+  still loaded htmx, Alpine and ECharts and drew a chart (`blocked []`,
+  `errors []`). `just verify` is green at **457 tests** (243 conformance,
+  22 example, 17 Euler).
+- **Docs updated:** README (offline bullet and licence note),
+  `docs/design.md` (stack rules, chart retry note, offline decision),
+  `docs/roadmap.md` (T1 section and step marked landed), `docs/wishlist.md`,
+  `assets/vendor/README.md`, this handoff.
 
 ## Readable multiline scripts and a console HUD (26 December)
 
@@ -1064,6 +1096,10 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Work without the network (26 December).** T1: litewind, htmx, Alpine
+  and ECharts are vendored under `assets/vendor/`, embedded in the binary,
+  served locally with SRI pins and no CDN hosts in the CSP; verified offline
+  in a headless browser. Details above.
 - **Readable multiline scripts and a console HUD (26 December).** P15:
   script splitting is delimiter/string-aware so multiline expressions work
   in `goodward run`; U1: the console has a bounded result HUD, tabbed side
@@ -1629,9 +1665,9 @@ wishlist**). The short order:
 3. **P12 — Reading a chart; groups and joins (landed 26 December).**
    Lessons 16 and 17; `goodward lesson` seeds the sample tables; see the
    section above.
-4. **T1 — Work without the network.** Embed or fall back from the five CDN
-   assets so the console and charts still work offline/tailnet; at minimum
-   say so.
+4. **T1 — Work without the network (landed 26 December).** The four
+   libraries are vendored and embedded, served locally with SRI pins and
+   no CDN in the CSP; see the section above.
 5. **P13 — Keep Explore light.** Measure `/explore`, then load experiment
    cards separately or group them instead of computing all nine per
    request under the lock.
@@ -1669,7 +1705,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (455 examples, 243 conformance,
+  ~2 minutes with every book file in it (457 examples, 243 conformance,
   22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):
