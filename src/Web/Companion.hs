@@ -99,6 +99,7 @@ companionSources =
     , ("exact", utf8 "examples/exact.txt" $(embedFile "examples/exact.txt"))
     , ("gann", utf8 "examples/gann.txt" $(embedFile "examples/gann.txt"))
     , ("boas", utf8 "examples/boas.txt" $(embedFile "examples/boas.txt"))
+    , ("fourier", utf8 "examples/fourier.txt" $(embedFile "examples/fourier.txt"))
     ]
   where
     utf8 :: FilePath -> ByteString -> Text

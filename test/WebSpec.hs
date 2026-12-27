@@ -148,6 +148,7 @@ companionFiles =
     , "exact.txt"
     , "gann.txt"
     , "boas.txt"
+    , "fourier.txt"
     ]
 
 assertCompanionFile :: Text -> CompanionFile -> Expectation
@@ -1624,6 +1625,33 @@ spec = do
             get "/companion/nope/1" `shouldRespondWith` 404
             get "/companion/learner/999" `shouldRespondWith` 404
             postForm "/companion/learner/1/check" [("cell", "999"), ("expr", "1")] `shouldRespondWith` 404
+
+        it "serves the Fourier companion as four checked sections by pairs" $ do
+            index <- getHx "/companion/fourier"
+            mapM_
+                (`has` index)
+                [ "Fourier analysis by pairs, a checked companion"
+                , "1. A tone and its transform"
+                , "2. Inverse and energy"
+                , "3. Two tones and beating"
+                , "4. A square wave from partial sines"
+                , "/companion/fourier/4"
+                ]
+            get "/companion/fourier/1" >>= has "<html"
+            section <- getHx "/companion/fourier/1"
+            mapM_
+                (`has` section)
+                [ "A tone and its transform"
+                , "cos omega*n"
+                , "shape z"
+                , "8 2"
+                , "/companion/fourier/1/check"
+                ]
+            ok <- postForm "/companion/fourier/1/check" [("cell", "5"), ("expr", "shape z")]
+            has "data-guide-verdict=\"yes\"" ok
+            has "8 2" ok
+            miss <- postForm "/companion/fourier/1/check" [("cell", "5"), ("expr", "1+1")]
+            has "data-guide-verdict=\"not-yet\"" miss
 
         it "links the books page to the companion reader" $ do
             r <- getHx "/books"

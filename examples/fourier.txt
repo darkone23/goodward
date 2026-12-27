@@ -1,0 +1,107 @@
+# Fourier analysis by pairs, a checked companion
+#
+# Fourier analysis here adds no new value shape and no literal syntax: a
+# complex number stays a pair (real, imag), the convention Guide lessons
+# 13-14 and examples/boas.txt chapter 1 use. Sampling a real signal on N
+# equally spaced points and projecting it onto a cos/sin basis gives one
+# (real, imaginary) coefficient pair per frequency bin; the inverse sums
+# those bins back. Boas chapter 1's complex numbers and chapter 7's
+# Fourier series meet in this real DFT. No evaluator words were added for
+# this file.
+
+/ A tone and its transform: one cosine on eight sample points. The angle
+/ step is 2 pi over N, the samples are n = 0..7, and the tone is
+/ x[n] = cos(omega n). Its period is the whole eight-point window.
+/ The basis has one row per frequency k and one column per sample n: C
+/ holds cos(omega k n), S holds sin(omega k n), ordinary real matrices.
+/ The real DFT projects x onto each basis row and divides by N. Each
+/ coefficient is a pair (real, imag): the cosine sum is the real part and
+/ minus the sine sum is the imaginary part, from e^{-i theta} =
+/ cos theta - i sin theta. Pairs are the language's two-number vectors;
+/ this is the convention Guide 13 and Boas chapter 1 use. Building them
+/ by indexing is as plain as pair arithmetic, and honest about its cost.
+/ A real tone has conjugate-symmetric bins: bin 1 is (0.5, 0) and bin
+/ 7, its mirror N - 1, is the same; the DC bin 0 and the other bins are
+/ zero to 1e-9. The cosine splits half into bin 1 and half into bin 7.
+pi: 3.141592653589793
+N: 8
+omega: (2*pi)%N
+n: til N
+tone: cos omega*n
+count tone => 8
+tone@0 => 1.0
+1.0e-9>abs ((tone@2)-0.0) => 1b
+1.0e-9>abs ((tone@4)-(-1.0)) => 1b
+C: {[k] cos omega*k*n}'til N
+S: {[k] sin omega*k*n}'til N
+shape C => 8 8
+dft: {[x] a: (1%N)*(C mm x); b: (1%N)*(S mm x); {[r;i] (r;-i)}'[a;b]}
+z: dft tone
+shape z => 8 2
+conj: {[p] (p@0;-p@1)}
+1.0e-9>max abs ((z@1)-(0.5 0.0)) => 1b
+1.0e-9>max abs ((z@7)-(conj (z@1))) => 1b
+1.0e-9>max abs (z@0) => 1b
+1.0e-9>max abs (z@2) => 1b
+1.0e-9>max abs (z@3) => 1b
+
+/ Inverse and energy: summing the bins back is the real inverse. For
+/ z = (Re + i Im), x[n] = sum_k (Re_k cos(omega k n) - Im_k sin(omega k n))
+/ since the coefficients are already divided by N. It is one matrix
+/ product against each transpose. A second signal adds a constant and a
+/ sine: the DC bin sees 2, bin 1 sees 0.25 in its real part, and bin 2
+/ sees -0.5 in its imaginary part. Energy: the sum of squares of the
+/ signal equals N times the sum of squared pair moduli
+/ |Z_k|^2 = Re_k^2 + Im_k^2 (Parseval, because Z is divided by N). The
+/ pair modulus is written inline, no new word.
+recon: {[z] ((trans C) mm {[p] p@0}'z)-((trans S) mm {[p] p@1}'z)}
+re: recon z
+1.0e-9>max abs (re-tone) => 1b
+sig: 2+(0.5*tone)+(sin 2*omega*n)
+zs: dft sig
+xs: recon zs
+1.0e-9>max abs (xs-sig) => 1b
+1.0e-9>max abs ((zs@0)-(2.0 0.0)) => 1b
+1.0e-9>max abs ((zs@1)-(0.25 0.0)) => 1b
+1.0e-9>max abs ((zs@2)-(0.0 -0.5)) => 1b
+energy: {sum x*x}
+power: {[z] sum {[p] ((p@0)*(p@0))+(p@1)*(p@1)}'z}
+1.0e-9>abs ((energy tone)-(N*power z)) => 1b
+1.0e-9>abs ((energy sig)-(N*power zs)) => 1b
+
+/ Two tones and beating: cos(omega n) + cos(3 omega n) is the sum of
+/ two tones on the same eight points. The transform is linear, so each
+/ cosine leaves 0.5 in its bin and its mirror, and the product form
+/ 2 cos(2 omega n) cos(omega n) is the beat envelope.
+two: tone+cos 3*omega*n
+zt: dft two
+1.0e-9>max abs (two-(2*(cos 2*omega*n)*cos omega*n)) => 1b
+1.0e-9>max abs ((zt@1)-(0.5 0.0)) => 1b
+1.0e-9>max abs ((zt@3)-(0.5 0.0)) => 1b
+1.0e-9>max abs ((zt@5)-(0.5 0.0)) => 1b
+1.0e-9>max abs ((zt@7)-(0.5 0.0)) => 1b
+1.0e-9>max abs (zt@0) => 1b
+1.0e-9>max abs (zt@2) => 1b
+1.0e-9>max abs (zt@4) => 1b
+1.0e-9>max abs (zt@6) => 1b
+1.0e-9>max abs ((recon zt)-two) => 1b
+
+/ A square wave from partial sines: thirty-two points, eight odd
+/ harmonics 1, 3, ..., 15, and the partial sum
+/ s(theta) = (4/pi) sum sin(k theta)/k. At theta = pi/2 it is
+/ 4/pi times the alternating Leibniz sum; at zero and pi it is zero.
+/ The overshoot beside the jump is the Gibbs phenomenon: the eight-term
+/ partial sum rises past 1.05 but stays under 1.2 on every sample.
+/ Checking the bound is finite, not a proof about the infinite series.
+M: 32
+theta: (2*pi)%M
+mn: til M
+odd: 1+2*til 8
+sq: {[x] (4%pi)*sum {[k] (sin k*x)%k}'odd}
+wave: sq'(theta*mn)
+1.0e-9>abs (wave@0) => 1b
+1.0e-9>abs (wave@16) => 1b
+1.0e-9>abs ((wave@8)-((4%pi)*sum {(-1 xexp x)%(2*x)+1}'til 8)) => 1b
+1.0e-9>abs ((wave@8)+(wave@24)) => 1b
+1.05<max abs wave => 1b
+1.2>max abs wave => 1b
