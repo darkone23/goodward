@@ -27,11 +27,14 @@ import Array.Error (EvalError)
 import Array.Puzzles
 import Array.Value (ColType (..), Value)
 import Control.Monad (forM_, unless, when)
+import Data.Aeson qualified as A
 import Data.Map.Strict qualified as M
 import Data.Maybe (isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Text.Lazy qualified as TL
+import Data.Text.Lazy.Encoding qualified as TLE
 import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
@@ -314,7 +317,24 @@ sectionTitle = h2_ [class_ "text-lg font-light text-gray-500 mb-3"] . toHtml
 
 consoleView :: Text -> [Text] -> M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
 consoleView prefill history guideProgress progress stored = do
-    form_ [hx "post" "/eval", hx "target" "#result", hx "swap" "innerHTML", class_ "mb-6"] $ do
+    form_ [hx "post" "/eval", hx "target" "#result", hx "swap" "innerHTML", class_ "console-panel console-form"] $ do
+        div_ [class_ "console-panel-head"] $ do
+            label_ [for_ "expr", class_ "text-xs font-medium text-gray-500"] "Expression"
+            div_ [class_ "ml-auto flex items-center gap-3 text-xs"] $ do
+                a_
+                    [ href_ (consoleLink prefill)
+                    , attr "data-share" ""
+                    , title_ "Copy a link that opens the console with this line"
+                    , class_ "text-gray-500 hover:text-accent-600 hover:underline"
+                    ]
+                    "Copy link"
+                button_
+                    [ type_ "button"
+                    , attr "data-download" ""
+                    , title_ "Save these lines as a script file, one statement a line"
+                    , class_ "text-gray-500 hover:text-accent-600 hover:underline"
+                    ]
+                    "Download as script"
         textarea_
             [ id_ "expr"
             , name_ "expr"
@@ -326,9 +346,9 @@ consoleView prefill history guideProgress progress stored = do
             , attr "aria-label" "Expression"
             ]
             (toHtml prefill)
-        div_ [class_ "mt-2 flex items-center"] $ do
+        div_ [class_ "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"] $ do
             button_ [type_ "submit", class_ "run-btn bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Run"
-            span_ [class_ "ml-3 text-xs text-gray-500"] $ do
+            span_ [class_ "text-xs text-gray-500"] $ do
                 kbd_ "⌘"
                 " or "
                 kbd_ "Ctrl"
@@ -345,60 +365,169 @@ consoleView prefill history guideProgress progress stored = do
                 , class_ "ml-auto text-xs text-accent-600 hover:text-accent-700 hover:underline"
                 ]
                 "New here? Try the Guide →"
-        div_ [class_ "mt-2 flex items-center gap-4 text-xs"] $ do
-            a_
-                [ href_ (consoleLink prefill)
-                , attr "data-share" ""
-                , title_ "Copy a link that opens the console with this line"
-                , class_ "text-gray-500 hover:text-accent-600 hover:underline"
-                ]
-                "Copy link"
-            button_
-                [ type_ "button"
-                , attr "data-download" ""
-                , title_ "Save these lines as a script file, one statement a line"
-                , class_ "text-gray-500 hover:text-accent-600 hover:underline"
-                ]
-                "Download as script"
     div_ [class_ "console-grid"] $ do
-        div_ $ do
-            div_ [id_ "result"] $
+        section_ [class_ "result-hud", attr "aria-label" "Console result"] $ do
+            div_ [class_ "hud-head"] $ do
+                span_ [class_ "hud-title"] "Result"
+                span_ [class_ "hud-meta"] "answers as you type · Run keeps it"
+            div_ [id_ "result", class_ "hud-body"] $
                 if null history && T.null (T.strip prefill)
                     then emptyState guideProgress progress stored
-                    else card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the list.")
-        div_ $ do
-            -- The examples lead the side column: a result replaces only the
-            -- panel on the left, however long it is, and these stay in view.
-            div_ [id_ "examples", class_ "mb-6"] $
-                card $ do
-                    sectionTitle "Examples"
-                    forM_ examples $ \(group, entries) ->
-                        details_ ([class_ "mt-1"] <> [open_ "" | group == "Arrays"]) $ do
-                            summary_ [class_ "text-sm font-medium text-gray-700 hover:text-accent-600"] (toHtml group)
-                            forM_ entries $ \(label, src) ->
-                                button_ [type_ "button", attr "data-expr" src, title_ src, class_ "example-item py-1 text-sm text-gray-700 hover:text-accent-600"] (toHtml label)
-            historyPanel False history
-            div_ [class_ "mt-6"] $
-                card $ do
-                    sectionTitle "Glyphs"
-                    table_ [class_ "text-sm min-w-full"] $ do
-                        thead_ $ tr_ $ do
-                            th_ [class_ "text-left font-medium text-gray-500"] ""
-                            th_ [class_ "text-left font-medium text-gray-500"] "alone"
-                            th_ [class_ "text-left font-medium text-gray-500"] "between"
-                        tbody_ $ forM_ glyphs $ \(g, alone, between) -> tr_ $ do
-                            td_ [class_ "mono pr-3"] (toHtml g)
-                            td_ [class_ "text-gray-700 pr-3"] (toHtml alone)
-                            td_ [class_ "text-gray-700"] (toHtml between)
-                    p_ [class_ "text-xs text-gray-500 mt-3"] $ do
-                        "Adverbs follow a verb: "
-                        code_ [class_ "mono"] "+/"
-                        " reduce, "
-                        code_ [class_ "mono"] "+\\"
-                        " scan, "
-                        code_ [class_ "mono"] "f'"
-                        " each."
-            wordPanel
+                    else card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the side panel.")
+        -- The side dock keeps the reference and examples one panel high, so a
+        -- long result and a long reference never stack into one tall page.
+        aside_ [class_ "side-dock", attr "aria-label" "Console side panels"] $ do
+            div_ [class_ "dock-tabs", attr "role" "tablist", attr "aria-label" "Console panels"] $ do
+                dockTab "examples" "Examples" True
+                dockTab "history" "History" False
+                dockTab "glyphs" "Glyphs" False
+                dockTab "words" "Words" False
+            div_
+                [ id_ "panel-examples"
+                , class_ "dock-panel"
+                , attr "role" "tabpanel"
+                , attr "aria-labelledby" "tab-examples"
+                ]
+                examplesPanel
+            div_
+                [ id_ "panel-history"
+                , class_ "dock-panel"
+                , attr "role" "tabpanel"
+                , attr "aria-labelledby" "tab-history"
+                , attr "hidden" "hidden"
+                ]
+                (historyPanel False history)
+            div_
+                [ id_ "panel-glyphs"
+                , class_ "dock-panel"
+                , attr "role" "tabpanel"
+                , attr "aria-labelledby" "tab-glyphs"
+                , attr "hidden" "hidden"
+                ]
+                glyphsPanel
+            div_
+                [ id_ "panel-words"
+                , class_ "dock-panel"
+                , attr "role" "tabpanel"
+                , attr "aria-labelledby" "tab-words"
+                , attr "hidden" "hidden"
+                ]
+                wordPanel
+  where
+    dockTab :: Text -> Text -> Bool -> Html ()
+    dockTab name label on =
+        button_
+            [ type_ "button"
+            , id_ ("tab-" <> name)
+            , attr "role" "tab"
+            , attr "aria-controls" ("panel-" <> name)
+            , attr "aria-selected" (if on then "true" else "false")
+            , attr "tabindex" (if on then "0" else "-1")
+            , attr "data-dock-tab" name
+            , class_ "dock-tab"
+            ]
+            (toHtml label)
+
+{- | One group, and one example inside it, at a time. The full list rides
+along as data for the arrow buttons and the subject picker; the active
+example itself is a normal @data-expr@ button that fills and runs the
+console exactly like every other example.
+-}
+examplesPanel :: Html ()
+examplesPanel =
+    div_
+        [ id_ "examples"
+        , class_ "bg-white rounded-lg shadow p-3"
+        , attr "data-example-group" "0"
+        , attr "data-example-index" "0"
+        ]
+        $ do
+            div_ [class_ "flex items-center gap-2 mb-2"] $ do
+                h2_ [class_ "text-base font-light text-gray-500"] "Examples"
+                span_
+                    [ class_ "ml-auto text-xs text-gray-400 tabular-nums"
+                    , attr "data-example-count" ""
+                    , attr "aria-live" "polite"
+                    ]
+                    (toHtml ("1 / " <> T.pack (show (length firstEntries))))
+            label_ [for_ "example-group", class_ "text-xs text-gray-500"] "Subject"
+            select_
+                [ id_ "example-group"
+                , class_ "example-group mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm"
+                , attr "aria-label" "Example subject"
+                ]
+                $ forM_ (zip [0 :: Int ..] examples)
+                $ \(i, (group, _)) ->
+                    option_
+                        ([value_ (T.pack (show i))] <> [attr "selected" "selected" | i == 0])
+                        (toHtml group)
+            div_ [class_ "mt-2"] $ do
+                button_
+                    [ type_ "button"
+                    , id_ "example-run"
+                    , attr "data-expr" firstSrc
+                    , title_ firstSrc
+                    , attr "aria-label" ("Run example: " <> firstLabel)
+                    , class_ "example-item example-active"
+                    ]
+                    $ do
+                        span_ [class_ "example-label text-sm font-medium text-gray-800"] (toHtml firstLabel)
+                        span_ [class_ "example-code mono text-xs"] (toHtml firstSrc)
+                div_ [class_ "mt-2 flex items-center gap-2"] $ do
+                    let prevAttrs =
+                            [ type_ "button"
+                            , class_ "example-step"
+                            , attr "data-example-step" "-1"
+                            , attr "aria-label" "Previous example"
+                            , attr "disabled" "disabled"
+                            ]
+                        nextAttrs =
+                            [ type_ "button"
+                            , class_ "example-step"
+                            , attr "data-example-step" "1"
+                            , attr "aria-label" "Next example"
+                            ]
+                                <> [attr "disabled" "disabled" | length firstEntries <= 1]
+                    button_ prevAttrs "←"
+                    span_ [class_ "text-xs text-gray-500", attr "data-example-group-label" ""] (toHtml firstGroup)
+                    span_ [class_ "ml-auto text-xs text-gray-400"] "click to run"
+                    button_ nextAttrs "→"
+            script_ [id_ "examples-data", type_ "application/json"] examplesDataJson
+  where
+    (firstGroup, firstEntries) = case examples of
+        (g : _) -> g
+        [] -> ("", [])
+    (firstLabel, firstSrc) = case firstEntries of
+        (e : _) -> e
+        [] -> ("", "")
+
+-- | The full example catalogue, safe to put inside a script element.
+examplesDataJson :: Text
+examplesDataJson =
+    T.replace "<" "\\u003c" . TL.toStrict . TLE.decodeUtf8 $ A.encode examples
+
+glyphsPanel :: Html ()
+glyphsPanel =
+    div_ [id_ "glyphs", class_ "bg-white rounded-lg shadow p-3"] $ do
+        h2_ [class_ "text-base font-light text-gray-500 mb-2"] "Glyphs"
+        div_ [class_ "dock-scroll"] $
+            table_ [class_ "glyph-table text-sm min-w-full"] $ do
+                thead_ $ tr_ $ do
+                    th_ [class_ "text-left font-medium text-gray-500"] ""
+                    th_ [class_ "text-left font-medium text-gray-500"] "alone"
+                    th_ [class_ "text-left font-medium text-gray-500"] "between"
+                tbody_ $ forM_ glyphs $ \(g, alone, between) -> tr_ $ do
+                    td_ [class_ "mono pr-3"] (toHtml g)
+                    td_ [class_ "text-gray-700 pr-3"] (toHtml alone)
+                    td_ [class_ "text-gray-700"] (toHtml between)
+        p_ [class_ "text-xs text-gray-500 mt-2"] $ do
+            "Adverbs follow a verb: "
+            code_ [class_ "mono"] "+/"
+            " reduce, "
+            code_ [class_ "mono"] "+\\"
+            " scan, "
+            code_ [class_ "mono"] "f'"
+            " each."
 
 {- | The room's map: the three routes from first contact — learn the
 language (Guide), practise (Learn), use it on a book (Books) — each with
@@ -549,11 +678,12 @@ already on the page (an htmx out-of-band swap).
 -}
 historyPanel :: Bool -> [Text] -> Html ()
 historyPanel oob history =
-    div_ ([id_ "history", class_ "bg-white rounded-lg shadow p-4"] <> [hx "swap-oob" "true" | oob]) $ do
-        sectionTitle "History"
+    div_ ([id_ "history", class_ "bg-white rounded-lg shadow p-3"] <> [hx "swap-oob" "true" | oob]) $ do
+        h2_ [class_ "text-base font-light text-gray-500 mb-2"] "History"
         when (null history) (p_ [class_ "text-sm text-gray-500"] "Nothing run yet.")
-        forM_ history $ \src ->
-            button_ [type_ "button", attr "data-expr" src, title_ src, class_ "history-item mono text-sm py-1 text-gray-700 hover:text-accent-600"] (toHtml src)
+        div_ [class_ "history-list"] $
+            forM_ history $ \src ->
+                button_ [type_ "button", attr "data-expr" src, title_ src, class_ "history-item mono text-sm py-1 text-gray-700 hover:text-accent-600"] (toHtml src)
 
 -- Learn ---------------------------------------------------------------------
 

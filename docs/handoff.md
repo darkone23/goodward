@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (443 test examples, 243 conformance checks), `grad` is
+proves all of it (455 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -28,6 +28,44 @@ Groups and joins** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## Readable multiline scripts and a console HUD (26 December)
+
+Two follow-ups from living in the console landed together:
+
+- **Multiline formatting in scripts (P15 first slice).** The parser already
+  treated newlines as whitespace, so `(\n (1 2 3);\n (4 5 6)\n)+10`
+  worked in the console and `goodward -e`; the script splitter was the gap.
+  `Array.Script.statements` now tracks unclosed `()`, `[]`, `{}` and
+  double-quoted strings (delimiters in strings ignored, escapes handled),
+  joining lines whatever their indentation while keeping blank/comment
+  handling and the first line number for diagnostics. ScriptSpec gained
+  statement and run tests for the exact example, nested delimiters,
+  brackets/escaped quotes in strings, skipped blank/comment lines, and
+  failure line numbers; ParseSpec pins the exact expression. Primer and
+  `docs/design.md` state the newline rule. Still wished: multiline check
+  files and lesson fields.
+- **The console as a HUD (U1 first slice).** `Web.Pages.consoleView` now
+  has a compact expression panel with share/download in its header, a
+  bounded `result-hud` whose `hud-body` scrolls internally (charts keep
+  their height, print un-bounds the result and hides the dock), and a
+  sticky side dock with **Examples / History / Glyphs / Words** tabs
+  (accessible roles, keyboard arrow/Home/End, one panel at a time).
+  Examples are one-at-a-time: subject `<select>`, previous/next with
+  disabled ends, count, and one active `data-expr` button showing its label
+  and source; the full catalogue rides as safe JSON in `#examples-data` and
+  `app.js` swaps the active entry, so clicking still fills and runs the
+  console. History stays out-of-band-swappable inside its tab. `Glossary`
+  tightened the Words panel; `app.css` adds the HUD/dock/bounded-scroll
+  rules and print handling. WebSpec pins the bounded HUD, four tab/tabpanel
+  roles with three initially hidden, one rendered example item plus the
+  catalogue data/picker controls, history OOB swap and the JS/CSS hooks.
+  A headless-browser review confirmed tab switching, subject stepping, and
+  running the selected example into a bounded result. `just verify` is
+  green at **455 tests** (243 conformance, 22 example, 17 Euler).
+- **Docs updated:** README, `docs/design.md`, `docs/teaching.md`,
+  `docs/wishlist.md`, `docs/roadmap.md` (P15/U1 sections), the Primer and
+  this handoff.
 
 ## Reading a chart and groups and joins (26 December)
 
@@ -128,7 +166,7 @@ start.
     `_progress`), next is the first open unsolved puzzle whose chapter's
     tables are present: start at `/learn/1`, then continue at `/learn/2`;
     with no playable next it opens the chapters.
-  - **Use it on a book / Books** — `2 books · 17 chapters`, opening the
+  - **Use it on a book / Books** — `2 books · 20 chapters`, opening the
     chapter map at `/books`.
 - **Reads existing state, pollutes nothing.** `/console` and `/start` load
   `_guide_progress`, `_progress` and the store's table names under the one
@@ -1026,6 +1064,10 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Readable multiline scripts and a console HUD (26 December).** P15:
+  script splitting is delimiter/string-aware so multiline expressions work
+  in `goodward run`; U1: the console has a bounded result HUD, tabbed side
+  dock and one-at-a-time example picker. Details above.
 - **Reading a chart and groups and joins (26 December).** P12: lesson 16
   teaches the chart grammar in seven frames with WebSpec checking every
   chart kind and axis name; lesson 17 teaches `group`, `select ... by` and
@@ -1561,6 +1603,12 @@ same few rules wearing different hats.
     chart (the six-wave example turning into a single line graph). Cancel
     the timer and bump the sequence on submit too — a run owns the result
     once it is asked for.
+24. **Newlines are whitespace to the parser but not to a line splitter.**
+    `goodward run` split an unindented closing `)+10` into its own statement
+    after joining only indented lines, refusing a formatting that the
+    parser itself accepted. A script splitter has to track open `()`, `[]`,
+    `{}` and quoted strings (with escapes) before deciding a line starts a
+    new statement; keep the first line number for diagnostics.
 
 ## The remaining work, in order
 
@@ -1587,7 +1635,10 @@ wishlist**). The short order:
 5. **P13 — Keep Explore light.** Measure `/explore`, then load experiment
    cards separately or group them instead of computing all nine per
    request under the lock.
-6. **Parked, named, with reasons:** seeded practice variations (P14) after
+6. **U1 / P15 follow-ups.** Further HUD passes (compact table toggles,
+   result focus modes, mobile dock polish) and multiline freedom in check
+   files and lesson fields; see `docs/roadmap.md` and `docs/wishlist.md`.
+7. **Parked, named, with reasons:** seeded practice variations (P14) after
    the room is easier to enter; the measured perf tail (C4/C5); wider d2l
    chapters; a complex value shape only after a second demand; derived
    puzzle chapters; accounts.
@@ -1618,7 +1669,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (443 examples, 243 conformance,
+  ~2 minutes with every book file in it (455 examples, 243 conformance,
   22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

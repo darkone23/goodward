@@ -318,9 +318,24 @@ spec = do
 
         it "keeps the examples on the page, outside the panel a result replaces" $ do
             r <- getHx "/console"
-            mapM_ (`has` r) ["id=\"examples\"", "Simulated auctions", "rand[7;500]"]
-            let (_, afterResult) = T.breakOn "id=\"result\"" (bodyOf r)
+            mapM_
+                (`has` r)
+                [ "id=\"examples\""
+                , "Simulated auctions"
+                , "rand[7;500]"
+                , "id=\"examples-data\""
+                , "id=\"example-group\""
+                , "id=\"example-run\""
+                , "data-example-step=\"-1\""
+                , "data-example-step=\"1\""
+                ]
+            let body = bodyOf r
+                (_, afterResult) = T.breakOn "id=\"result\"" body
                 resultPanel = T.take 400 afterResult
+            -- only the active example is a runnable button; the rest of the
+            -- catalogue rides along as data for the picker and arrow buttons
+            liftIO $ T.count "class=\"example-item" body `shouldBe` 1
+            has "data-expr=\"1+til 10\"" r
             -- the examples stay outside the panel a result replaces; the
             -- fresh page's first-step invitation lives there by design, and
             -- a run replaces it
@@ -328,9 +343,70 @@ spec = do
             has "Ciphers" r
             has "Harmony" r
             -- the examples sit in the side column, ahead of the history, so a long result cannot push them away
-            let (beforeHistory, _) = T.breakOn "id=\"history\"" (bodyOf r)
+            let (beforeHistory, _) = T.breakOn "id=\"history\"" body
             liftIO (beforeHistory `shouldSatisfy` T.isInfixOf "id=\"examples\"")
             liftIO (afterResult `shouldSatisfy` T.isInfixOf "id=\"examples\"")
+
+        it "offers the whole example catalogue in the subject picker as data" $ do
+            r <- getHx "/console"
+            let body = bodyOf r
+            liftIO $ T.count "<option" body `shouldBe` length examples
+            mapM_ (`has` r) [group | (group, _) <- examples]
+
+        it "keeps the result in a bounded HUD with tabbed side panels" $ do
+            r <- getHx "/console"
+            mapM_
+                (`has` r)
+                [ "class=\"result-hud\""
+                , "id=\"result\""
+                , "class=\"hud-body\""
+                , "class=\"side-dock\""
+                , "role=\"tablist\""
+                , "role=\"tab\""
+                , "role=\"tabpanel\""
+                , "id=\"panel-examples\""
+                , "id=\"panel-history\""
+                , "id=\"panel-glyphs\""
+                , "id=\"panel-words\""
+                , "aria-selected=\"true\""
+                , "aria-selected=\"false\""
+                ]
+            let body = bodyOf r
+            liftIO $ T.count "role=\"tab\"" body `shouldBe` 4
+            liftIO $ T.count "role=\"tabpanel\"" body `shouldBe` 4
+            liftIO $ T.count "hidden=\"hidden\"" body `shouldBe` 3
+            js <- get "/assets/app.js"
+            mapM_
+                (`has` js)
+                [ "selectDockTab"
+                , "data-dock-tab"
+                , "panel.hidden = panel.id !== 'panel-' + name"
+                , "selectDockTab(tabs[next])"
+                , "showExample"
+                , "exampleCatalogue"
+                , "examples-data"
+                , "data-example-step"
+                , "run.dataset.expr = src"
+                , "button.disabled = step < 0 ? at === 0 : at >= entries.length - 1"
+                ]
+            css <- get "/assets/app.css"
+            mapM_
+                (`has` css)
+                [ ".result-hud"
+                , ".hud-body"
+                , "max-height: clamp"
+                , ".side-dock"
+                , ".dock-tabs"
+                , ".dock-panel[hidden]"
+                , ".example-active"
+                , ".history-list"
+                ]
+
+        it "keeps the history panel swappable out of band inside the dock" $ do
+            r <- eval' "1+1"
+            mapM_ (`has` r) ["id=\"history\"", "hx-swap-oob=\"true\"", "class=\"history-list\""]
+            h <- getHx "/console"
+            mapM_ (`has` h) ["id=\"panel-history\"", "hidden=\"hidden\""]
 
         it "runs several lines as a script, defining names and then using them" $
             eval' "sq: {x*x}\ncube: {[n] n*sq n}\ncube 3" >>= has ">27<"

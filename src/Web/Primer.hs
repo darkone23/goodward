@@ -113,7 +113,7 @@ primerSections =
             , ex "3.5 -1" "3.5 -1"
             , ex "3.5-1" "2.5"
             ]
-        , PNote "An atom is one value and a vector is several: `1` is an atom, `,1` a one-item vector. Most arithmetic accepts an atom wherever a vector is expected, but `~` (match) compares shape too — so `1~(,1)` is `0b`."
+        , PNote "An atom is one value and a vector is several: `1` is an atom, `,1` a one-item vector. Most arithmetic accepts an atom wherever a vector is expected, but `~` (match) compares shape too — so `1~(,1)` is `0b`. Newlines count as spaces inside an expression: a vector, list or call can be spread over several lines while its parentheses, brackets or braces are open."
         , PNote "Spacing around a minus follows q's rule: a minus immediately before digits is part of a negative number, except directly after a name, a constant, `)` or `]` with no space, where it subtracts. So `3.5 -1` is two numbers, `x -1` applies `x` to `-1`, and `3.5-1`, `x-1`, `x - 1`, `(1+2)- 1` subtract. `- 5` is negate five (the same value as `-5`). There is no signed positive number: `+5` and `+ 5` are both an error because `+` alone has no meaning."
         ]
     , PrimerSection

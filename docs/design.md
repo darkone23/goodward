@@ -94,7 +94,11 @@ after a name, constant, `)` or `]` (then it subtracts) — so `3.5 -1` is a
 list and `x -1` applies `x` to `-1`, while `x-1`, `x - 1` and
 `(a+b)- 1` subtract. The canonical examples are pinned in `ParseSpec`,
 `EvalSpec` and `spec/conformance.txt`; the parser has no signed positive
-literal and `+` has no monadic meaning, also as in q.
+literal and `+` has no monadic meaning, also as in q. Any whitespace,
+including newlines, is a separator inside an expression, so a list or call
+can be spread over several lines in parentheses or brackets. Scripts split
+statements one to a line, continuing a statement when a line is indented or
+while `()`, `[]`, `{}` or a double-quoted string is left open.
 
 Evaluation is right to left, and no verb binds tighter than another:
 `2*3+4` is 14.
@@ -312,12 +316,19 @@ One chassis with three views, switched by htmx with `hx-push-url`:
 - **Console.** Expression input; the result is a server-rendered fragment: a
   table for tables and dictionaries, a line of values for vectors, and a
   small ECharts line or bar under numeric vectors and two-column results.
-  Each result carries its elapsed time. History is clickable to re-run.
-  While the console is being typed it answers on its own, against a session
-  a preview cannot change; a run cancels any pending or in-flight preview
-  so an older answer cannot replace it; the numbers of the line sit under
-  the result as chips a hand can drag; and the steps of an evaluation can
-  be played, one application at a time.
+  Each result carries its elapsed time. The result lives in a bounded HUD
+  panel (`result-hud` / `hud-body`) that scrolls internally, so a long table
+  or chart does not stretch the page; the side column is a compact sticky
+  dock with **Examples**, **History**, **Glyphs** and **Words** tabs, one
+  panel visible at a time. Examples are presented one subject and one
+  example at a time (subject picker, previous/next, active `data-expr`
+  button; the rest of the catalogue rides as JSON), while History stays
+  out-of-band-swappable and clickable to re-run. While the console is being
+  typed it answers on its own, against a session a preview cannot change; a
+  run cancels any pending or in-flight preview so an older answer cannot
+  replace it; the numbers of the line sit under the result as chips a hand
+  can drag; and the steps of an evaluation can be played, one application at
+  a time.
 - **Quick start.** One program (a day's bidding report) taken apart a line
   at a time, written for a reader who has not programmed and does not know
   what an ad auction is. Every piece is a link that opens it in the console

@@ -286,14 +286,21 @@ A function of one argument under `/` is repeated, as in k and q:
 square root of 2). With `\` every value along the way is kept.
 `?[test;a;b]` chooses between two values item by item.
 
-Several lines typed into the web console run as a script, all or nothing.
+Several lines typed into the web console run as a script, all or nothing;
+newlines are whitespace inside an expression, and a script statement
+continues across lines while its parentheses, brackets or braces are open
+(or when the next line is indented).
 Under each result, **Steps** lists every application the expression made,
 right to left, with its value and the rule that fired; clicking a step
 marks the matching part of the source and playing walks the highlights and
 values; at the prompt, `\s expr` lists the steps.
-Beside the result, the side column keeps the examples, the history, the
-glyph table and **Words** — every word and glyph of the language, one line
-each with a runnable example, filtered as you type. A fresh console offers
+Beside the result, a compact tabbed dock keeps **Examples**, **History**,
+**Glyphs** and **Words** — one panel at a time. Examples are a one-at-a-time
+picker: choose a subject, step through its examples with the arrows, and
+click the active example to fill and run it in the console; the result sits
+in a bounded HUD panel that scrolls internally instead of stretching the
+page. Words lists every word and glyph of the language, one line each with
+a runnable example, filtered as you type. A fresh console offers
 its first steps one click away, then a calm room's map with three ways in —
 learn the language (Guide), practise (Learn), use it on a book (Books) —
 each with its promise, current progress and next step; Quick start opens

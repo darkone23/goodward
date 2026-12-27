@@ -49,6 +49,94 @@ document.addEventListener('click', (e) => {
   if (item.dataset.run !== 'no') input.form.requestSubmit();
 });
 
+// ---- Console side dock: one panel at a time --------------------------------
+function selectDockTab(tab) {
+  const dock = tab.closest('.side-dock');
+  if (!dock) return;
+  const name = tab.dataset.dockTab;
+  dock.querySelectorAll('[role="tab"]').forEach((t) => {
+    const on = t === tab;
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+    t.tabIndex = on ? 0 : -1;
+  });
+  dock.querySelectorAll('[role="tabpanel"]').forEach((panel) => {
+    panel.hidden = panel.id !== 'panel-' + name;
+  });
+}
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest('[data-dock-tab]');
+  if (tab) selectDockTab(tab);
+});
+document.addEventListener('keydown', (e) => {
+  const tab = e.target.closest('[data-dock-tab]');
+  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const tabs = Array.from(tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
+  const at = tabs.indexOf(tab);
+  if (at < 0) return;
+  let next = at;
+  if (e.key === 'ArrowLeft') next = (at - 1 + tabs.length) % tabs.length;
+  else if (e.key === 'ArrowRight') next = (at + 1) % tabs.length;
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = tabs.length - 1;
+  e.preventDefault();
+  selectDockTab(tabs[next]);
+  tabs[next].focus();
+});
+
+// ---- Console examples: one subject and one example at a time --------------
+function exampleCatalogue() {
+  const node = document.getElementById('examples-data');
+  if (!node) return null;
+  try {
+    return JSON.parse(node.textContent);
+  } catch (err) {
+    return null;
+  }
+}
+function showExample(box, group, index) {
+  const catalogue = exampleCatalogue();
+  if (!catalogue || !catalogue[group]) return;
+  const [name, entries] = catalogue[group];
+  if (!entries.length) return;
+  const at = Math.max(0, Math.min(entries.length - 1, index));
+  const [label, src] = entries[at];
+  box.dataset.exampleGroup = String(group);
+  box.dataset.exampleIndex = String(at);
+  const picker = box.querySelector('.example-group');
+  if (picker && picker.value !== String(group)) picker.value = String(group);
+  const run = box.querySelector('#example-run');
+  if (run) {
+    run.dataset.expr = src;
+    run.title = src;
+    run.setAttribute('aria-label', 'Run example: ' + label);
+    const labelNode = run.querySelector('.example-label');
+    const codeNode = run.querySelector('.example-code');
+    if (labelNode) labelNode.textContent = label;
+    if (codeNode) codeNode.textContent = src;
+  }
+  const count = box.querySelector('[data-example-count]');
+  if (count) count.textContent = (at + 1) + ' / ' + entries.length;
+  const groupLabel = box.querySelector('[data-example-group-label]');
+  if (groupLabel) groupLabel.textContent = name;
+  box.querySelectorAll('[data-example-step]').forEach((button) => {
+    const step = Number(button.dataset.exampleStep);
+    button.disabled = step < 0 ? at === 0 : at >= entries.length - 1;
+  });
+}
+document.addEventListener('change', (e) => {
+  const picker = e.target.closest('.example-group');
+  if (!picker) return;
+  const box = picker.closest('#examples');
+  if (box) showExample(box, Number(picker.value), 0);
+});
+document.addEventListener('click', (e) => {
+  const step = e.target.closest('[data-example-step]');
+  if (!step) return;
+  const box = step.closest('#examples');
+  if (!box) return;
+  showExample(box, Number(box.dataset.exampleGroup || 0), Number(box.dataset.exampleIndex || 0) + Number(step.dataset.exampleStep || 0));
+});
+
 // The word panel beside the console: typing in its filter hides the words
 // that do not match, by name, kind, meaning or example.
 document.addEventListener('input', (e) => {

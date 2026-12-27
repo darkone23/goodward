@@ -116,10 +116,14 @@ starts — `2*3+4`, `1 2 3+10` — and beneath them the room's map: three ways
 in (learn the language through the Guide, practise through Learn, use it on
 a book through Books), each with its one-line promise, current progress
 from the progress tables, and a next step. Quick start opens with the same
-map, and it all goes quiet in the console once something has run. A line
-worth keeping can be copied as a link that reopens the console with it, or
-downloaded as a script file, one statement a line, ready for `goodward
-run`.
+map, and it all goes quiet in the console once something has run. The
+console is a compact HUD: the result scrolls inside a bounded panel, and
+the side column is a tabbed dock (Examples, History, Glyphs, Words) with
+one example shown at a time — choose a subject and step through it with the
+arrows. A line worth keeping can be copied as a link that reopens the
+console with it, or downloaded as a script file, one statement a line,
+ready for `goodward run`; newlines are whitespace inside an expression, and
+statements continue while delimiters are open or the next line is indented.
 
 **On paper.** The prose pages — Quick start, Guide, Books, Primer,
 Recursion — print without the chrome: the print stylesheet keeps the text

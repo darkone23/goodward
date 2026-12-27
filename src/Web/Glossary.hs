@@ -185,9 +185,9 @@ word, each with a line that runs in the console when clicked.
 -}
 wordPanel :: Html ()
 wordPanel =
-    div_ [id_ "words", class_ "mt-6"] $
-        div_ [class_ "bg-white rounded-lg shadow p-4"] $ do
-            h2_ [class_ "text-lg font-light text-gray-500 mb-3"] "Words"
+    div_ [id_ "words"] $
+        div_ [class_ "bg-white rounded-lg shadow p-3"] $ do
+            h2_ [class_ "text-base font-light text-gray-500 mb-2"] "Words"
             p_ [class_ "text-xs text-gray-500"] "Every word and glyph, one line each. Type to filter; click a line to run it here."
             input_
                 [ type_ "search"

@@ -47,6 +47,18 @@ spec = do
             statements "x: 1 2 3\n\n/ a comment\nsum x\n" `shouldBe` [(1, "x: 1 2 3"), (4, "sum x")]
         it "joins an indented line on to the statement above it" $
             statements "select sum size\n  by sym\n  from t\ncount t" `shouldBe` [(1, "select sum size by sym from t"), (4, "count t")]
+        it "continues a statement with an unclosed delimiter over unindented lines" $
+            statements "(\n (1 2 3);\n (4 5 6)\n)+10\nx: 1"
+                `shouldBe` [(1, "( (1 2 3); (4 5 6)\n)+10"), (5, "x: 1")]
+        it "handles nested parentheses, brackets and braces across lines" $
+            statements "f: {\n[a;b]\na+(\nb\n)\n}\nf[1;2]"
+                `shouldBe` [(1, "f: {\n[a;b]\na+(\nb\n)\n}"), (7, "f[1;2]")]
+        it "ignores delimiters and escaped quotes inside strings" $
+            statements "x: \"([{\"\ny: \"a\\\"(\"\nz: 1"
+                `shouldBe` [(1, "x: \"([{\""), (2, "y: \"a\\\"(\""), (3, "z: 1")]
+        it "skips blank and comment lines inside an open delimiter" $
+            statements "(\n\n/ a note\n1+2\n)\nx: 3"
+                `shouldBe` [(1, "(\n1+2\n)"), (6, "x: 3")]
 
     describe "runScript" $ do
         it "prints what each statement gives, except a definition" $ do
@@ -67,6 +79,24 @@ spec = do
             r <- runScript store baseEnv "x: 1\n\nx+nosuch\nx+1"
             case r of
                 Left (line, e) -> (line, errKind e) `shouldBe` (3, NameErr)
+                Right _ -> expectationFailure "should have failed"
+        it "runs a multiline expression closed by an unindented line" $ do
+            store <- sampleStore
+            r <- runScript store baseEnv "(\n (1 2 3);\n (4 5 6)\n)+10\n"
+            fmap fst r `shouldBe` Right ["(11 12 13;14 15 16)"]
+        it "runs a multiline definition with nested delimiters" $ do
+            store <- sampleStore
+            r <- runScript store baseEnv "f: {\n[a;b]\na+(\nb*2\n)\n}\nf[1;3]\n"
+            fmap fst r `shouldBe` Right ["7"]
+        it "ignores brackets and escaped quotes inside strings" $ do
+            store <- sampleStore
+            r <- runScript store baseEnv "x: \"a\\\"([{\"\nx\n"
+            fmap fst r `shouldBe` Right ["a\"([{"]
+        it "keeps the line number after a multiline statement" $ do
+            store <- sampleStore
+            r <- runScript store baseEnv "(\n1+\n2\n)\nmissing\n"
+            case r of
+                Left (line, e) -> (line, errKind e) `shouldBe` (5, NameErr)
                 Right _ -> expectationFailure "should have failed"
 
     describe "the conformance file" $ do

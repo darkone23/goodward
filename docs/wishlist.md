@@ -187,6 +187,51 @@ fresh pair of eyes**.
   where they are. *Why:* the handoff is now longer than the beginner
   material. *Checks:* every fact in the state links to its detailed record.
 
+## Fresh from using the console (26 December)
+
+Two wishes raised while actually living in the room:
+
+- **Readable formatting, newlines included (P15 — scripts landed 26 December).**
+  The parser already treats newlines and any whitespace as separators, so
+  ```
+  (
+   (1 2 3);
+   (4 5 6)
+  )+10
+  ```
+  runs in the console and `goodward -e`. The script splitter was the gap:
+  it continued indented lines but split an unindented closing line into a
+  new statement. `Array.Script.statements` now tracks unclosed `()`, `[]`,
+  `{}` and double-quoted strings, joining the lines of a multiline
+  expression whatever their indentation (delimiters inside strings are
+  ignored, blank/comment lines inside the open delimiter are skipped, and
+  diagnostics keep the statement's first line). *Still wished:* the same
+  freedom in line-oriented check files (companion files,
+  `spec/conformance.txt`) and lesson fields (`open:`, `want:`, `answer:`),
+  so a long expression can be wrapped there too; today each is one line.
+  *Checks:* the exact example, nested and quoted delimiters, and failure
+  line numbers in ScriptSpec; parseExpr pinned for newlines in ParseSpec;
+  check/lesson formats when extended; `just verify` stays green.
+- **The console as a HUD, with examples one at a time (U1 — first slice
+  landed 26 December).** The owner's direction after using the console:
+  stop letting result data flow over a huge HTML page, make the examples a
+  focused one-at-a-time experience, and move toward a compact console/HUD
+  system. The first slice is in: the console form is a compact panel, the
+  result sits in a bounded `.result-hud` whose `.hud-body` scrolls
+  internally (charts keep their heights), and the side column is a sticky
+  tabbed dock — **Examples / History / Glyphs / Words** — with one panel at
+  a time. The Examples panel picks a subject, steps previous/next through
+  one active example (`data-expr` still fills and runs the console), and
+  keeps the full catalogue as JSON; history stays out-of-band-swappable
+  inside its tab. *Still wished:* further HUD passes — compact table
+  views/toggles, tighter result density, per-result focus modes, mobile
+  dock refinement — without growing the page. *Why:* a console should keep
+  the question and answer in view together; a wall of full-height tables
+  and every example group at once made the room feel like a document
+  instead of an instrument. *Checks:* WebSpec pins the bounded HUD, four
+  tabs and one active example/picker; every example still runs; htmx
+  preview, charts, steps, scrubs and session isolation stay intact.
+
 ## Suggested order
 
 The first iteration's suggested order — all four landed — was:

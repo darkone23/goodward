@@ -33,6 +33,16 @@ spec = do
         "1 2 3" `parses` ELit (VVec (CInt (U.fromList [1, 2, 3])))
     it "any whitespace separates the items of a literal vector" $
         "1\t2\t3" `parses` ELit (VVec (CInt (U.fromList [1, 2, 3])))
+    it "newlines are whitespace inside a parenthesized expression" $
+        "(\n (1 2 3);\n (4 5 6)\n)+10"
+            `parses` EDyad
+                ( EVecLit
+                    [ ELit (VVec (CInt (U.fromList [1, 2, 3])))
+                    , ELit (VVec (CInt (U.fromList [4, 5, 6])))
+                    ]
+                )
+                (v "+")
+                (lit 10)
     it "a verb first is monadic" $
         "#1 2 3" `parses` EMonad (v "#") (ELit (VVec (CInt (U.fromList [1, 2, 3]))))
     it "a verb under an adverb" $

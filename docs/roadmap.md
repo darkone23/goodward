@@ -7,7 +7,7 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (443 tests, 243 conformance
+mode. The tree is green under `just verify` (455 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 latest landing commit is clean.
 
@@ -151,6 +151,49 @@ syntax before a second demand; no new top-level pages for this iteration —
 the room's map is the orientation; no new chart kinds — the existing ones
 are now taught in lesson 16; no accounts; no generated-practice machine
 yet — P14 stays parked even though the bridge lesson now exists.
+
+## From using the console (26 December)
+
+### P15. Readable formatting, multiline included (scripts landed 26 December)
+
+The parser already treats newlines as whitespace, so spread-out expressions
+such as `(\n (1 2 3);\n (4 5 6)\n)+10` run in the console and
+`goodward -e`; `ParseSpec` now pins that exact shape. The script splitter
+was the gap: `Array.Script.statements` continued indented lines but split
+an unindented closing line into a new statement. It now tracks unclosed
+`()`, `[]`, `{}` and double-quoted strings (ignoring delimiters in strings
+and escaped quotes), joining lines wherever indentation puts them while
+keeping the statement's first line for diagnostics; blank and comment lines
+inside an open delimiter are skipped. ScriptSpec adds statement and run
+cases (the exact example, nested delimiters, quoted brackets, skipped
+blank/comment lines and failure line numbers). Still wished: the same
+multiline freedom in line-oriented check files and one-line lesson fields
+(`open:`, `want:`, `answer:`). *Checks:* exact formatting, nested/quoted
+delimiters, and
+`RunScript` output/line numbers; Primer and design note the rule.
+
+### U1. The console as a HUD, examples one at a time (first slice landed 26 December)
+
+`Web.Pages.consoleView` now reads as a compact instrument rather than a
+long document: the form is a dense panel, the result is a bounded
+`.result-hud` whose `.hud-body` scrolls internally (charts keep their
+height, print un-bounds the result and hides the side dock), and the side
+column is a sticky tabbed dock — Examples, History, Glyphs, Words — with
+one panel visible and keyboard-navigable tabs (arrow/Home/End). Examples
+are a one-at-a-time picker: a subject `<select>`, previous/next buttons
+with disabled ends, a count, and one active `data-expr` button showing its
+label and source; the full catalogue rides in a safe JSON script and
+`app.js` swaps the active example in place, so clicking still fills and
+runs the console exactly as before. History stays out-of-band-swappable
+inside its hidden tab. WebSpec pins the bounded HUD, four tabs/tabpanels,
+three initially hidden panels, the single rendered example item and
+catalogue data, the picker controls, history OOB swap and the JS/CSS hooks;
+Playwright review confirmed the dock switching and example stepping/run.
+Original wish/wider direction: stop the data flowing over a huge page; a
+compact console/HUD system with bounded results, dense panels, and examples
+one at a time. *Next HUD passes:* compact table toggles/density, result
+focus modes, mobile dock polish. *Checks:* every example still runs; htmx
+preview, charts, steps, scrubs and session isolation stay intact.
 
 ## The computation program
 
@@ -351,7 +394,7 @@ promise, progress and a next step: **Learn the language / Guide** (`0 of
 91 checked`, the first unsolved checkable frame, start or pick up), **Practise
 / Learn** (`0 of 51 solved`, the first open unsolved puzzle whose chapter's
 tables are present, start or continue, with an open-the-chapters
-fallback), and **Use it on a book / Books** (2 books · 17 chapters, open
+fallback), and **Use it on a book / Books** (2 books · 20 chapters, open
 the chapter map). `/console` and `/start` read `_progress`,
 `_guide_progress` and the store's table names under the session lock; they
 do not touch the console's environment or history. The nav is deliberately
@@ -594,7 +637,9 @@ companion file, the two new ones included.
   Groups and joins); or C2 (complex numbers by pairs, including Boas
   chapter 1).
 - **Want the console's deepest surface to teach more:** W15 (steps that
-  explain themselves).
+  explain themselves); or U1 for the next HUD pass.
+- **Want formatting/authoring comfort:** P15 (multiline expressions in
+  check files and lesson fields remain).
 - **Want the tail:** C4/C5, measured first.
 
 ## Ground rules (unchanged)

@@ -26,18 +26,60 @@ import Data.Vector.Unboxed qualified as U
 
 {- | Split a script into statements, each with the line it starts on. One
 statement a line; a line that starts with white space continues the one
-above; blank lines and lines starting with @/ @ are skipped.
+above, and a statement with an unclosed delimiter (or string) continues
+across following lines whatever their indentation. Delimiters inside
+double-quoted strings are ignored. Blank lines and lines starting with @/ @
+are skipped.
 -}
 statements :: Text -> [(Int, Text)]
-statements = reverse . foldl step [] . zip [1 ..] . T.lines
+statements = joinDelimited . reverse . foldl group [] . zip [1 ..] . T.lines
   where
-    step acc (n, line)
+    group acc (n, line)
         | T.null (T.strip line) = acc
         | isComment line = acc
         | startsIndented line, ((m, prev) : rest) <- acc = (m, prev <> " " <> T.strip line) : rest
         | otherwise = (n, T.strip line) : acc
     startsIndented line = maybe False (isSpace . fst) (T.uncons line)
     isComment line = let s = T.stripStart line in s == "/" || "/ " `T.isPrefixOf` s
+    joinDelimited = reverse . go [] Nothing
+      where
+        go done Nothing [] = done
+        go done (Just (start, src, _)) [] = (start, src) : done
+        go done Nothing ((n, line) : rest) =
+            let st = scanLine emptyScan line
+             in if openScan st
+                    then go done (Just (n, line, st)) rest
+                    else go ((n, line) : done) Nothing rest
+        go done (Just (start, src, st)) ((_, line) : rest) =
+            let src' = src <> "\n" <> line
+                st' = scanLine st line
+             in if openScan st'
+                    then go done (Just (start, src', st')) rest
+                    else go ((start, src') : done) Nothing rest
+
+-- | Delimiter nesting depth, whether inside a string, and whether an escape is pending.
+type Scan = (Int, Bool, Bool)
+
+emptyScan :: Scan
+emptyScan = (0, False, False)
+
+-- | Whether a statement still has a delimiter or string open.
+openScan :: Scan -> Bool
+openScan (depth, inString, _) = depth > 0 || inString
+
+-- | Update the scan state with one line, ignoring delimiters inside strings.
+scanLine :: Scan -> Text -> Scan
+scanLine = T.foldl' step
+  where
+    step (depth, inString, escaped) c
+        | inString, escaped = (depth, True, False)
+        | inString, c == '\\' = (depth, True, True)
+        | inString, c == '"' = (depth, False, False)
+        | inString = (depth, True, False)
+        | c == '"' = (depth, True, False)
+        | c `elem` ("([{" :: String) = (depth + 1, False, False)
+        | c `elem` (")]}" :: String) = (max 0 (depth - 1), False, False)
+        | otherwise = (depth, False, False)
 
 {- | Run one statement. A definition (@name: …@) prints nothing; anything
 else gives its value.
