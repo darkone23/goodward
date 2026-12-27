@@ -392,6 +392,18 @@ lessonSources =
             Left why -> error ("examples/guide/the-loss.txt is not valid UTF-8: " <> show why)
             Right t -> t
         )
+    ,
+        ( "reading-a-chart.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/reading-a-chart.txt") of
+            Left why -> error ("examples/guide/reading-a-chart.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
+    ,
+        ( "groups-and-joins.txt"
+        , case TE.decodeUtf8' $(embedFile "examples/guide/groups-and-joins.txt") of
+            Left why -> error ("examples/guide/groups-and-joins.txt is not valid UTF-8: " <> show why)
+            Right t -> t
+        )
     ]
 
 {- | Every file's lessons, parsed once. A malformed file stops the program

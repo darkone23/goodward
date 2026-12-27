@@ -118,9 +118,9 @@ dispatch =
                 Right text -> do
                     -- a lesson is checked against a store of its own, never the data file;
                     -- DuckDB `:memory:` is file-capable for `load`, and a lesson may query
-                    -- the stored `sequences` table
+                    -- the sample tables (trades, syms, auctions, sequences)
                     h <- openStore ":memory:"
-                    summary <- (ensureSequencesData h >> checkLessons (duckStore h) file text) `finally` closeStore h
+                    summary <- (ensureSampleData h >> checkLessons (duckStore h) file text) `finally` closeStore h
                     mapM_ (TIO.putStrLn . renderLessonFailure) (lsFailures summary)
                     if null (lsFailures summary)
                         then do

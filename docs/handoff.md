@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (441 test examples, 243 conformance checks), `grad` is
+proves all of it (443 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -19,14 +19,46 @@ progress and a next step, `/explore` is a microworld — nine experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
 language met on purpose as Guide lesson 6, the Guide now remembers
-which frames have said yes, and the Guide's lesson library is fifteen deep —
+which frames have said yes, and the Guide's lesson library is seventeen deep —
 all written as text files, from A series of integers through Derivatives,
 hand and machine, Build sin from nothing, Your own data, The sequel to A
 series of integers, Complex numbers, by pairs, Escape time, a set drawn by
-a function, and The loss, beside The Little Learner** — and the remaining work is
+a function, The loss, beside The Little Learner, Reading a chart, and
+Groups and joins** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## Reading a chart and groups and joins (26 December)
+
+P12, the fourth item of the third-iteration order, landed as two new
+checked Guide lessons:
+
+- **Lesson 16, Reading a chart** (`examples/guide/reading-a-chart.txt`,
+  7 frames): a vector's `index`/`value` axes; a labelled table's `day`/
+  `sales` bars starting at zero; a line crossing zero with its dashed zero
+  guide; a descent path with one unit and marked start and end (task from
+  10 steps to 40); a turtle square (task from a triangle); a 2x3 grid with
+  square zero-labelled cells and a 1-to-6 colour scale; and three stacked
+  waves (task from 2 harmonics). WebSpec checks every frame's answer and
+  the chart kinds and axis names each frame claims.
+- **Lesson 17, Groups and joins** (`examples/guide/groups-and-joins.txt`,
+  6 frames): `group`/`count'group` on a vector; `select ... by` counting
+  `syms` by sector; one day of `auctions` filtered then grouped with named
+  `wins` and `n` aggregates; `lj` adding `sector` to ALFA `trades`; all 20
+  `syms` left-joined to a two-row summary so 18 `sold` cells are null; and
+  a mayfail task where `trades` without `sector` fails, then `lj syms`
+  makes the five sector totals.
+- **The author's tool seeds the sample tables.** `goodward lesson` now
+  calls `ensureSampleData` on its in-memory store (not just
+  `ensureSequencesData`), so lesson files can query `trades`, `syms`,
+  `auctions` and `sequences`; ScriptSpec checks both new files through
+  `checkLessons` and keeps a sequences-only check. WebSpec pins 17 lessons
+  and the 7/6 frame counts and titles, the room's map now reads `0 of 91
+  checked` (was 78), and the Guide holds 101 frames. `just verify` is green
+  at **443 tests** (243 conformance, 22 example, 17 Euler).
+- **Docs updated:** README, `docs/teaching.md`, `docs/roadmap.md` (P12
+  section and item marked landed), `docs/wishlist.md`, this handoff.
 
 ## A run takes over from a preview (26 December)
 
@@ -72,10 +104,10 @@ reader section.
   sheet names the companion section; WebSpec resolves every shipped
   lesson's companion field through `companionSectionFor`, finds the link
   on the frame page and follows it to 200.
-- **Counts and checks.** The Guide is 15 lessons and 88 frames (78
-  checkable); WebSpec pins lesson 15's 6 frames and title, ScriptSpec
+- **Counts and checks.** The Guide is 15 lessons and 88 frames at this landing (now 17 and 101, 91
+  checkable after P12); WebSpec pins lesson 15's 6 frames and title, ScriptSpec
   checks the file through `checkLessons`, and the room's map now reads
-  `0 of 78 checked` (was 72). `just verify` is green at **440 tests** (243
+  `0 of 91 checked` (was 72). `just verify` is green at **440 tests** (243
   conformance, 22 example, 17 Euler).
 - **Docs updated:** README, `docs/teaching.md`, `docs/roadmap.md` (P11
   section and item marked landed), `docs/wishlist.md`, this handoff.
@@ -88,7 +120,7 @@ start.
 
 - **Three ways in.** `Web.Pages.waysIn` renders the map with a one-line
   promise, progress and a next step for each route:
-  - **Learn the language / Guide** — `0 of 78 checked` (solved checkable
+  - **Learn the language / Guide** — `0 of 91 checked` (solved checkable
     frames from `_guide_progress`), next is the first unsolved checkable
     frame via `firstUnsolved`: start at `/guide/1/1`, then e.g. pick up at
     `/guide/1/2`; when all are checked it points back to `/guide`.
@@ -105,10 +137,10 @@ start.
 - **Nav left as it is.** The nine nav items stay ungrouped; the map is the
   orientation on the two surfaces where a newcomer lands.
 - **Checks.** Four new WebSpec examples: a fresh console carries the map
-  with the three routes, counts (`0 of 78 checked`, `0 of 51 solved`), next
+  with the three routes, counts (`0 of 91 checked`, `0 of 51 solved`), next
   links and follows `/guide/1/1`, `/learn/1`, `/books` (all 200); Quick
   start shows the same map; after solving Guide frame 1/1 and puzzle 1 the
-  counts become `1 of 78` and `1 of 51` and the next links point at
+  counts become `1 of 91` and `1 of 51` and the next links point at
   `/guide/1/2` and `/learn/2` (followed to 200); a console session
   (`keepme: 4321`) survives visits to `/start` and `/console`.
   `just verify` is green at **439 tests** (243 conformance, 22 example, 17
@@ -197,7 +229,7 @@ value shape or new syntax:
   `boas.txt` chapter 1 stays parked with it.
 - **P9 — Escape time.** Lesson 14 is the escape-time lesson the roadmap
   listed as waiting on C2's pairs experiment; it landed together with it.
-  The startup uniqueness guard holds 15 lessons and 88 frames now; WebSpec
+  The startup uniqueness guard holds 17 lessons and 101 frames now; WebSpec
   pins titles and counts (6 and 5) and checks that the picture frame is a
   heat grid; `docs/roadmap.md` marks P9 and C2 phase 1 landed.
 - **P3 follow-up — the data companions in the reader.** `softmax-fashion.txt`
@@ -437,11 +469,11 @@ frames:
   at 118 steps). Queries against `sequences` are used where they carry the
   table's own seeded values.
 - **The prerequisite.** `goodward lesson` already opened a DuckDB
-  `:memory:` store — file-capable for `load` — and now seeds the `sequences`
-  table first via `Array.Sample.ensureSequencesData`, so the new lessons pass
-  both `goodward lesson FILE` and the every-frame WebSpec loop on `sampleApp`
-  (which has the sample tables). The CSV fixture is listed in
-  `extra-source-files`.
+  `:memory:` store — file-capable for `load` — and now seeds the sample
+  tables first via `Array.Sample.ensureSampleData`, so lessons can query
+  `trades`, `syms`, `auctions` and `sequences` and pass both
+  `goodward lesson FILE` and the every-frame WebSpec loop on `sampleApp`.
+  The CSV fixture is listed in `extra-source-files`.
   WebSpec pins twelve lessons, the two new titles and their frame counts (6
   and 9); ScriptSpec checks both shipped files through `checkLessons` on a
   file-capable store, one over DuckDB `:memory:` with `load` and one with
@@ -994,6 +1026,11 @@ The test suite is 366 examples; `just verify` is green.
 
 ## What landed most recently (all verified by `just verify`)
 
+- **Reading a chart and groups and joins (26 December).** P12: lesson 16
+  teaches the chart grammar in seven frames with WebSpec checking every
+  chart kind and axis name; lesson 17 teaches `group`, `select ... by` and
+  `lj` on the sample tables in six frames; `goodward lesson` now seeds the
+  sample tables. Details above.
 - **A run takes over from a preview (26 December).** A pending or in-flight
   console preview could land after a run and replace its answer; a
   capture-phase submit listener now clears the preview timer and bumps the
@@ -1541,8 +1578,9 @@ wishlist**). The short order:
 2. **P11 — One book chapter walked as Guide frames (landed 26 December).**
    Lesson 15, **The loss, beside The Little Learner**, with a `companion:`
    link to `learner.txt §3`; see the section above.
-3. **P12 — Reading a chart; groups and joins.** The two visible gaps in the
-   lesson library; both are small checked files.
+3. **P12 — Reading a chart; groups and joins (landed 26 December).**
+   Lessons 16 and 17; `goodward lesson` seeds the sample tables; see the
+   section above.
 4. **T1 — Work without the network.** Embed or fall back from the five CDN
    assets so the console and charts still work offline/tailnet; at minimum
    say so.
@@ -1580,7 +1618,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (441 examples, 243 conformance,
+  ~2 minutes with every book file in it (443 examples, 243 conformance,
   22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

@@ -45,11 +45,12 @@ The project's habits apply to anything built from this list:
 - **Primer and Recursion guide** (`/primer`, `/recursion`): the grammar and
   corner cases, and the SICP/Scheme-to-Goodward loop translation; every
   example a console link and checked by WebSpec.
-- **Guide** (`/guide`): fifteen lessons, all text files in `examples/guide/`,
+- **Guide** (`/guide`): seventeen lessons, all text files in `examples/guide/`,
   editable code, live preview, value checks, hints, what-to-notice, next
   links, fresh-session runs, progress ticks and reset — ending in complex
-  numbers by pairs, the Mandelbrot set by escape time, and a chapter of
-  The Little Learner walked as frames with its companion section linked.
+  numbers by pairs, the Mandelbrot set by escape time, a chapter of The
+  Little Learner as frames with its companion section linked, reading a
+  chart, and groups and joins.
 - **Books** (`/books`): chapter map from TLL / d2l chapters to companion
   file sections and runnable lines, plus `/companion/<file>/<section>`
   live section pages with prose, ordered definitions and check cells;
@@ -127,7 +128,7 @@ fresh pair of eyes**.
   orientation block now sits on the console empty state and at the top of
   Quick start: three routes — learn the language (Guide), practise
   (Learn), use it on a book (Books) — each with a one-line promise,
-  current progress from the existing tables (`0 of 78 checked`, `0 of 51
+  current progress from the existing tables (`0 of 91 checked`, `0 of 51
   solved`), and a next step. The nav is left as it is; the map is the
   orientation. *Why:* there is more to find than a newcomer can see from
   the nav. *Checks:* WebSpec follows every route, checks the progress and
@@ -143,17 +144,24 @@ fresh pair of eyes**.
   the frame format on book material before copying more of it. *Checks:*
   every frame by the every-frame loop; WebSpec resolves and follows every
   lesson's companion link; `goodward lesson FILE` passes.
-- **Reading a chart (P12 — small).** A Guide lesson on what the chart
-  grammar means: axes and units, zero/origin, start/end, square cells,
-  colour scales, line vs bar vs path; tasks on `grid`, `turtle`, descent
-  and `waves`. *Why:* the charts now have rules (`docs/design.md`); they
-  should be taught, not only obeyed. *Checks:* every frame and its want
-  checked by the evaluator; every chart claim matches the spec.
-- **Groups and joins (P12 — small).** A Guide lesson for `select ... by`,
-  `group`, and `lj` on the sample tables, after the filtered select.
-  *Why:* the query teaching stops just before the surface a business user
-  reaches for next. *Checks:* frame values checked against the sample
-  tables.
+- **Reading a chart (P12 — landed 26 December).** Lesson 16,
+  `examples/guide/reading-a-chart.txt`, is seven checked frames: named
+  axes, labelled bars from zero, a zero guide on a crossing line, a
+  descent path with one unit and marked ends, a turtle square, square
+  zero-labelled grid cells with a colour scale, and stacked waves, with
+  tasks on the descent, turtle, grid and waves. *Why:* the charts now have
+  rules (`docs/design.md`); they should be taught, not only obeyed.
+  *Checks:* every frame and its want checked by the evaluator; WebSpec
+  checks each chart kind and axis name against the claims.
+- **Groups and joins (P12 — landed 26 December).** Lesson 17,
+  `examples/guide/groups-and-joins.txt`, is six checked frames: `group`
+  and `count'group`, `select ... by` on `syms`, filtered grouped
+  aggregates on one day of `auctions`, `lj` adding `sector`, a left join
+  keeping unmatched rows as nulls, and a mayfail task joining `trades` to
+  `syms` for sector totals. *Why:* the query teaching stops just before
+  the surface a business user reaches for next. *Checks:* frame values
+  checked against the sample tables; `goodward lesson` seeds those tables
+  now.
 - **Work without the network (T1 — medium).** Embed the pinned libraries
   or otherwise keep the console and charts usable when the CDN is
   unreachable; at minimum show a quiet note when a library cannot load.
@@ -656,9 +664,9 @@ rule, which is deliberate.
 
 - **Want my own next step after living in the code:** the **A fresh
   wishlist** above and the third-iteration order in `docs/roadmap.md`
-  (Boas chapter 1 by pairs, the room's map and one book chapter as frames
-  are landed; reading a chart and groups/joins are next, then offline
-  assets, and a lighter Explore).
+  (Boas chapter 1 by pairs, the room's map, one book chapter as frames,
+  reading a chart and groups/joins are landed; offline assets are next,
+  then a lighter Explore).
 - **Want a quick, visible win with a friend:** item 1 (word panel) or
   item 3 (empty state + share).
 - **Want to improve the teaching voice everywhere:** item 2 (error

@@ -171,8 +171,9 @@ value — every rule in it proved at the prompt first, three of them
 caught wrong on the way. An author checks a lesson file without the
 Haskell toolchain: `goodward lesson FILE` parses it, runs every frame's
 Given lines, opening line, `want` and reference answer in a fresh session
-over a file-capable in-memory DuckDB store with the `sequences` table
-seeded, forgives a `mayfail` opening error, and reports
+over a file-capable in-memory DuckDB store with the sample tables seeded
+(`trades`, `syms`, `auctions`, `sequences`), forgives a `mayfail` opening
+error, and reports
 every failing frame naming the file, lesson/frame/title and reason (parse
 errors name the file, line and reason). `Web.LessonFile.checkLessons` is the
 reusable checker behind it, tested by ScriptSpec. The third, **Derivatives, hand and machine**,
@@ -204,10 +205,17 @@ ninth, **The loss, beside The Little Learner**, walks the book's loss
 chapter in six frames — a line's guesses, the four errors, their squares,
 the single loss (`obj 1.0 0.5` = 0.71), the zero guess's 33.21, and a task
 lowering the loss to 0.27 — and links at the top to `learner.txt §3` in the
-companion reader. No complex value shape or literal syntax is added: the
-pairs are the convention these lessons and Boas chapter 1 all use, and a
-complex value shape waits for a second concrete demand (recorded in
-`docs/design.md`).
+companion reader. The tenth, **Reading a chart**, makes the chart grammar
+readable: named axes, bars from zero, a zero guide on a line crossing it,
+a path with one unit and marked ends, a turtle square, square zero-labelled
+grid cells with a colour scale, and stacked waves — with tasks on the
+descent, turtle, grid and waves. The eleventh, **Groups and joins**, covers
+`group` and `count'group`, `select ... by` with named aggregates on `syms`
+and `auctions`, and `lj` joins that add a sector, keep unmatched left rows
+as nulls, and turn a failed unjoined query into sector totals. No complex
+value shape or literal syntax is added: the pairs are the convention these
+lessons and Boas chapter 1 all use, and a complex value shape waits for a
+second concrete demand (recorded in `docs/design.md`).
 
 Beside the Guide is the **Language and syntax primer** (`/primer`,
 `src/Web/Primer.hs`): the learner's reference for how the language is put
@@ -263,16 +271,17 @@ zero with a numeric colour legend. The descent frames teach the difference
 in kind: the fold gives where the walk ended, the scan keeps every step and
 draws the walk. `docs/design.md` states the rules.
 
-Fifteen lessons: the rule of the room (right to left and parentheses),
+Seventeen lessons: the rule of the room (right to left and parentheses),
 whole arrays at a time, your own words and repetition, questions to a
 table, slopes with a first model, **Wrong turns, met on purpose** (which
 opens on the wrong line each time so the doctor meets the trap, predicts,
 runs, and fixes it by value), then the text-file lessons described above —
 a series of integers, functions inside and out, derivatives hand and
 machine, building sin from nothing, your own data, the sequel to a series
-of integers, complex numbers by pairs, escape time, and the loss beside
-The Little Learner. Every frame's reference answer and check are
-themselves run in the test suite; a quoted value on the page is a claim.
+of integers, complex numbers by pairs, escape time, the loss beside
+The Little Learner, reading a chart, and groups and joins. Every frame's
+reference answer and check are themselves run in the test suite; a quoted
+value on the page is a claim.
 
 Path charts draw y against x with both axes named and the start and end
 points marked, so a diagonal walk — a symmetric descent has x = y — reads

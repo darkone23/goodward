@@ -2,7 +2,7 @@ module ScriptSpec (spec) where
 
 import Array.Error
 import Array.Lang
-import Array.Sample (ensureSequencesData)
+import Array.Sample (ensureSampleData, ensureSequencesData)
 import Array.Script
 import Array.Store.Api (StoreApi (..))
 import Array.Store.DuckDB (closeStore, duckStore, openStore)
@@ -222,6 +222,11 @@ spec = do
             lsLessons loss `shouldBe` 1
             lsFrames loss `shouldBe` 6
             lsFailures loss `shouldBe` []
+            chartSrc <- TIO.readFile "examples/guide/reading-a-chart.txt"
+            chart <- checkLessons store "examples/guide/reading-a-chart.txt" chartSrc
+            lsLessons chart `shouldBe` 1
+            lsFrames chart `shouldBe` 7
+            lsFailures chart `shouldBe` []
         it "checks a shipped lesson that loads a CSV fixture" $ do
             h <- openStore ":memory:"
             src <- TIO.readFile "examples/guide/your-own-data.txt"
@@ -231,7 +236,25 @@ spec = do
             lsLessons s `shouldBe` 1
             lsFrames s `shouldBe` 6
             lsFailures s `shouldBe` []
-        it "checks a shipped lesson that queries the sequences table" $ do
+        it "checks shipped lessons that query the sample tables" $ do
+            h <- openStore ":memory:"
+            src <- TIO.readFile "examples/guide/series-sequel.txt"
+            groupsSrc <- TIO.readFile "examples/guide/groups-and-joins.txt"
+            (s, groups) <-
+                ( do
+                    ensureSampleData h
+                    s <- checkLessons (duckStore h) "examples/guide/series-sequel.txt" src
+                    groups <- checkLessons (duckStore h) "examples/guide/groups-and-joins.txt" groupsSrc
+                    pure (s, groups)
+                )
+                    `finally` closeStore h
+            lsLessons s `shouldBe` 1
+            lsFrames s `shouldBe` 9
+            lsFailures s `shouldBe` []
+            lsLessons groups `shouldBe` 1
+            lsFrames groups `shouldBe` 6
+            lsFailures groups `shouldBe` []
+        it "still seeds the sequences table alone for the lightweight checker" $ do
             h <- openStore ":memory:"
             src <- TIO.readFile "examples/guide/series-sequel.txt"
             s <-
@@ -240,8 +263,6 @@ spec = do
                     checkLessons (duckStore h) "examples/guide/series-sequel.txt" src
                 )
                     `finally` closeStore h
-            lsLessons s `shouldBe` 1
-            lsFrames s `shouldBe` 9
             lsFailures s `shouldBe` []
         it "fails a malformed file naming the file, line and reason" $ do
             s <- check "hello there\n"

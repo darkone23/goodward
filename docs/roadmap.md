@@ -2,12 +2,12 @@
 
 Written 26 December 2026, for whoever carries the project next. The first
 iteration (`docs/handoff.md` has the record) closed most of the loop:
-the Guide is fifteen lessons deep and every lesson is text, the Primer and the
+the Guide is seventeen lessons deep and every lesson is text, the Primer and the
 recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (441 tests, 243 conformance
+mode. The tree is green under `just verify` (443 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 latest landing commit is clean.
 
@@ -76,7 +76,7 @@ and the charts now say what they claim (named axes, one unit per path,
 square cells, zero guides, visible colour scales).
 
 **What I would worry about.** Breadth has begun to outrun orientation.
-There are nine top-level destinations, fifteen Guide lessons, fifty-one
+There are nine top-level destinations, seventeen Guide lessons, fifty-one
 puzzles, eleven companion files, nine experiments, reference pages and a
 lector page; a newcomer has no single answer to "what do I do first?".
 Second, the page still depends on five CDN assets for its styling, htmx
@@ -120,12 +120,14 @@ from the archaeology.
    printed sheet names it). Every frame is checked by the every-frame loop,
    `goodward lesson FILE` passes, and WebSpec resolves and follows every
    lesson's companion link. Details in the P11 section below.
-4. **P12 — The two missing lesson subjects (small each).** **Reading a
-   chart** (what an axis says, units, zero/origin, start and end, square
-   cells, colour scale — now that the charts have a stated grammar) and
-   **groups and joins** (the query surface after the filtered select).
-   Both are gaps a learner meets immediately after the existing six
-   introductory lessons; the format and checks are free.
+4. **P12 — The two missing lesson subjects (landed 26 December).**
+   Lesson 16, **Reading a chart**, teaches axes, bars from zero, the zero
+   guide, start/end paths with one unit, the turtle path, square
+   zero-labelled grid cells with a colour scale, and stacked waves;
+   lesson 17, **Groups and joins**, teaches `group`, `select ... by`, and
+   `lj` on the sample tables. `goodward lesson` now seeds the sample tables
+   so a lesson can query them. WebSpec pins both lessons' frames and the
+   chart lesson's kinds and axis names. Details in the P12 section below.
 5. **T1 — Work without the network (medium).** Either embed the pinned
    libraries (litewind, htmx, Alpine, ECharts) or provide a local fallback
    that keeps the console and charts usable when the CDN is unreachable;
@@ -146,9 +148,9 @@ from the archaeology.
 
 **Deliberately not (third iteration).** No complex value shape or literal
 syntax before a second demand; no new top-level pages for this iteration —
-the room's map is the orientation; no new chart kinds before the existing
-ones are taught; no accounts; no generated-practice machine yet — P14 stays
-parked even though the bridge lesson now exists.
+the room's map is the orientation; no new chart kinds — the existing ones
+are now taught in lesson 16; no accounts; no generated-practice machine
+yet — P14 stays parked even though the bridge lesson now exists.
 
 ## The computation program
 
@@ -277,6 +279,42 @@ isolation, and asserts every other area and the sample tables survive;
 the page lists solved counts accurately; `Run` state on the page does not
 pollute the console session.
 
+### P12. Reading a chart and groups and joins (landed 26 December)
+
+**Landed.** Two new Guide lessons, both checked by the every-frame loop and
+`goodward lesson FILE`:
+
+- **Lesson 16, Reading a chart** (`examples/guide/reading-a-chart.txt`,
+  7 frames) teaches the chart grammar: named `index`/`value` axes and
+  labelled `day`/`sales` bars from zero; a line crossing zero with its
+  dashed zero guide; a descent path with one unit and marked start/end
+  (task: 10 steps to 40); a turtle square (task from a triangle); square
+  zero-labelled grid cells with a colour legend (task: 2x3 grid); and
+  stacked waves (task: 2 harmonics to 3). WebSpec checks every frame's
+  answer and the chart kinds and axis names the lesson claims.
+- **Lesson 17, Groups and joins** (`examples/guide/groups-and-joins.txt`,
+  6 frames) teaches `group` and `count'group` on a vector; `select ... by`
+  on `syms`; filtered grouped aggregates (`wins`, `n`) on one day of
+  `auctions`; `lj` adding `sector` from `syms` to a day of ALFA `trades`;
+  a left join keeping all 20 `syms` rows with 18 null `sold` cells; and a
+  mayfail task where adding `lj syms` turns a missing-column failure into
+  the five sector totals.
+- **`goodward lesson` seeds the sample tables.** The author's tool now
+  seeds `trades`, `syms`, `auctions` and `sequences` in its in-memory
+  store so lesson files can query them; ScriptSpec checks both new files
+  through `checkLessons` and the every-frame loop runs them on `sampleApp`.
+  The room's map now reads `0 of 91 checked` (was 78), and the Guide
+  holds 17 lessons and 101 frames. `just verify` is green at **443 tests**
+  (243 conformance, 22 example, 17 Euler). Original brief:
+
+**Reading a chart** (what an axis says, units, zero/origin, start and end,
+square cells, colour scale — now that the charts have a stated grammar)
+and **groups and joins** (the query surface after the filtered select).
+Both are gaps a learner meets immediately after the existing six
+introductory lessons; the format and checks are free. *Checks:* every
+frame and its want checked by the evaluator; every chart claim matches the
+spec; frame values checked against the sample tables.
+
 ### P11. One book chapter walked as Guide frames (landed 26 December)
 
 **Landed.** Lesson 15, `examples/guide/the-loss.txt`, **The loss, beside
@@ -289,12 +327,12 @@ The lesson-file format gained an optional lesson-level
 `companion: file.txt §N` field parsed into `RawLesson.rlCompanion` /
 `Lesson.leCompanion`; the Guide renders it as a link to the companion
 reader section, and the
-printed sheet names the section. WebSpec pins the shipped lesson files at
-15 lessons (the new one 6 frames), the every-frame loop and `goodward
-lesson FILE` check every frame, and a new WebSpec example resolves every
-lesson's companion field through `companionSectionFor`, finds the link on
-the Guide frame page and follows it to 200. The room's map now counts `0
-of 78 checked` (was 72). Original brief:
+printed sheet names the section. WebSpec pins the shipped lesson files
+(17 lessons after P12), the every-frame loop and `goodward lesson FILE`
+check every frame, and a new WebSpec example resolves every lesson's
+companion field through `companionSectionFor`, finds the link on the Guide
+frame page and follows it to 200. The room's map now counts `0 of 91
+checked` (was 72 at P10). Original brief:
 
 Take one short chapter — TLL's loss/slope or d2l's linear-regression
 chapter — and make a Guide lesson that walks its ideas as frames, linking
@@ -310,7 +348,7 @@ resolve; `goodward lesson FILE` passes.
 **Landed.** `Web.Pages` gains one `waysIn` block shown in the console's
 empty state and at the top of Quick start. Its three routes each carry a
 promise, progress and a next step: **Learn the language / Guide** (`0 of
-78 checked`, the first unsolved checkable frame, start or pick up), **Practise
+91 checked`, the first unsolved checkable frame, start or pick up), **Practise
 / Learn** (`0 of 51 solved`, the first open unsolved puzzle whose chapter's
 tables are present, start or continue, with an open-the-chapters
 fallback), and **Use it on a book / Books** (2 books · 17 chapters, open
@@ -350,10 +388,10 @@ it walks z squared plus c on pairs, counts the steps before radius 2 is
 left, checks a three-by-three grid of escape times value for value, draws
 the Mandelbrot set on the `grid` heat chart, and asks the learner to find a
 parameter that stays inside. `goodward lesson` checks over a
-DuckDB `:memory:` store (file-capable for `load`) and seeds the `sequences`
-table before checking, so the lessons pass the every-frame loop and
-`goodward lesson FILE`. The startup uniqueness guard holds (15 lessons, 88
-frames); WebSpec pins the lesson titles and new frame counts, checks the
+DuckDB `:memory:` store (file-capable for `load`) and seeds the sample
+tables before checking, so the lessons pass the every-frame loop and
+`goodward lesson FILE`. The startup uniqueness guard holds (17 lessons,
+101 frames); WebSpec pins the lesson titles and frame counts, checks the
 heat grid, and ScriptSpec checks the shipped files through the lesson
 checker on a file-capable store. The original candidates follow.
 
@@ -542,9 +580,9 @@ companion file, the two new ones included.
 ## How to pick
 
 - **Want my own order after living in the tree:** see **A fresh pair of
-  eyes** above — Boas chapter 1 by pairs, the map of the room and one book
-  chapter as frames are landed; the two missing lesson subjects are next,
-  then offline assets and a lighter Explore page.
+  eyes** above — Boas chapter 1 by pairs, the map of the room, one book
+  chapter as frames, reading a chart and groups/joins are landed; offline
+  assets are next, then a lighter Explore page.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
 - **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the
@@ -552,8 +590,9 @@ companion file, the two new ones included.
 - **Want a learner to keep a session:** C3 (resume the worksheet).
 - **Want new teaching content:** P9 (Your own data or the series sequel)
   — the format and checks are free; P11 (The loss, beside The Little
-  Learner) for a book chapter walked as frames; or C2 (complex numbers by
-  pairs, including Boas chapter 1).
+  Learner) for a book chapter walked as frames; P12 (Reading a chart;
+  Groups and joins); or C2 (complex numbers by pairs, including Boas
+  chapter 1).
 - **Want the console's deepest surface to teach more:** W15 (steps that
   explain themselves).
 - **Want the tail:** C4/C5, measured first.

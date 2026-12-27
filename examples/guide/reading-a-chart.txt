@@ -1,0 +1,61 @@
+# 16: Reading a chart
+blurb: What a chart's axes, zero guides, start and end marks, square cells, colour scale and stacked waves mean — read the grammar, then run it.
+
+## 1: Axes have names
+> A flat vector draws as a line against its zero-based positions. Run `10 20 40 80`: the horizontal axis is `index` (0, 1, 2, 3, not 1 to 4) and the vertical axis is `value`.
+open: 10 20 40 80
+want: 10 20 40 80
+answer: 10 20 40 80
+notice: The four points sit at index 0, 1, 2 and 3 with values 10, 20, 40 and 80 on the value axis. A chart never invents a unit the data did not carry; if you want names, label the data in a table.
+
+## 2: Labelled bars start at zero
+> A table with two columns — a label and a number — draws as bars when it has at most 50 rows. Name the columns `day` and `sales`; the axes take those names.
+open: flip ("day";"sales")!(1 2 3;10 20 40.0)
+want: flip ("day";"sales")!(1 2 3;10 20 40.0)
+answer: flip ("day";"sales")!(1 2 3;10 20 40.0)
+notice: The x axis is named `day`, the y axis `sales`, and each bar begins at zero. Bars are compared by height from a common baseline, so zero is the only honest place for them to start.
+
+## 3: A line crossing zero marks the origin
+> Lines may scale to the data when zero is out of view. When a line crosses zero, a dashed zero guide marks where the origin is, so the height above and below it can be read.
+open: -2 -1 0 1 2
+want: -2 -1 0 1 2
+answer: -2 -1 0 1 2
+notice: The line falls to -2 and rises to 2, and the dashed guide sits at y = 0. On the chart, tick labels and the zero guide place the origin even when the line does not start there.
+
+## 4: A path marks start and end with one unit
+> A list of two-number pairs is a path: x against y. The chart uses the same unit on both axes, so a diagonal walk really is 45 degrees, and marks the first and last points.
+given: step: {x-0.01*grad[{+/x*x};x]}
+open: step\[10;1.0 1.0]
+task: Take forty steps so the walk gets closer to the origin.
+want: step\[40;1.0 1.0]
+answer: step\[40;1.0 1.0]
+hint: Change the 10 to 40 and run it again.
+notice: The walk starts at 1 1, marked start, and ends closer to the origin, marked end. x and y share one scale, so its diagonal is a walk downhill, not a stretched vertical drop.
+
+## 5: A turtle path
+> `turtle 3#120` walks a triangle: three turns of 120 degrees, one step each. Make it draw a square with four 90-degree turns.
+open: turtle 3#120
+task: Make the turtle draw a square with four turns of 90 degrees.
+want: turtle 4#90
+answer: turtle 4#90
+hint: Change the count to 4 and the angle to 90.
+notice: `turtle 4#90` walks four sides and returns to its start. The path uses one unit on both axes, and its start is marked; the angles are turns in degrees, not corners.
+
+## 6: A grid's cells are square, labelled from zero
+> `grid` shades rows of numbers as cells. Make a grid with two rows, 1 2 3 and 4 5 6.
+open: grid ((1 2);(3 4))
+task: Make a grid with two rows: 1 2 3 on top and 4 5 6 below.
+want: grid ((1 2 3);(4 5 6))
+answer: grid ((1 2 3);(4 5 6))
+hint: Add the 3 to the first row and the 6 to the second.
+notice: Rows are labelled 0 and 1 from the top and columns 0, 1, 2 from the left; every cell is square, and the colour legend states the shaded range 1 to 6. Missing cells stay blank.
+
+## 7: Waves are stacked, one per list
+> `waves` draws each list of a list in its own row, numbered from 1 down the side. Make three waves: change the harmonic count from 2 to 3.
+given: harmonic: {sin 3.14159*x*(til 100)%99}
+open: waves harmonic'1+til 2
+task: Make three harmonics — change the 2 to 3.
+want: waves harmonic'1+til 3
+answer: waves harmonic'1+til 3
+hint: Replace `1+til 2` with `1+til 3`.
+notice: Each row is one list drawn over its index, with the row number at the left; vertical scales are per row, so the shape matters more than matching heights. That is why the ways a string vibrates are stacked rather than overlaid.

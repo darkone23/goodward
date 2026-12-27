@@ -16,7 +16,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
 import Data.List (nub)
 import Data.Map.Strict qualified as M
-import Data.Maybe (maybeToList)
+import Data.Maybe (fromMaybe, maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -598,7 +598,7 @@ spec = do
                     , "Three ways in"
                     , "Learn the language"
                     , "Take the Guide"
-                    , "0 of 78 checked"
+                    , "0 of 91 checked"
                     , "href=\"/guide/1/1\""
                     , "Start with Lesson 1, frame 1: No precedence"
                     , "Practise"
@@ -619,7 +619,7 @@ spec = do
                     [ "Quick start"
                     , "data-room-map"
                     , "Three ways in"
-                    , "0 of 78 checked"
+                    , "0 of 91 checked"
                     , "0 of 51 solved"
                     , "href=\"/guide/1/1\""
                     , "href=\"/learn/1\""
@@ -631,7 +631,7 @@ spec = do
                 console <- getHx "/console"
                 mapM_
                     (`has` console)
-                    [ "1 of 78 checked"
+                    [ "1 of 91 checked"
                     , "Pick up at Lesson 1, frame 2: Parentheses make the order"
                     , "href=\"/guide/1/2\""
                     , "1 of 51 solved"
@@ -641,7 +641,7 @@ spec = do
                 start <- getHx "/start"
                 mapM_
                     (`has` start)
-                    [ "1 of 78 checked"
+                    [ "1 of 91 checked"
                     , "Pick up at Lesson 1, frame 2: Parentheses make the order"
                     , "href=\"/guide/1/2\""
                     , "1 of 51 solved"
@@ -955,7 +955,7 @@ spec = do
             it "the shipped lesson files parse and land on the guide" $ do
                 liftIO (fileRaw `shouldSatisfy` not . null)
                 liftIO $ do
-                    length lessons `shouldBe` 15
+                    length lessons `shouldBe` 17
                     case filter ((== 7) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 9
                         [] -> expectationFailure "the series lesson did not land"
@@ -983,6 +983,12 @@ spec = do
                     case filter ((== 15) . leNo) lessons of
                         (l : _) -> length (leFrames l) `shouldBe` 6
                         [] -> expectationFailure "the loss lesson did not land"
+                    case filter ((== 16) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 7
+                        [] -> expectationFailure "the reading-a-chart lesson did not land"
+                    case filter ((== 17) . leNo) lessons of
+                        (l : _) -> length (leFrames l) `shouldBe` 6
+                        [] -> expectationFailure "the groups-and-joins lesson did not land"
                 r <- getHx "/guide"
                 has "A series of integers" r
                 has "Functions, inside and out" r
@@ -993,6 +999,8 @@ spec = do
                 has "Complex numbers, by pairs" r
                 has "Escape time, a set drawn by a function" r
                 has "The loss, beside The Little Learner" r
+                has "Reading a chart" r
+                has "Groups and joins" r
             it "links every lesson's companion field to a readable section" $ do
                 let linked = [(l, target) | l <- lessons, Just target <- [leCompanion l]]
                 liftIO $ null linked `shouldBe` False
@@ -1013,6 +1021,25 @@ spec = do
                         r <- postForm "/guide/check" [("lesson", "14"), ("frame", "4"), ("expr", frExpr f)]
                         mapM_ (`has` r) ["data-guide-verdict=\"explore\"", "\"kind\":\"heat\"", "\"xName\":\"re\"", "\"yName\":\"im\"", "\"labels\":[\"-2.0\",\"-1.75\"", "\"yLabels\":[\"2.0\",\"1.75\""]
                     _ -> liftIO (expectationFailure "lesson 14 frame 4 was not found")
+            it "draws the reading-a-chart lesson's examples with the rules it teaches" $ do
+                let target n = [(l, f) | l <- lessons, leNo l == 16, f <- leFrames l, frNo f == n]
+                    checks =
+                        [ (1, ["\"kind\":\"line\"", "\"xName\":\"index\"", "\"yName\":\"value\""])
+                        , (2, ["\"kind\":\"bar\"", "\"xName\":\"day\"", "\"yName\":\"sales\""])
+                        , (3, ["\"kind\":\"line\"", "\"values\":[-2,-1,0,1,2]"])
+                        , (4, ["\"kind\":\"path\"", "\"xName\":\"x\"", "\"yName\":\"y\""])
+                        , (5, ["\"kind\":\"turtle\""])
+                        , (6, ["\"kind\":\"heat\"", "\"xName\":\"column\"", "\"yName\":\"row\""])
+                        , (7, ["\"kind\":\"waves\"", "\"yName\":\"wave\""])
+                        ]
+                forM_ checks $ \(n, needles) ->
+                    case target n of
+                        [(_, f)] -> do
+                            let src = fromMaybe (frExpr f) (frAnswer f)
+                            r <- postForm "/guide/check" [("lesson", "16"), ("frame", T.pack (show n)), ("expr", src)]
+                            has "data-guide-verdict=\"yes\"" r
+                            mapM_ (`has` r) needles
+                        _ -> liftIO (expectationFailure ("lesson 16 frame " <> show n <> " was not found"))
 
     describe "guarded" $
         it "keeps an unexpected exception as a reported failure" $ do

@@ -1,0 +1,50 @@
+# 17: Groups and joins
+blurb: Group rows by a key, aggregate each group, and join a second table on the column two tables share.
+
+## 1: group collects positions
+> `group` turns a vector into a dictionary from each distinct item to the positions where it appears. Run `group` on the letters, then count each group with `count'`.
+given: x: "a" "b" "a" "c" "a"
+open: count'group x
+want: ("a" "b" "c")!3 1 1
+answer: count'group x
+notice: `group x` gave the keys `"a" "b" "c"` and their position lists `0 2 4`, `1` and `3`; `count'` counts each list, giving 3, 1, 1. `x` itself stayed untouched.
+
+## 2: Select groups rows by a key
+> `select ... by` is the query's grouping. Count the 20 symbols in `syms` by sector.
+open: select n: count sym by sector from syms
+want: flip ("sector";"n")!(("grains";"metals";"power";"shipping";"textiles");4 4 4 4 4)
+answer: select n: count sym by sector from syms
+notice: Each row is one sector, named by the key column `sector`, with its count in `n`. The query ran on the sample table `syms`; the same grouping works on a million rows.
+
+## 3: Filter first, then group with named aggregates
+> `where` narrows rows before `by` makes groups. One day of auctions, with wins and count by exchange.
+open: select wins: sum won, n: count bid by exchange from auctions where date=2026.01.05
+want: flip ("exchange";"wins";"n")!(("delta";"harbor";"mesa";"north");13433 33138 21250 46149;50022 50147 50192 49639)
+answer: select wins: sum won, n: count bid by exchange from auctions where date=2026.01.05
+notice: Each row is one exchange, with `wins` and `n` computed inside that group. The four counts add to 200,000 — the day's rows were filtered before grouping, and every group has its own aggregates.
+
+## 4: Join on the shared key
+> `lj` is a left join: it matches rows by the columns the two tables share. `trades` has `sym`; `syms` has `sym` and `sector`. Join one day's ALFA trades to `syms` and read the columns.
+given: d: select from trades where date=2026.01.05, sym="ALFA"
+open: cols d lj syms
+want: ("date";"time";"sym";"price";"size";"sector")
+answer: cols d lj syms
+notice: The join found the shared `sym` column and added `sector` from `syms`; `sym` appears once. `d` has 10042 ALFA trades for the day, and every one now carries its sector.
+
+## 5: A left join keeps every left row
+> Only ALFA and BRVO have a match in `sales`, the day's summary for those two symbols. Join all 20 `syms` on the left to that small summary; unmatched rows get null.
+given: sales: select sold: sum size by sym from trades where date=2026.01.05, sym in ("ALFA";"BRVO")
+open: sum null (syms lj sales)@"sold"
+want: 18
+answer: sum null (syms lj sales)@"sold"
+notice: `syms` has 20 rows and `sales` has 2, so 18 rows have no match and a null `sold`; the left join keeps all 20 left rows. `sum null ...` counts the 18 nulls.
+
+## 6: Join before grouping
+> `trades` has no `sector` column, so this query fails. Join `syms` to add the sector, then group by it to total trade size.
+open: select total: sum size by sector from trades
+task: Add the join to `trades` so the grouped query gives the five sector totals.
+want: flip ("sector";"total")!(("grains";"metals";"power";"shipping";"textiles");510494300 507166500 509134300 511041800 510362000)
+answer: select total: sum size by sector from trades lj syms
+hint: Put `lj syms` right after `trades`.
+mayfail: 1b
+notice: `trades lj syms` adds each trade's sector, then `by sector` sums `size` for the five sectors. The totals are close to 510 million each; the week's million trades are summed without writing a loop.

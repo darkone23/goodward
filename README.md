@@ -122,7 +122,7 @@ first failure stops the script, names the file and line, and exits non-zero.
 A lesson author can check a Guide lesson file in one command without the
 Haskell toolchain: `goodward lesson FILE` parses the text, runs every
 frame's Given lines, opening line, `want` and reference answer over a
-file-capable in-memory DuckDB store (with the `sequences` table seeded),
+file-capable in-memory DuckDB store (with the sample tables seeded),
 and reports the passing counts or every failure with its frame and reason
 (parse errors name the file, line and reason).
 
@@ -307,14 +307,17 @@ knowing — every example one click into the console. The **Recursion** page
 is the translation guide for recursive habits from Scheme-shaped languages:
 the loop shapes, the special syntax (`?`, `{`, `@`, `/`, `\`), and the traps.
 The **Guide** page is a
-primer you can type in, with all fifteen lessons kept as text files in
+primer you can type in, with all seventeen lessons kept as text files in
 `examples/guide/`: short frames in the style of a teaching machine, each with a
 line that runs live while you edit it, a check that says whether it gives
 the value the frame asks for, a hint on a miss, what to notice on a hit, and
-a link to the next frame. The last three build complex arithmetic from pairs,
-draw the Mandelbrot set by escape time, and walk a chapter of *The Little
+a link to the next frame. The last five build complex arithmetic from pairs,
+draw the Mandelbrot set by escape time, walk a chapter of *The Little
 Learner* as frames — **The loss, beside The Little Learner**, with a link to
-the long companion section. The **Books** page is the map of the
+the long companion section — teach **Reading a chart** (axes, zero guides,
+start/end paths, square cells, colour scales and stacked waves) and
+**Groups and joins** (`group`, `select ... by` and `lj` on the sample
+tables). The **Books** page is the map of the
 two books this language is being worked through — *The Little Learner* and
 *Dive into Deep Learning* — with every piece of code on it one click from
 the console; each map row also opens the companion file's section in the
