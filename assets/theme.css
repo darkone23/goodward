@@ -1,5 +1,7 @@
 /* The page's colours, and a few utilities the base stylesheet leaves out.
-   Loaded after the base stylesheet so these rules win. */
+   Loaded after the base stylesheet so these rules win.
+   The named tokens are the design system's palette and surface values;
+   components in app.css use them rather than one-off colours. */
 
 :root {
   --accent-50: #fdf0e7;
@@ -14,6 +16,21 @@
   --note-900: #713f12;
   --muted-50: #eef1f4;
   --muted-500: #5b6472;
+  --surface: #ffffff;
+  --surface-muted: #f9fafb;
+  --surface-sunken: #f3f4f6;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --text: #111827;
+  --text-muted: #374151;
+  --text-subtle: #6b7280;
+  --radius-sm: 0.375rem;
+  --radius: 0.5rem;
+  --radius-lg: 0.75rem;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
+  --focus-ring: 2px solid var(--accent-500);
+  --focus-offset: 2px;
 }
 
 .bg-accent-50 { background-color: var(--accent-50); }
@@ -25,6 +42,7 @@
 .hover\:text-accent-600:hover { color: var(--accent-600); }
 .hover\:text-accent-700:hover { color: var(--accent-700); }
 .border-accent-500 { border-color: var(--accent-500); }
+.hover\:border-accent-500:hover { border-color: var(--accent-500); }
 
 .bg-bad-50 { background-color: var(--bad-50); }
 .text-bad-500 { color: var(--bad-500); }
@@ -43,3 +61,4 @@
 .whitespace-nowrap { white-space: nowrap; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 .hover\:underline:hover { text-decoration: underline; }
+.hover\:text-bad-500:hover { color: var(--bad-500); }

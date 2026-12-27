@@ -300,17 +300,26 @@ not a defect.
 
 ## The page
 
-One chassis with three views, switched by htmx with `hx-push-url`:
+One chassis with a view per surface, switched by htmx with
+`hx-push-url`. The header groups the surfaces by purpose — **Work**
+(Console, Explore), **Learn** (Quick start, Guide, Learn, Books) and
+**Reference** (Primer, Recursion, Tables) — so the whole room is visible at
+once on a wide screen and wraps rather than disappearing on a narrow one.
+The current link is marked with `aria-current="page"` and synced after an
+htmx swap.
 
 ```
-┌ Goodward ───────────────────────────── Console · Learn · Tables ┐
-│  > select avg price by sym from trades                    [Run ⌘↵]   │
-│  ┌ result ─────────────────────┐  ┌ history ───────────────────┐     │
-│  │ sym   price                 │  │ sums 1+til 5               │     │
-│  │ AAA   101.3                 │  │ t: select … from trades    │     │
-│  │ BBB    57.9   … 12 rows     │  └────────────────────────────┘     │
-│  └──────────── 4 ms ───────────┘                                     │
-└──────────────────────────────────────────────────────────────────────┘
+┌ Goodward  [local]   WORK  Console · Explore   LEARN  Quick start · Guide · Learn · Books   REFERENCE  Primer · Recursion · Tables ┐
+│  Console · Ask the data                         [Explore experiments →] [Quick start]                 │
+│  ┌ Expression ───────────────────────────────────────────────────────────────┐                         │
+│  │ > select avg price by sym from trades                         [Run ⌘↵]   │                         │
+│  └───────────────────────────────────────────────────────────────────────────┘                         │
+│  ┌ result HUD ───────────────────────────────┐  ┌ Examples ─────────────────┐                         │
+│  │ sym   price                               │  │ subject chips · active line│                         │
+│  │ AAA   101.3   … 12 rows                   │  ├ History ───────────────────┤                         │
+│  │ Steps ▸                                   │  ├ Glyphs ────────────────────┤                         │
+│  └───────────────────────────────────────────┘  └ Words ────────────────────┘                         │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Console.** Expression input; the result is a server-rendered fragment: a
@@ -318,17 +327,24 @@ One chassis with three views, switched by htmx with `hx-push-url`:
   small ECharts line or bar under numeric vectors and two-column results.
   Each result carries its elapsed time. The result lives in a bounded HUD
   panel (`result-hud` / `hud-body`) that scrolls internally, so a long table
-  or chart does not stretch the page; the side column is a compact sticky
-  dock with **Examples**, **History**, **Glyphs** and **Words** tabs, one
-  panel visible at a time. Examples are presented one subject and one
-  example at a time (subject picker, previous/next, active `data-expr`
-  button; the rest of the catalogue rides as JSON), while History stays
+  or chart does not stretch the page; the side column is a compact stack of
+  four tools — **Examples**, **History**, **Glyphs** and **Words** — each
+  visible with its own count and bounded scroll rather than hidden behind a
+  tab. Examples show every subject as a chip (the full catalogue rides as
+  JSON) and one active example at a time with previous/next, so a subject is
+  discoverable without opening a picker, and History stays
   out-of-band-swappable and clickable to re-run. While the console is being
   typed it answers on its own, against a session a preview cannot change; a
   run cancels any pending or in-flight preview so an older answer cannot
   replace it; the numbers of the line sit under the result as chips a hand
   can drag; and the steps of an evaluation can be played, one application at
-  a time.
+  a time. A fresh console's room map now names all four ways in — Guide,
+  Learn, Explore and Books — and lists Primer, Recursion and Tables as
+  visible tool tiles.
+- **Explore.** A page header, an index of every experiment that jumps to
+  its card, experiment cards with the knobs and rewritten line beside the
+  scoped result, and the worksheet with its add/save/forget toolbar and a
+  quiet disclosure for the session rules.
 - **Quick start.** One program (a day's bidding report) taken apart a line
   at a time, written for a reader who has not programmed and does not know
   what an ad auction is. Every piece is a link that opens it in the console
@@ -345,6 +361,22 @@ hydrated by an inline script in the fragment (dispose, then init, data from
 a JSON blob); every interpolated value escaped. All assets are embedded in
 the binary, and the CSP names no external host.
 
+**One interface layer.** The tool pages share a small design system rather
+than repeating utility strings: `Web.UI` supplies the page header, section
+heading, card, panel heading, badge, button classes/functions, view link
+attributes and tool tile, and `assets/theme.css` + `assets/app.css` hold the
+matching tokens (`--surface`, `--border`, `--text`, `--radius`,
+`--shadow-sm`, `--focus-ring`) and `gw-*` component rules. Console, Explore,
+Glossary, Learn, Guide and the companion reader use the same buttons, cards
+and headings; every interactive control gets one visible `:focus-visible`
+ring. Consistent patterns follow from the same rules: headings name each
+surface, the experiment index is a labelled navigation landmark, status
+counts sit in the heading row, progressive disclosure is a labelled
+`<details>` rather than a hidden tab, and a tool that exists is visible
+before it is opened. The living style guide is this section plus `Web.UI`
+and the two stylesheets; a new component belongs there before it is copied
+into a view.
+
 **Ways of looking.** A learner builds intuition from a picture that matches
 the idea, so five words tag a value with how to draw it: `waves` (lists as
 waves stacked one above the next, the way a string's harmonics are usually
@@ -352,8 +384,11 @@ drawn), `circle` (positions from 0 to 1 round a circle, as a scale is drawn
 round the octave), `grid` (a list of lists as shaded cells, as the Lambdoma
 is drawn), `ruler` (positions along a line, as stops on a string) and
 `turtle` (the turns a turtle makes, in degrees, drawn as the path it walks,
-in the order it walked it). The value itself is unchanged and is still
-shown above the picture.
+in the order it walked it). The value itself is unchanged and is shown
+below the picture when a chart fits, so data never pushes the visualization
+down; every collection shape (table, dictionary, vector and list) shares
+the same bounded `.result-scroll` preview and the same 200-item cap with a
+"showing 200 of N" note when it is truncated.
 
 Charts are part of the first build. A chart's data travels in the fragment's
 JSON blob, thinned to at most 2,000 points with the full count shown.

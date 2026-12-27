@@ -42,6 +42,7 @@ import Network.HTTP.Types (urlEncode)
 import Text.Read (readMaybe)
 import Web.Guide (Frame (..), guideResult)
 import Web.Render (renderErrorCard)
+import Web.UI qualified as UI
 
 -- The files ------------------------------------------------------------------
 
@@ -408,7 +409,7 @@ companionView ready cf sec = div_ [class_ "prose-column"] $ do
                         ]
                         (toHtml (ccCode c))
                     div_ [class_ "mt-2 flex items-center gap-3 flex-wrap"] $ do
-                        button_ [type_ "submit", class_ "bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Run & check"
+                        button_ [type_ "submit", class_ UI.btnPrimaryClass] "Run & check"
                         span_ [class_ "text-xs text-gray-500"] $ do
                             "=> "
                             code_ [class_ "mono text-gray-700"] (toHtml (ccWant c))

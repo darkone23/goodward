@@ -232,9 +232,13 @@ Two wishes raised while actually living in the room:
   a time. The Examples panel picks a subject, steps previous/next through
   one active example (`data-expr` still fills and runs the console), and
   keeps the full catalogue as JSON; history stays out-of-band-swappable
-  inside its tab. *Still wished:* further HUD passes — compact table
-  views/toggles, tighter result density, per-result focus modes, mobile
-  dock refinement — without growing the page. *Why:* a console should keep
+  inside its tab. *Follow-up landed 26 December:* the tabbed dock became a visible stack of
+  Examples / History / Glyphs / Words panels, Examples shows every subject
+  as chips, the room map and header expose Explore and every surface, and
+  the tool pages share `Web.UI` components and `gw-*` tokens. *Still
+  wished:* further HUD passes — compact table views/toggles, tighter result
+  density, per-result focus modes, mobile dock refinement — without growing
+  the page. *Why:* a console should keep
   the question and answer in view together; a wall of full-height tables
   and every example group at once made the room feel like a document
   instead of an instrument. *Checks:* WebSpec pins the bounded HUD, four

@@ -47,12 +47,8 @@ import Data.Text qualified as T
 import Data.Vector qualified as V
 import Data.Vector.Unboxed qualified as U
 import Lucid
-import Lucid.Base (makeAttributes)
-import Web.Pages (hx)
-
--- | An HTML attribute, the way the pages write them.
-attr' :: Text -> Text -> Attributes
-attr' = makeAttributes
+import Web.UI (attr, hx)
+import Web.UI qualified as UI
 
 {- | One named knob of an experiment: what it is called, the range a hand
 can move it over, and where it starts. The numbers are carried as the
@@ -244,44 +240,64 @@ loadSheetSummaries h = do
             zip (V.toList ss) (map fromIntegral (U.toList ns))
         _ -> []
 
-{- | The page: an invitation, the experiment shells (each with the line it
-runs, shown so the knobs can be read against it, and a result panel that
-asks for its default separately), and the worksheet beneath. The session's
-stable sheet id rides in every cell, hidden; saved cells resume on a reload,
-and a fresh sheet starts with the starter cells.
+{- | The page: an invitation, an index of every experiment, the experiment
+cards (each with the line it runs, shown so the knobs can be read against
+it, and a result panel that asks for its default separately), and the
+worksheet beneath. The session's stable sheet id rides in every cell,
+hidden; saved cells resume on a reload, and a fresh sheet starts with the
+starter cells.
 -}
 exploreView :: Text -> [Text] -> Html ()
 exploreView sheetId savedCells = do
-    div_ [class_ "prose-column mb-6"] $ do
-        h2_ [class_ "text-xl font-medium text-gray-900"] "Explore"
-        p_ [class_ "text-sm text-gray-700 mt-2"] "A page for playing with ideas. The experiments below are working lines with named knobs — move one and the answer is redrawn. Beneath them, the worksheet keeps every attempt you run side by side, so three what-ifs can sit together and be compared."
-        p_ [class_ "text-sm text-gray-700 mt-2"] "The sheet is one session, the way a script is: a name one cell defines, the cells after it can use — what a cell sees is what has run so far. It is the page's own session; the console sees none of it. A sheet keeps its cells across a reload, and Forget this sheet clears only this sheet's cells and names."
-    h2_ [class_ "text-lg font-light text-gray-500 mb-3"] "Experiments"
-    div_ [class_ "card-grid mb-8"] $ forM_ experiments experimentCard
-    div_ [class_ "flex items-center mb-3"] $ do
-        h2_ [class_ "text-lg font-light text-gray-500"] "The worksheet"
-        span_ [class_ "ml-auto flex gap-4 text-sm"] $ do
-            button_ [type_ "button", id_ "add-cell", class_ "text-accent-600 hover:text-accent-700 hover:underline"] "Add a cell"
-            button_
-                [ type_ "button"
-                , attr' "data-save-sheet" ""
-                , title_ "Download the cells, in order, as a script — one statement a line. The script runs the way the sheet does: one session, so a name a cell defines reaches the cells after it."
-                , class_ "text-gray-500 hover:text-gray-900 hover:underline"
-                ]
-                "Save as script"
-            form_
-                [ hx "post" "/explore/reset"
-                , hx "target" "#view"
-                , hx "swap" "innerHTML"
-                , title_ "Forgets this sheet's cells and names. Other sheets and the sample tables are untouched."
-                ]
-                $ do
-                    input_ [type_ "hidden", name_ "sheet", value_ sheetId]
-                    button_ [type_ "submit", class_ "text-xs text-gray-400 hover:text-bad-500 hover:underline"] "Forget this sheet"
-    let shown = if null savedCells then starterCells else savedCells
-    div_ [id_ "sheet", attr' "data-sheet" sheetId, attr' "data-cell-count" (T.pack (show (length shown :: Int)))] $
-        forM_ (zipWith (\i src -> (scopeOf i, src)) [1 :: Int ..] shown) (uncurry (cell sheetId))
-    template_ [id_ "cell-template"] (cell sheetId "@@CELL@@" "")
+    UI.pageHead
+        "Microworld"
+        "Explore"
+        "Play with working lines. Move a knob and the answer is redrawn; keep three what-ifs side by side in the worksheet below."
+        $ do
+            a_ (UI.viewLinkAttrs "/console" <> [class_ UI.btnSecondaryClass]) "Open the Console →"
+            a_ (UI.viewLinkAttrs "/start" <> [class_ (UI.btnGhostClass <> " " <> UI.btnSmallClass)]) "Quick start"
+    nav_ [class_ "gw-experiment-index", attr "aria-label" "Experiments on this page"] $ do
+        span_ [class_ "gw-experiment-index-label"] "Jump to"
+        forM_ experiments $ \x ->
+            a_ [href_ ("#experiment-" <> xId x), class_ "gw-experiment-index-link"] $ do
+                span_ [class_ "mono text-xs text-gray-400"] (toHtml (experimentNumber x))
+                span_ (toHtml (xTitle x))
+    section_ [class_ "mb-10", attr "aria-labelledby" "experiments-title"] $ do
+        div_ [class_ "gw-section-bar"] $ do
+            div_ $ do
+                h2_ [id_ "experiments-title", class_ "gw-section-title"] "Experiments"
+                UI.sectionSubtitle "Each card is a working line with named knobs. Move a knob and the result follows — the line stays visible so the change is easy to read."
+            UI.badgeAccent (T.pack (show (length experiments)) <> " experiments")
+        div_ [class_ "gw-experiment-list"] $ forM_ experiments experimentCard
+    section_ [attr "aria-labelledby" "worksheet-title"] $ do
+        div_ [class_ "gw-section-bar"] $ do
+            div_ $ do
+                h2_ [id_ "worksheet-title", class_ "gw-section-title"] "The worksheet"
+                UI.sectionSubtitle "One shared session, like a script: a name one cell defines reaches the cells after it. The console sees none of this sheet."
+            div_ [class_ "gw-toolbar"] $ do
+                UI.btnSecondary [type_ "button", id_ "add-cell"] "Add a cell"
+                UI.btnGhost
+                    [ type_ "button"
+                    , attr "data-save-sheet" ""
+                    , attr "title" "Download the cells, in order, as a script — one statement a line. The script runs the way the sheet does: one session, so a name a cell defines reaches the cells after it."
+                    ]
+                    "Save as script"
+                form_
+                    [ hx "post" "/explore/reset"
+                    , hx "target" "#view"
+                    , hx "swap" "innerHTML"
+                    , attr "title" "Forgets this sheet's cells and names. Other sheets and the sample tables are untouched."
+                    ]
+                    $ do
+                        input_ [type_ "hidden", name_ "sheet", value_ sheetId]
+                        UI.btnDanger [type_ "submit"] "Forget this sheet"
+        details_ [class_ "gw-disclosure mb-3"] $ do
+            summary_ "How the sheet works"
+            p_ [class_ "mt-1"] "The sheet is one session, the way a script is: a name one cell defines, the cells after it can use — what a cell sees is what has run so far. It is the page's own session; the console sees none of it. A sheet keeps its cells across a reload, and Forget this sheet clears only this sheet's cells and names."
+        let shown = if null savedCells then starterCells else savedCells
+        div_ [id_ "sheet", attr "data-sheet" sheetId, attr "data-cell-count" (T.pack (show (length shown :: Int)))] $
+            forM_ (zipWith (\i src -> (scopeOf i, src)) [1 :: Int ..] shown) (uncurry (cell sheetId))
+        template_ [id_ "cell-template"] (cell sheetId "@@CELL@@" "")
   where
     scopeOf i = "c" <> T.pack (show i)
     starterCells =
@@ -289,33 +305,43 @@ exploreView sheetId savedCells = do
         , ""
         ]
 
-{- | One experiment shell: the knobs and the line they rewrite, with a
-result panel that asks for its default in its own request. The panel is
-scoped by the experiment's id, so a lazy answer and a knob move answer into
-the same card and nowhere else.
+experimentNumber :: Experiment -> Text
+experimentNumber x = T.pack (show (length (takeWhile ((/= xId x) . xId) experiments) + 1))
+
+{- | One experiment card: the knobs and the line they rewrite on the left,
+the result panel that asks for its default in its own request on the right.
+The panel is scoped by the experiment's id, so a lazy answer and a knob
+move answer into the same card and nowhere else.
 -}
 experimentCard :: Experiment -> Html ()
 experimentCard x =
-    div_
+    article_
         [ class_ "experiment"
         , id_ ("experiment-" <> xId x)
-        , attr' "data-exp" (xId x)
-        , attr' "data-template" (xTemplate x)
+        , attr "data-exp" (xId x)
+        , attr "data-template" (xTemplate x)
         ]
         $ do
-            h3_ [class_ "text-base font-medium text-gray-900"] (toHtml (xTitle x))
-            p_ [class_ "text-sm text-gray-700 mt-1"] (toHtml (xBlurb x))
-            div_ [class_ "mt-3 flex flex-wrap gap-x-6 gap-y-2"] $ forM_ (xKnobs x) knob
-            p_ [class_ "mono text-xs text-gray-500 mt-3 value-wrap"] (toHtml (fillKnobs x))
-            div_
-                [ class_ "cell-result experiment-result mt-3"
-                , id_ ("result-panel-" <> xId x)
-                , hx "get" ("/explore/experiment/" <> xId x)
-                , hx "trigger" "load"
-                , hx "target" "this"
-                , hx "swap" "innerHTML"
-                ]
-                $ p_ [class_ "experiment-waiting text-xs text-gray-400"] "loading the default…"
+            div_ [class_ "gw-experiment-head"] $ do
+                span_ [class_ "gw-experiment-num mono", attr "aria-hidden" "true"] (toHtml (experimentNumber x))
+                div_ $ do
+                    h3_ [class_ "gw-experiment-title"] (toHtml (xTitle x))
+                    p_ [class_ "gw-experiment-blurb"] (toHtml (xBlurb x))
+            div_ [class_ "gw-experiment-body"] $ do
+                div_ [class_ "gw-experiment-controls"] $ do
+                    div_ [class_ "gw-knob-row"] $ forM_ (xKnobs x) knob
+                    div_ [class_ "gw-code-block mt-3"] $ do
+                        p_ [class_ "gw-code-label"] "The line"
+                        p_ [class_ "experiment-line mono text-xs text-gray-600 mt-1 value-wrap"] (toHtml (fillKnobs x))
+                div_
+                    [ class_ "cell-result experiment-result"
+                    , id_ ("result-panel-" <> xId x)
+                    , hx "get" ("/explore/experiment/" <> xId x)
+                    , hx "trigger" "load"
+                    , hx "target" "this"
+                    , hx "swap" "innerHTML"
+                    ]
+                    $ p_ [class_ "experiment-waiting text-xs text-gray-400"] "loading the default…"
 
 -- | One knob: its name, a slider, and the value as it stands.
 knob :: Knob -> Html ()
@@ -324,15 +350,15 @@ knob k =
         span_ [class_ "text-gray-600"] (toHtml (knobLabel k))
         input_
             [ type_ "range"
-            , attr' "data-knob" (knobName k)
-            , attr' "min" (knobMin k)
-            , attr' "max" (knobMax k)
-            , attr' "step" (knobStep k)
+            , attr "data-knob" (knobName k)
+            , attr "min" (knobMin k)
+            , attr "max" (knobMax k)
+            , attr "step" (knobStep k)
             , value_ (knobStart k)
             , class_ "knob-input"
-            , attr' "aria-label" (knobLabel k)
+            , attr "aria-label" (knobLabel k)
             ]
-        span_ [class_ "knob-value mono text-gray-900 tabular-nums", attr' "data-knob" (knobName k)] (toHtml (knobStart k))
+        output_ [class_ "knob-value mono text-gray-900 tabular-nums", attr "data-knob" (knobName k)] (toHtml (knobStart k))
 
 {- | One cell of the worksheet: the sheet's shared session, its own result.
 The Run button posts the cell's text to @/explore/cell@ — the sheet's
@@ -342,21 +368,23 @@ along, hidden.
 -}
 cell :: Text -> Text -> Text -> Html ()
 cell sheet scope src =
-    div_ [class_ "cell bg-white rounded-lg shadow p-4", attr' "data-cell" scope] $ do
+    div_ [class_ "cell gw-cell", attr "data-cell" scope] $ do
+        div_ [class_ "gw-cell-head"] $
+            span_ [class_ "gw-cell-label"] "Cell"
         form_ [hx "post" "/explore/cell", hx "target" "find .cell-result", hx "swap" "innerHTML"] $ do
             textarea_
                 [ name_ "expr"
                 , rows_ (T.pack (show (max 3 (length (T.lines src)))))
                 , class_ "console-input bg-white border border-gray-300 rounded-lg p-3"
                 , spellcheck_ "false"
-                , attr' "aria-label" "Cell"
-                , placeholder_ "one line, or a few: definitions and the line that uses them"
+                , attr "aria-label" "Cell"
+                , attr "placeholder" "one line, or a few: definitions and the line that uses them"
                 ]
                 (toHtml src)
             input_ [type_ "hidden", name_ "scope", value_ scope]
             input_ [type_ "hidden", name_ "sheet", value_ sheet]
-            div_ [class_ "mt-2 flex items-center"] $ do
-                button_ [type_ "submit", class_ "run-btn bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5 text-sm font-medium"] "Run"
-                button_ [type_ "button", class_ "cell-remove ml-auto text-xs text-gray-400 hover:text-bad-500"] "Remove"
-        div_ [class_ "cell-result mt-3"] $
+            div_ [class_ "mt-2 flex items-center gap-2"] $ do
+                button_ [type_ "submit", class_ (UI.btnPrimaryClass <> " run-btn")] "Run"
+                button_ [type_ "button", class_ (UI.btnDangerClass <> " " <> UI.btnSmallClass <> " cell-remove ml-auto")] "Remove"
+        div_ [class_ "cell-result mt-3", attr "aria-live" "polite"] $
             p_ [class_ "text-xs text-gray-400"] "the cell's answer appears here"

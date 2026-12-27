@@ -255,6 +255,22 @@ one at a time. *Next HUD passes:* compact table toggles/density, result
 focus modes, mobile dock polish. *Checks:* every example still runs; htmx
 preview, charts, steps, scrubs and session isolation stay intact.
 
+### U1 follow-up: the interface system and visible tools (landed 26 December)
+
+The half-built HUD pass became a small reusable design system: new
+`Web.UI` module and `gw-*` component styles in `app.css` / tokens in
+`theme.css`, used by Console, Explore, Glossary, Learn, Guide and the
+companion reader. The grouped header makes every surface visible by purpose
+(Work / Learn / Reference) with `aria-current`; the room map now names
+Explore alongside Guide, Learn and Books and adds tile links for Primer,
+Recursion and Tables. The console side dock drops hidden tabs for a visible
+stack of Examples (subject chips, one active runnable line), History,
+Glyphs and Words with counts and bounded scrolls. Explore gets a page
+header, experiment index, two-column cards and a worksheet toolbar/cell
+patterns. WebSpec pins the components, tokens, visible panels and Explore
+index; `just verify` is green at 464 tests. The remaining HUD wishes
+(density toggles, per-result focus, mobile polish) are still open.
+
 ## The computation program
 
 ### C1. The exact-chain audit (landed 26 December; the highest leverage; first)

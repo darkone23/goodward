@@ -26,11 +26,7 @@ import Control.Monad (forM_)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lucid
-import Lucid.Base (makeAttributes)
-
--- | An HTML attribute, the way the pages write them.
-attr :: Text -> Text -> Attributes
-attr = makeAttributes
+import Web.UI (attr, panelHead)
 
 {- | One word of the language, as the panel shows it: the name, its kind
 (glyph, verb, adverb, prelude or query), how it takes its arguments, a
@@ -185,31 +181,30 @@ word, each with a line that runs in the console when clicked.
 -}
 wordPanel :: Html ()
 wordPanel =
-    div_ [id_ "words"] $
-        div_ [class_ "bg-white rounded-lg shadow p-3"] $ do
-            h2_ [class_ "text-base font-light text-gray-500 mb-2"] "Words"
-            p_ [class_ "text-xs text-gray-500"] "Every word and glyph, one line each. Type to filter; click a line to run it here."
-            input_
-                [ type_ "search"
-                , class_ "word-filter mt-2 w-full rounded border border-gray-300 px-2 py-1 text-sm"
-                , placeholder_ "filter the words"
-                , attr "aria-label" "Filter the words"
-                ]
-            div_ [class_ "word-list mt-2"] $
-                forM_ glossary $ \e ->
-                    div_ [class_ "word-row", attr "data-words" (haystack e)] $ do
-                        div_ [class_ "flex items-baseline gap-2"] $ do
-                            span_ [class_ "mono text-sm font-medium text-gray-900"] (toHtml (wName e))
-                            span_ [class_ "text-xs text-muted-500"] (toHtml (wKind e))
-                            span_ [class_ "ml-auto text-xs text-gray-400"] (toHtml (wSig e))
-                        p_ [class_ "text-sm text-gray-700"] (toHtml (wMeans e))
-                        button_
-                            [ type_ "button"
-                            , attr "data-expr" (wTry e)
-                            , title_ (wTry e)
-                            , class_ "mono text-xs text-accent-600 hover:text-accent-700 hover:underline"
-                            ]
-                            (toHtml (wTry e))
+    div_ [id_ "words", class_ "dock-card gw-panel"] $ do
+        panelHead "Words" (T.pack (show (length glossary)) <> " words")
+        p_ [class_ "gw-panel-note"] "Every word and glyph, one line each. Type to filter; click a line to run it here."
+        input_
+            [ type_ "search"
+            , class_ "word-filter gw-input mt-2"
+            , placeholder_ "filter the words"
+            , attr "aria-label" "Filter the words"
+            ]
+        div_ [class_ "word-list mt-2"] $
+            forM_ glossary $ \e ->
+                div_ [class_ "word-row", attr "data-words" (haystack e)] $ do
+                    div_ [class_ "flex items-baseline gap-2"] $ do
+                        span_ [class_ "mono text-sm font-medium text-gray-900"] (toHtml (wName e))
+                        span_ [class_ "text-xs text-muted-500"] (toHtml (wKind e))
+                        span_ [class_ "ml-auto text-xs text-gray-400"] (toHtml (wSig e))
+                    p_ [class_ "text-sm text-gray-700"] (toHtml (wMeans e))
+                    button_
+                        [ type_ "button"
+                        , attr "data-expr" (wTry e)
+                        , title_ (wTry e)
+                        , class_ "mono text-xs text-accent-600 hover:text-accent-700 hover:underline"
+                        ]
+                        (toHtml (wTry e))
   where
     -- what the filter matches against, all lower case
     haystack e = T.toLower (T.unwords [wName e, wKind e, wSig e, wMeans e, wTry e])

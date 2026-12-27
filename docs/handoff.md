@@ -2,7 +2,7 @@
 
 Written 23 December 2026; brought current 26 December, for whoever picks
 this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (460 test examples, 243 conformance checks), `grad` is
+proves all of it (465 test examples, 243 conformance checks), `grad` is
 exact with an audited fallback, the study companion is in, the companion
 reader turns each
 companion-file section into a live checked page linked from the Books page
@@ -18,7 +18,8 @@ starts in one click and carries the room's map (Guide, Learn, Books) with
 progress and a next step, `/explore` is a microworld — nine experiments with
 named knobs over a worksheet of cells whose sheet is one shared session,
 the knob drag animating the chart it moves — with the wrong turns of the
-language met on purpose as Guide lesson 6, the Guide now remembers
+language met on purpose as Guide lesson 6, the tool pages share one
+interface layer (`Web.UI` + `gw-*` component styles), and the Guide now remembers
 which frames have said yes, and the Guide's lesson library is seventeen deep —
 all written as text files, from A series of integers through Derivatives,
 hand and machine, Build sin from nothing, Your own data, The sequel to A
@@ -28,6 +29,51 @@ Groups and joins** — and the remaining work is
 listed at the bottom in the order I would do it. The day's design note is
 `docs/microworld.md`; the charts' rules are in `docs/design.md`; the
 teaching surfaces are described in `docs/teaching.md`.
+
+## A shared interface layer and visible tools (26 December)
+
+A UI/UX pass over the tool surfaces, keeping the no-build-step stack:
+
+- **Reusable components.** New `Web.UI` module holds the page header
+  (`pageHead`), section heading, card, panel heading, badges, button classes
+  and wrappers, view-link attributes and tool tile; `theme.css` gained named
+  surface/border/text/radius/shadow/focus tokens and `app.css` the matching
+  `gw-*` component rules with one `:focus-visible` ring. Console, Explore,
+  Glossary, Learn, Guide and the companion reader now use these instead of
+  copying utility strings; the written style guide lives in
+  `docs/design.md` under **One interface layer**.
+- **Navigation and discoverability.** The header groups links as Work
+  (Console, Explore), Learn (Quick start, Guide, Learn, Books) and Reference
+  (Primer, Recursion, Tables), wraps on narrow screens, and marks the active
+  page with `aria-current="page"` (synced in `app.js`). The room's map now
+  has four ways in — Guide, Learn, Explore and Books — plus visible tool
+  tiles for Primer, Recursion and Tables. The console header offers Explore
+  experiments and Quick start directly.
+- **Less hidden in the console.** The side dock's four tabs (three hidden
+  panels) were replaced with a visible stack of Examples, History, Glyphs
+  and Words panels, each with a count/note and its own bounded scroll.
+  Examples expose all subjects as visible chips (no picker click to see
+  what exists), keeping one active runnable line, previous/next, and the
+  safe catalogue JSON. History stays OOB-swappable in place.
+- **Explore gets the makeover.** `/explore` now uses the shared page header,
+  an experiment index that links to every card, two-column experiment cards
+  with numbered headings, knobs and a labelled line beside the scoped
+  result, and a worksheet with a toolbar (Add a cell / Save as script /
+  Forget this sheet), cell labels and a labelled disclosure for the sheet
+  rules.
+- **Charts lead the result.** `Web.Render.renderResultScopedWithNotes` now
+  draws the chart before the value whenever a chart fits, so data cannot
+  push the visualization down on the console, Guide, Explore or worksheet
+  cells. Collection shapes (table, dictionary, vector, list) all share the
+  bounded `.result-scroll` preview and the 200-item cap; tests pin the
+  chart-before-data order.
+- **Checks.** WebSpec now pins grouped nav and `aria-current`, the shared
+  `gw-*` classes/tokens, all four visible console panels with no hidden
+  attributes, visible example subject chips, the Explore index and
+  components, chart-before-data ordering and the updated JS hooks; the
+  full suite is **465 tests**
+  (243 conformance, 22 example, 17 Euler). No evaluator, route or session
+  behaviour changed.
 
 ## Explore loads its experiments light (26 December)
 

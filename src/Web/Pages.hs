@@ -36,23 +36,21 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.Lazy qualified as TL
 import Data.Text.Lazy.Encoding qualified as TLE
 import Lucid
-import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
 import Web.Assets
 import Web.Companion (CompanionFile (..), CompanionSection (..), companionDocs, companionFileHref, companionHref, companionSectionFor)
+import Web.Explore (experiments)
 import Web.Glossary (wordPanel)
 import Web.Guide (Frame (..), Lesson (..), firstUnsolved, frameHref, lessons)
 import Web.Render
-
--- | An htmx attribute.
-hx :: Text -> Text -> Attributes
-hx name = makeAttributes ("hx-" <> name)
-
-attr :: Text -> Text -> Attributes
-attr = makeAttributes
+import Web.UI (attr, hx)
+import Web.UI qualified as UI
 
 {- | The whole page around a view. Assets load once here; views are swapped
-into @#view@ by htmx after that.
+into @#view@ by htmx after that. The header groups the room's surfaces by
+purpose — Work, Learn, Reference — so a page does not have to be found by
+trial and error. The active link is marked both visually and with
+@aria-current@.
 -}
 page :: Text -> Text -> Html () -> Html ()
 page version path view =
@@ -69,31 +67,45 @@ page version path view =
             script_ [src_ "/assets/app.js"] ("" :: Text)
             vendoredScript alpine [defer_ ""]
         body_ [class_ "min-h-screen bg-gray-50 text-gray-900", attr "x-data" ""] $ do
-            header_ [class_ "bg-white border-b border-gray-200"] $
-                div_ [class_ "max-w-7xl mx-auto px-6 py-3 flex items-center"] $ do
-                    a_ [href_ "/console", class_ "text-lg font-medium text-gray-900"] "Goodward"
-                    span_ [class_ "ml-3 inline-flex rounded px-2 text-xs bg-muted-50 text-muted-500"] "local"
-                    nav_ [class_ "ml-auto flex"] $
-                        forM_ [("/console", "Console"), ("/explore", "Explore"), ("/start", "Quick start"), ("/primer", "Primer"), ("/recursion", "Recursion"), ("/guide", "Guide"), ("/books", "Books"), ("/learn", "Learn"), ("/tables", "Tables")] $ \(base, label) -> do
-                            let href = if base == "/learn" then base <> teacherSuffixFromPath else base
-                            a_
-                                [ href_ href
-                                , hx "get" href
-                                , hx "target" "#view"
-                                , hx "push-url" "true"
-                                , class_ ("ml-6 pb-1 text-sm font-medium border-b-2 " <> (if base `T.isPrefixOf` path then navOn else navOff))
-                                , attr ":class" ("$store.nav.activePath.startsWith('" <> base <> "') ? '" <> navOn <> "' : '" <> navOff <> "'")
-                                ]
-                                label
+            a_ [href_ "#view", class_ "skip-link"] "Skip to content"
+            header_ [class_ "site-header"] $
+                div_ [class_ "max-w-7xl mx-auto px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-2"] $ do
+                    div_ [class_ "flex items-center gap-2"] $ do
+                        a_ [href_ "/console", class_ "site-brand"] "Goodward"
+                        UI.badgeMuted "local"
+                    nav_ [class_ "site-nav ml-auto", attr "aria-label" "Main navigation"] $ do
+                        navGroup "Work" [("/console", "Console"), ("/explore", "Explore")]
+                        navGroup "Learn" [("/start", "Quick start"), ("/guide", "Guide"), ("/learn", "Learn"), ("/books", "Books")]
+                        navGroup "Reference" [("/primer", "Primer"), ("/recursion", "Recursion"), ("/tables", "Tables")]
             main_ [id_ "view", class_ "max-w-7xl mx-auto px-6 py-6"] view
             footer_ [class_ "max-w-7xl mx-auto px-6 py-6 text-xs text-gray-500"] $ do
                 toHtml ("goodward " <> version <> " · a small array language over DuckDB, written in Haskell · ")
                 a_ [href_ "/teach", class_ "text-gray-400 hover:text-gray-700 hover:underline"] "Teaching"
   where
-    navOn = "border-accent-500 text-gray-900"
-    navOff = "border-transparent text-gray-500"
     teacherSuffixFromPath = if "?teacher=1" `T.isSuffixOf` path then "?teacher=1" else ""
     vendoredScript a extra = script_ ([src_ (assetPath a), integrity_ (assetIntegrity a)] <> extra) ("" :: Text)
+    navGroup :: Text -> [(Text, Text)] -> Html ()
+    navGroup label links =
+        div_ [class_ "nav-group"] $ do
+            span_ [class_ "nav-group-label"] (toHtml label)
+            div_ [class_ "nav-links"] $
+                forM_ links $ \(base, text) -> do
+                    let href = if base == "/learn" then base <> teacherSuffixFromPath else base
+                        active = base `T.isPrefixOf` path
+                        linkClass = "nav-link" <> (if active then " is-active" else "")
+                        currentAttrs = [attr "aria-current" "page" | active]
+                    a_
+                        ( [ href_ href
+                          , hx "get" href
+                          , hx "target" "#view"
+                          , hx "push-url" "true"
+                          , class_ linkClass
+                          , attr "data-nav-link" ""
+                          , attr "data-nav-base" base
+                          ]
+                            <> currentAttrs
+                        )
+                        (toHtml text)
 
 -- | The kernel glyphs: what each means alone and between two things.
 glyphs :: [(Text, Text, Text)]
@@ -309,30 +321,31 @@ adExamples =
     , ("What the store does for a query", "explain select avg bid by exchange from auctions where date=2026.01.05, won")
     ]
 
-card :: Html () -> Html ()
-card = div_ [class_ "bg-white rounded-lg shadow p-4"]
-
-sectionTitle :: Text -> Html ()
-sectionTitle = h2_ [class_ "text-lg font-light text-gray-500 mb-3"] . toHtml
-
 consoleView :: Text -> [Text] -> M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
 consoleView prefill history guideProgress progress stored = do
+    UI.pageHead
+        "Console"
+        "Ask the data"
+        "Type an expression and it answers as you type; Run keeps the answer. Every line is a conversation with the data."
+        $ do
+            a_ (UI.viewLinkAttrs "/explore" <> [class_ UI.btnSecondaryClass]) "Explore experiments →"
+            a_ (UI.viewLinkAttrs "/start" <> [class_ (UI.btnGhostClass <> " " <> UI.btnSmallClass)]) "Quick start"
     form_ [hx "post" "/eval", hx "target" "#result", hx "swap" "innerHTML", class_ "console-panel console-form"] $ do
         div_ [class_ "console-panel-head"] $ do
             label_ [for_ "expr", class_ "text-xs font-medium text-gray-500"] "Expression"
-            div_ [class_ "ml-auto flex items-center gap-3 text-xs"] $ do
+            div_ [class_ "ml-auto flex flex-wrap items-center gap-2 text-xs"] $ do
                 a_
                     [ href_ (consoleLink prefill)
                     , attr "data-share" ""
                     , title_ "Copy a link that opens the console with this line"
-                    , class_ "text-gray-500 hover:text-accent-600 hover:underline"
+                    , class_ (UI.btnGhostClass <> " " <> UI.btnSmallClass)
                     ]
                     "Copy link"
                 button_
                     [ type_ "button"
                     , attr "data-download" ""
                     , title_ "Save these lines as a script file, one statement a line"
-                    , class_ "text-gray-500 hover:text-accent-600 hover:underline"
+                    , class_ (UI.btnGhostClass <> " " <> UI.btnSmallClass)
                     ]
                     "Download as script"
         textarea_
@@ -347,7 +360,7 @@ consoleView prefill history guideProgress progress stored = do
             ]
             (toHtml prefill)
         div_ [class_ "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"] $ do
-            button_ [type_ "submit", class_ "run-btn bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Run"
+            button_ [type_ "submit", class_ (UI.btnPrimaryClass <> " run-btn")] "Run"
             span_ [class_ "text-xs text-gray-500"] $ do
                 kbd_ "⌘"
                 " or "
@@ -358,12 +371,9 @@ consoleView prefill history guideProgress progress stored = do
                 code_ [class_ "mono"] "2*3+4"
                 " is 14."
             a_
-                [ href_ "/guide"
-                , hx "get" "/guide"
-                , hx "target" "#view"
-                , hx "push-url" "true"
-                , class_ "ml-auto text-xs text-accent-600 hover:text-accent-700 hover:underline"
-                ]
+                ( UI.viewLinkAttrs "/guide"
+                    <> [class_ (UI.btnGhostClass <> " " <> UI.btnSmallClass <> " ml-auto")]
+                )
                 "New here? Try the Guide →"
     div_ [class_ "console-grid"] $ do
         section_ [class_ "result-hud", attr "aria-label" "Console result"] $ do
@@ -373,93 +383,61 @@ consoleView prefill history guideProgress progress stored = do
             div_ [id_ "result", class_ "hud-body"] $
                 if null history && T.null (T.strip prefill)
                     then emptyState guideProgress progress stored
-                    else card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the side panel.")
-        -- The side dock keeps the reference and examples one panel high, so a
-        -- long result and a long reference never stack into one tall page.
-        aside_ [class_ "side-dock", attr "aria-label" "Console side panels"] $ do
-            div_ [class_ "dock-tabs", attr "role" "tablist", attr "aria-label" "Console panels"] $ do
-                dockTab "examples" "Examples" True
-                dockTab "history" "History" False
-                dockTab "glyphs" "Glyphs" False
-                dockTab "words" "Words" False
-            div_
-                [ id_ "panel-examples"
-                , class_ "dock-panel"
-                , attr "role" "tabpanel"
-                , attr "aria-labelledby" "tab-examples"
-                ]
-                examplesPanel
-            div_
-                [ id_ "panel-history"
-                , class_ "dock-panel"
-                , attr "role" "tabpanel"
-                , attr "aria-labelledby" "tab-history"
-                , attr "hidden" "hidden"
-                ]
-                (historyPanel False history)
-            div_
-                [ id_ "panel-glyphs"
-                , class_ "dock-panel"
-                , attr "role" "tabpanel"
-                , attr "aria-labelledby" "tab-glyphs"
-                , attr "hidden" "hidden"
-                ]
-                glyphsPanel
-            div_
-                [ id_ "panel-words"
-                , class_ "dock-panel"
-                , attr "role" "tabpanel"
-                , attr "aria-labelledby" "tab-words"
-                , attr "hidden" "hidden"
-                ]
-                wordPanel
-  where
-    dockTab :: Text -> Text -> Bool -> Html ()
-    dockTab name label on =
-        button_
-            [ type_ "button"
-            , id_ ("tab-" <> name)
-            , attr "role" "tab"
-            , attr "aria-controls" ("panel-" <> name)
-            , attr "aria-selected" (if on then "true" else "false")
-            , attr "tabindex" (if on then "0" else "-1")
-            , attr "data-dock-tab" name
-            , class_ "dock-tab"
-            ]
-            (toHtml label)
+                    else UI.card (p_ [class_ "text-sm text-gray-500"] "Results appear here. Run something of your own, or pick an example from the side panels.")
+        -- The side column keeps the reference and examples one compact panel
+        -- high each, and every panel is visible so nothing is hidden behind
+        -- a click to discover that it exists.
+        aside_ [class_ "side-dock", attr "aria-label" "Console tools"] $ do
+            section_ [id_ "panel-examples", class_ "dock-panel", attr "aria-label" "Examples"] examplesPanel
+            section_ [id_ "panel-history", class_ "dock-panel", attr "aria-label" "History"] (historyPanel False history)
+            section_ [id_ "panel-glyphs", class_ "dock-panel", attr "aria-label" "Glyphs"] glyphsPanel
+            section_ [id_ "panel-words", class_ "dock-panel", attr "aria-label" "Words"] wordPanel
 
-{- | One group, and one example inside it, at a time. The full list rides
-along as data for the arrow buttons and the subject picker; the active
-example itself is a normal @data-expr@ button that fills and runs the
-console exactly like every other example.
+{- | One group, and one example inside it, at a time. Every subject is
+visible as a chip so the catalogue can be browsed without opening a picker;
+the full list rides along as data for the chips and arrow buttons, and the
+active example itself is a normal @data-expr@ button that fills and runs
+the console exactly like every other example.
 -}
 examplesPanel :: Html ()
 examplesPanel =
     div_
         [ id_ "examples"
-        , class_ "bg-white rounded-lg shadow p-3"
+        , class_ "dock-card gw-panel"
         , attr "data-example-group" "0"
         , attr "data-example-index" "0"
         ]
         $ do
-            div_ [class_ "flex items-center gap-2 mb-2"] $ do
-                h2_ [class_ "text-base font-light text-gray-500"] "Examples"
+            div_ [class_ "gw-panel-head"] $ do
+                h2_ [class_ "gw-section-title"] "Examples"
                 span_
-                    [ class_ "ml-auto text-xs text-gray-400 tabular-nums"
+                    [ class_ "gw-section-meta tabular-nums"
                     , attr "data-example-count" ""
                     , attr "aria-live" "polite"
                     ]
                     (toHtml ("1 / " <> T.pack (show (length firstEntries))))
-            label_ [for_ "example-group", class_ "text-xs text-gray-500"] "Subject"
-            select_
+            p_ [class_ "gw-panel-note"] $
+                toHtml
+                    ( T.pack (show (length examples))
+                        <> " subjects · "
+                        <> T.pack (show totalExamples)
+                        <> " runnable lines. Pick a subject, then click the active line to run it."
+                    )
+            div_
                 [ id_ "example-group"
-                , class_ "example-group mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm"
-                , attr "aria-label" "Example subject"
+                , class_ "gw-chip-row"
+                , attr "role" "group"
+                , attr "aria-label" "Example subjects"
                 ]
                 $ forM_ (zip [0 :: Int ..] examples)
                 $ \(i, (group, _)) ->
-                    option_
-                        ([value_ (T.pack (show i))] <> [attr "selected" "selected" | i == 0])
+                    button_
+                        [ type_ "button"
+                        , attr "data-example-group-pick" (T.pack (show i))
+                        , attr "aria-pressed" (if i == 0 then "true" else "false")
+                        , class_ "gw-chip"
+                        , title_ ("Show the " <> group <> " examples")
+                        ]
                         (toHtml group)
             div_ [class_ "mt-2"] $ do
                 button_
@@ -500,6 +478,7 @@ examplesPanel =
     (firstLabel, firstSrc) = case firstEntries of
         (e : _) -> e
         [] -> ("", "")
+    totalExamples = sum (map (length . snd) examples)
 
 -- | The full example catalogue, safe to put inside a script element.
 examplesDataJson :: Text
@@ -508,8 +487,9 @@ examplesDataJson =
 
 glyphsPanel :: Html ()
 glyphsPanel =
-    div_ [id_ "glyphs", class_ "bg-white rounded-lg shadow p-3"] $ do
-        h2_ [class_ "text-base font-light text-gray-500 mb-2"] "Glyphs"
+    div_ [id_ "glyphs", class_ "dock-card gw-panel"] $ do
+        UI.panelHead "Glyphs" (T.pack (show (length glyphs)) <> " symbols")
+        p_ [class_ "gw-panel-note"] "What each symbol means alone and between two things."
         div_ [class_ "dock-scroll"] $
             table_ [class_ "glyph-table text-sm min-w-full"] $ do
                 thead_ $ tr_ $ do
@@ -529,22 +509,23 @@ glyphsPanel =
             code_ [class_ "mono"] "f'"
             " each."
 
-{- | The room's map: the three routes from first contact — learn the
-language (Guide), practise (Learn), use it on a book (Books) — each with
-its one-line promise, current progress from the existing tables when there
-is any, and the next step. Shown on the console's empty state and on Quick
-start.
+{- | The room's map: the routes from first contact — learn the language
+(Guide), practise (Learn), play with the ideas (Explore), use it on a book
+(Books) — each with its one-line promise, current progress from the
+existing tables when there is any, and the next step. A second row makes
+the remaining reference surfaces visible too. Shown on the console's empty
+state and on Quick start.
 -}
 waysIn :: M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
 waysIn guideSolved puzzleProgress stored =
     section_
         [ class_ "mt-4 rounded-lg border border-gray-200 p-4"
         , attr "data-room-map" ""
-        , attr "aria-label" "Three ways in"
+        , attr "aria-label" "Ways into the room"
         ]
         $ do
-            p_ [class_ "text-sm font-medium text-gray-700"] "Three ways in"
-            div_ [class_ "mt-2 space-y-2"] $ do
+            p_ [class_ "text-sm font-medium text-gray-700"] "Ways in"
+            div_ [class_ "mt-2 grid gap-2 md:grid-cols-2"] $ do
                 wayIn
                     "Learn the language"
                     "Guide"
@@ -560,19 +541,31 @@ waysIn guideSolved puzzleProgress stored =
                     nextLearnHref
                     learnAction
                 wayIn
+                    "Explore and play"
+                    "Explore"
+                    (T.pack (show (length experiments)) <> " experiments · worksheet")
+                    "Move a knob on a working line and keep three what-ifs side by side in the worksheet."
+                    "/explore"
+                    "Open the experiment shelf →"
+                wayIn
                     "Use it on a book"
                     "Books"
                     booksStatus
                     "Read The Little Learner or Dive into Deep Learning beside checked companion lines."
                     "/books"
                     "Open the chapter map →"
+            p_ [class_ "mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500"] "More in the room"
+            div_ [class_ "mt-2 gw-tool-grid"] $ do
+                UI.toolCard "Reference" "Primer" "Every rule of the language on one screen, with runnable examples." "/primer"
+                UI.toolCard "Reference" "Recursion" "Recursion habits from SICP and The Little Schemer, side by side." "/recursion"
+                UI.toolCard "Data" "Tables" "What is stored, its columns, and a query to start from." "/tables"
   where
     tshow :: (Show a) => a -> Text
     tshow = T.pack . show
 
     wayIn :: Text -> Text -> Text -> Text -> Text -> Text -> Html ()
     wayIn title tag status promise href action =
-        div_ [class_ "rounded border border-gray-200 p-3"] $ do
+        div_ [class_ "gw-way"] $ do
             div_ [class_ "flex flex-wrap items-baseline gap-x-2"] $ do
                 h3_ [class_ "text-sm font-medium text-gray-900"] (toHtml title)
                 span_ [class_ "text-xs text-gray-500"] (toHtml tag)
@@ -580,12 +573,9 @@ waysIn guideSolved puzzleProgress stored =
                     span_ [class_ "ml-auto text-xs text-gray-500 tabular-nums"] (toHtml status)
             p_ [class_ "text-xs text-gray-700 mt-1"] (toHtml promise)
             a_
-                [ href_ href
-                , hx "get" href
-                , hx "target" "#view"
-                , hx "push-url" "true"
-                , class_ "inline-block mt-1 text-sm text-accent-600 hover:text-accent-700 hover:underline"
-                ]
+                ( UI.viewLinkAttrs href
+                    <> [class_ "inline-block mt-1 text-sm text-accent-600 hover:text-accent-700 hover:underline"]
+                )
                 (toHtml action)
 
     guideTotal = length [() | l <- lessons, f <- leFrames l, isJust (frExpected f)]
@@ -651,7 +641,7 @@ only.
 -}
 emptyState :: M.Map (Int, Int) Bool -> M.Map Int Progress -> [Text] -> Html ()
 emptyState guideProgress progress stored =
-    card $ do
+    UI.card $ do
         p_ [class_ "text-sm text-gray-500"] "Results appear here."
         p_ [class_ "text-sm text-gray-700 mt-3 font-medium"] "First steps:"
         ol_ [class_ "mt-2 ml-5 text-sm text-gray-700 list-decimal space-y-2"] $ do
@@ -674,16 +664,21 @@ emptyState guideProgress progress stored =
             (toHtml src)
 
 {- | What was run, newest first. With the flag set it replaces the panel
-already on the page (an htmx out-of-band swap).
+already on the page (an htmx out-of-band swap). The panel is always visible
+in the side stack; its count makes an empty history distinguishable at a
+glance.
 -}
 historyPanel :: Bool -> [Text] -> Html ()
 historyPanel oob history =
-    div_ ([id_ "history", class_ "bg-white rounded-lg shadow p-3"] <> [hx "swap-oob" "true" | oob]) $ do
-        h2_ [class_ "text-base font-light text-gray-500 mb-2"] "History"
-        when (null history) (p_ [class_ "text-sm text-gray-500"] "Nothing run yet.")
-        div_ [class_ "history-list"] $
-            forM_ history $ \src ->
-                button_ [type_ "button", attr "data-expr" src, title_ src, class_ "history-item mono text-sm py-1 text-gray-700 hover:text-accent-600"] (toHtml src)
+    div_
+        ([id_ "history", class_ "dock-card gw-panel"] <> [hx "swap-oob" "true" | oob])
+        $ do
+            UI.panelHead "History" (if null history then "empty" else T.pack (show (length history)) <> " runs")
+            when (null history) $
+                p_ [class_ "gw-panel-note"] "Nothing run yet. Lines you run collect here, ready to click again."
+            div_ [class_ "history-list"] $
+                forM_ history $ \src ->
+                    button_ [type_ "button", attr "data-expr" src, title_ src, class_ "history-item mono text-sm py-1 text-gray-700 hover:text-accent-600"] (toHtml src)
 
 -- Learn ---------------------------------------------------------------------
 
@@ -693,7 +688,7 @@ pill colours = span_ [class_ ("inline-flex rounded px-2 text-xs font-medium " <>
 -- | What to run when a chapter's tables are missing.
 missingCard :: [Text] -> Html ()
 missingCard missing =
-    card $ do
+    UI.card $ do
         p_ [class_ "text-sm text-gray-700"] $ do
             "This chapter reads "
             code_ [class_ "mono"] (toHtml (T.intercalate ", " missing))
@@ -744,7 +739,7 @@ learnView teacher progress stored = do
                 ]
                 $ do
                     when teacher (input_ [type_ "hidden", name_ "teacher", value_ "1"])
-                    button_ [type_ "submit", class_ "text-xs text-gray-400 hover:text-bad-500 hover:underline"] "Reset progress"
+                    button_ [type_ "submit", class_ (UI.btnDangerClass <> " " <> UI.btnSmallClass)] "Reset progress"
     forM_ chapters $ \chapter -> do
         let mine = filter ((== chapter) . pzChapter) puzzles
             done = length (filter (\p -> maybe False prSolved (M.lookup (pzId p) progress)) mine)
@@ -770,8 +765,8 @@ learnView teacher progress stored = do
                                         | otherwise -> pill "bg-gray-100 text-gray-500" "Locked"
                             p_ [class_ ("mt-1 text-sm font-medium " <> (if open then "text-gray-900" else "text-gray-500"))] (toHtml (pzTitle p))
                     if open
-                        then a_ [href_ href, hx "get" href, hx "target" "#view", hx "push-url" "true", class_ "block bg-white rounded-lg shadow p-4 hover:bg-accent-50"] inside
-                        else div_ [class_ "bg-white rounded-lg shadow p-4"] inside
+                        then a_ [href_ href, hx "get" href, hx "target" "#view", hx "push-url" "true", class_ "gw-card block hover:bg-accent-50"] inside
+                        else div_ [class_ "gw-card"] inside
 
 -- | One puzzle: what is asked, the data, the target, and where to answer.
 puzzleView :: Bool -> Puzzle -> Progress -> Either EvalError Value -> Html ()
@@ -786,14 +781,14 @@ puzzleView teacher p progress target = do
         div_ $ do
             unless (null (pzSetup p)) $
                 div_ [class_ "mb-4"] $
-                    card $ do
-                        sectionTitle "Given"
+                    UI.card $ do
+                        UI.sectionTitle "Given"
                         forM_ (pzSetup p) (p_ [class_ "mono text-sm"] . toHtml)
             form_ [hx "post" (base <> "/check"), hx "target" "#puzzle-result", hx "swap" "innerHTML"] $ do
                 when teacher (input_ [type_ "hidden", name_ "teacher", value_ "1"])
                 textarea_ [id_ "answer", name_ "expr", rows_ "2", class_ "console-input bg-white border border-gray-300 rounded-lg p-3", autofocus_, spellcheck_ "false", attr "aria-label" "Your answer"] ""
                 div_ [class_ "mt-2 flex items-center"] $ do
-                    button_ [type_ "submit", class_ "bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] "Check"
+                    button_ [type_ "submit", class_ UI.btnPrimaryClass] "Check"
                     button_ [type_ "button", hx "post" (base <> "/hint"), hx "target" "#hint", hx "swap" "innerHTML", class_ "ml-3 text-sm text-gray-500 hover:text-gray-900 hover:underline"] "Hint"
                     when teacher $
                         button_ [type_ "button", hx "post" (base <> "/reveal"), hx "target" "#puzzle-result", hx "swap" "innerHTML", class_ "ml-3 text-sm text-gray-500 hover:text-gray-900 hover:underline"] "Reveal answer"
@@ -801,8 +796,8 @@ puzzleView teacher p progress target = do
             div_ [id_ "hint", class_ "mt-3"] mempty
             div_ [id_ "puzzle-result", class_ "mt-4"] mempty
         div_ $
-            card $ do
-                sectionTitle "Target"
+            UI.card $ do
+                UI.sectionTitle "Target"
                 either (renderErrorCard "") valueHtml target
 
 -- | The chapter's bow: the words it used and an ungraded line to vary.
@@ -836,8 +831,8 @@ checkCard teacher p progress src = \case
                     a_ [href_ back, hx "get" back, hx "target" "#view", hx "push-url" "true", class_ "inline-block mt-3 text-sm text-good-900 hover:underline"] "Back to the chapters →"
     Wrong mine target -> do
         div_ [class_ "card-grid"] $ do
-            card (sectionTitle "You got" >> valueHtml mine)
-            card (sectionTitle "Target" >> valueHtml target)
+            UI.card (UI.sectionTitle "You got" >> valueHtml mine)
+            UI.card (UI.sectionTitle "Target" >> valueHtml target)
         reveal
     Failed e -> renderErrorCard src e >> reveal
   where
@@ -885,9 +880,9 @@ tablesView cards = do
         "; read a file with "
         code_ [class_ "mono"] "load \"path.csv\""
         "."
-    when (null cards) (card (p_ [class_ "text-sm text-gray-500"] "No tables yet."))
+    when (null cards) (UI.card (p_ [class_ "text-sm text-gray-500"] "No tables yet."))
     div_ [class_ "card-grid"] $ forM_ cards $ \tc ->
-        card $ do
+        UI.card $ do
             div_ [class_ "flex items-center"] $ do
                 h2_ [class_ "mono text-lg font-medium text-gray-900"] (toHtml (tcName tc))
                 span_ [class_ "ml-auto"] (pill "bg-muted-50 text-muted-500" (thousands (tcRows tc) <> " rows"))

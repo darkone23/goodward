@@ -42,6 +42,7 @@ import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
 import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw)
 import Web.Render (renderErrorCard, renderResultWithNotes)
+import Web.UI qualified as UI
 
 data Lesson = Lesson
     { leTitle :: Text
@@ -331,11 +332,11 @@ guideView solved l current = div_ [class_ "prose-column"] $ do
             ]
             $ button_
                 [ type_ "submit"
-                , class_ "text-xs text-gray-400 hover:text-bad-500 hover:underline"
+                , class_ (UI.btnDangerClass <> " " <> UI.btnSmallClass)
                 ]
                 "Reset progress"
     continueLink
-    div_ [class_ "bg-white rounded-lg shadow p-4 mt-4"] $ do
+    div_ [class_ "gw-card mt-4"] $ do
         p_ [class_ "text-xs uppercase tracking-wide text-gray-500"] $
             toHtml
                 ( "Lesson "
@@ -389,7 +390,7 @@ guideView solved l current = div_ [class_ "prose-column"] $ do
                     ]
                     (toHtml (frExpr current))
                 div_ [class_ "mt-2 flex items-center gap-3"] $ do
-                    button_ [type_ "submit", class_ "bg-accent-500 hover:bg-accent-600 text-white rounded px-4 py-2 text-sm font-medium"] $
+                    button_ [type_ "submit", class_ UI.btnPrimaryClass] $
                         toHtml (if isNothing (frExpected current) then ("Run" :: Text) else "Run & check")
                     a_
                         [ href_ (consoleLink (T.intercalate "\n" (frSetup current <> [frExpr current])))

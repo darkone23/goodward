@@ -5,6 +5,7 @@ document.addEventListener('alpine:init', () => {
   Alpine.store('nav', { activePath: window.location.pathname });
 });
 document.addEventListener('DOMContentLoaded', () => {
+  syncNav();
   document.body.addEventListener('htmx:afterSettle', syncNav);
   document.body.addEventListener('htmx:responseError', (e) => {
     if (retryExperimentDefault(e)) return;
@@ -30,7 +31,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 function syncNav() {
-  if (window.Alpine && Alpine.store('nav')) Alpine.store('nav').activePath = window.location.pathname;
+  const path = window.location.pathname;
+  if (window.Alpine && Alpine.store('nav')) Alpine.store('nav').activePath = path;
+  document.querySelectorAll('[data-nav-link]').forEach((link) => {
+    const base = link.dataset.navBase || '';
+    const active = base !== '' && path.startsWith(base);
+    link.classList.toggle('is-active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
 }
 window.addEventListener('popstate', syncNav);
 
@@ -64,40 +73,6 @@ document.addEventListener('click', (e) => {
   if (item.dataset.run !== 'no') input.form.requestSubmit();
 });
 
-// ---- Console side dock: one panel at a time --------------------------------
-function selectDockTab(tab) {
-  const dock = tab.closest('.side-dock');
-  if (!dock) return;
-  const name = tab.dataset.dockTab;
-  dock.querySelectorAll('[role="tab"]').forEach((t) => {
-    const on = t === tab;
-    t.setAttribute('aria-selected', on ? 'true' : 'false');
-    t.tabIndex = on ? 0 : -1;
-  });
-  dock.querySelectorAll('[role="tabpanel"]').forEach((panel) => {
-    panel.hidden = panel.id !== 'panel-' + name;
-  });
-}
-document.addEventListener('click', (e) => {
-  const tab = e.target.closest('[data-dock-tab]');
-  if (tab) selectDockTab(tab);
-});
-document.addEventListener('keydown', (e) => {
-  const tab = e.target.closest('[data-dock-tab]');
-  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-  const tabs = Array.from(tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
-  const at = tabs.indexOf(tab);
-  if (at < 0) return;
-  let next = at;
-  if (e.key === 'ArrowLeft') next = (at - 1 + tabs.length) % tabs.length;
-  else if (e.key === 'ArrowRight') next = (at + 1) % tabs.length;
-  else if (e.key === 'Home') next = 0;
-  else if (e.key === 'End') next = tabs.length - 1;
-  e.preventDefault();
-  selectDockTab(tabs[next]);
-  tabs[next].focus();
-});
-
 // ---- Console examples: one subject and one example at a time --------------
 function exampleCatalogue() {
   const node = document.getElementById('examples-data');
@@ -117,8 +92,9 @@ function showExample(box, group, index) {
   const [label, src] = entries[at];
   box.dataset.exampleGroup = String(group);
   box.dataset.exampleIndex = String(at);
-  const picker = box.querySelector('.example-group');
-  if (picker && picker.value !== String(group)) picker.value = String(group);
+  box.querySelectorAll('[data-example-group-pick]').forEach((chip) => {
+    chip.setAttribute('aria-pressed', Number(chip.dataset.exampleGroupPick) === group ? 'true' : 'false');
+  });
   const run = box.querySelector('#example-run');
   if (run) {
     run.dataset.expr = src;
@@ -138,13 +114,13 @@ function showExample(box, group, index) {
     button.disabled = step < 0 ? at === 0 : at >= entries.length - 1;
   });
 }
-document.addEventListener('change', (e) => {
-  const picker = e.target.closest('.example-group');
-  if (!picker) return;
-  const box = picker.closest('#examples');
-  if (box) showExample(box, Number(picker.value), 0);
-});
 document.addEventListener('click', (e) => {
+  const pick = e.target.closest('[data-example-group-pick]');
+  if (pick) {
+    const box = pick.closest('#examples');
+    if (box) showExample(box, Number(pick.dataset.exampleGroupPick), 0);
+    return;
+  }
   const step = e.target.closest('[data-example-step]');
   if (!step) return;
   const box = step.closest('#examples');
@@ -363,7 +339,7 @@ function knobLine(card) {
 
 async function runExperiment(card) {
   const expr = knobLine(card);
-  const shown = card.querySelector('.mono.text-xs'); // the line, kept legible beside the knobs
+  const shown = card.querySelector('.experiment-line'); // the line, kept legible beside the knobs
   if (shown) shown.textContent = expr;
   const scope = card.dataset.exp || '';
   card._runSeq = (card._runSeq || 0) + 1;

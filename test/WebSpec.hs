@@ -316,6 +316,23 @@ spec = do
             lacks "<b>" c
             has "\\u003cb>" c
 
+        it "puts the chart before the data and bounds every long value alike" $ do
+            grouped <- eval' "select sum size by sym from t"
+            let groupedBody = bodyOf grouped
+            liftIO $ do
+                let chartAt = T.length (fst (T.breakOn "id=\"chart\"" groupedBody))
+                    dataAt = T.length (fst (T.breakOn "<table" groupedBody))
+                chartAt `shouldSatisfy` (< dataAt)
+            longVec <- eval' "1+til 300"
+            mapM_ (`has` longVec) ["showing 200 of 300", "class=\"result-scroll\""]
+            let vecBody = bodyOf longVec
+            liftIO $ do
+                let chartAt = T.length (fst (T.breakOn "id=\"chart\"" vecBody))
+                    dataAt = T.length (fst (T.breakOn "showing 200 of 300" vecBody))
+                chartAt `shouldSatisfy` (< dataAt)
+            named <- eval' "1 2 3"
+            has "class=\"result-scroll\"" named
+
         it "shows the first 200 of a long result" $ eval' "til 300" >>= has "showing 200 of 300"
 
         it "keeps the session between requests" $ do
@@ -388,13 +405,13 @@ spec = do
             liftIO (beforeHistory `shouldSatisfy` T.isInfixOf "id=\"examples\"")
             liftIO (afterResult `shouldSatisfy` T.isInfixOf "id=\"examples\"")
 
-        it "offers the whole example catalogue in the subject picker as data" $ do
+        it "offers the whole example catalogue as visible subject chips and data" $ do
             r <- getHx "/console"
             let body = bodyOf r
-            liftIO $ T.count "<option" body `shouldBe` length examples
+            liftIO $ T.count "data-example-group-pick=\"" body `shouldBe` length examples
             mapM_ (`has` r) [group | (group, _) <- examples]
 
-        it "keeps the result in a bounded HUD with tabbed side panels" $ do
+        it "keeps the result in a bounded HUD with every side tool visible" $ do
             r <- getHx "/console"
             mapM_
                 (`has` r)
@@ -402,33 +419,29 @@ spec = do
                 , "id=\"result\""
                 , "class=\"hud-body\""
                 , "class=\"side-dock\""
-                , "role=\"tablist\""
-                , "role=\"tab\""
-                , "role=\"tabpanel\""
                 , "id=\"panel-examples\""
                 , "id=\"panel-history\""
                 , "id=\"panel-glyphs\""
                 , "id=\"panel-words\""
-                , "aria-selected=\"true\""
-                , "aria-selected=\"false\""
+                , "class=\"dock-card gw-panel\""
+                , "id=\"panel-examples\" class=\"dock-panel\" aria-label=\"Examples\""
                 ]
             let body = bodyOf r
-            liftIO $ T.count "role=\"tab\"" body `shouldBe` 4
-            liftIO $ T.count "role=\"tabpanel\"" body `shouldBe` 4
-            liftIO $ T.count "hidden=\"hidden\"" body `shouldBe` 3
+            liftIO $ T.count "role=\"tab\"" body `shouldBe` 0
+            liftIO $ T.count "role=\"tabpanel\"" body `shouldBe` 0
+            liftIO $ T.count "hidden=\"hidden\"" body `shouldBe` 0
             js <- get "/assets/app.js"
             mapM_
                 (`has` js)
-                [ "selectDockTab"
-                , "data-dock-tab"
-                , "panel.hidden = panel.id !== 'panel-' + name"
-                , "selectDockTab(tabs[next])"
-                , "showExample"
+                [ "showExample"
                 , "exampleCatalogue"
                 , "examples-data"
+                , "data-example-group-pick"
                 , "data-example-step"
                 , "run.dataset.expr = src"
                 , "button.disabled = step < 0 ? at === 0 : at >= entries.length - 1"
+                , "is-active"
+                , "aria-current"
                 ]
             css <- get "/assets/app.css"
             mapM_
@@ -437,8 +450,11 @@ spec = do
                 , ".hud-body"
                 , "max-height: clamp"
                 , ".side-dock"
-                , ".dock-tabs"
-                , ".dock-panel[hidden]"
+                , ".dock-panel"
+                , ".gw-panel"
+                , ".gw-chip"
+                , ".gw-tool-grid"
+                , ":focus-visible"
                 , ".example-active"
                 , ".history-list"
                 ]
@@ -447,7 +463,8 @@ spec = do
             r <- eval' "1+1"
             mapM_ (`has` r) ["id=\"history\"", "hx-swap-oob=\"true\"", "class=\"history-list\""]
             h <- getHx "/console"
-            mapM_ (`has` h) ["id=\"panel-history\"", "hidden=\"hidden\""]
+            mapM_ (`has` h) ["id=\"panel-history\"", "id=\"history\"", "class=\"dock-card gw-panel\""]
+            liftIO $ T.count "hidden=\"hidden\"" (bodyOf h) `shouldBe` 0
 
         it "runs several lines as a script, defining names and then using them" $
             eval' "sq: {x*x}\ncube: {[n] n*sq n}\ncube 3" >>= has ">27<"
@@ -703,16 +720,16 @@ spec = do
                 -- the rendered share link carries the text, encoded
                 has "console?expr=a%0A1%20%2B%202" r
 
-    -- The room's map: three ways in, with progress read from the tables
-    -- and a next step, on the console's empty state and on Quick start.
+    -- The room's map: the ways in, with progress read from the tables and
+    -- a next step, on the console's empty state and on Quick start.
     describe "the room's map" $
         withState sampleApp $ do
-            it "offers three ways in on a fresh console with progress and next steps" $ do
+            it "offers the ways in on a fresh console with progress and next steps" $ do
                 r <- getHx "/console"
                 mapM_
                     (`has` r)
                     [ "data-room-map"
-                    , "Three ways in"
+                    , "Ways in"
                     , "Learn the language"
                     , "Take the Guide"
                     , "0 of 91 checked"
@@ -722,12 +739,20 @@ spec = do
                     , "0 of 51 solved"
                     , "href=\"/learn/1\""
                     , "Start with puzzle 1: Add to every item"
+                    , "Explore and play"
+                    , "href=\"/explore\""
+                    , "Open the experiment shelf"
                     , "Use it on a book"
                     , "href=\"/books\""
                     , "Open the chapter map"
+                    , "More in the room"
+                    , "href=\"/primer\""
+                    , "href=\"/recursion\""
+                    , "href=\"/tables\""
                     ]
                 get "/guide/1/1" `shouldRespondWith` 200
                 get "/learn/1" `shouldRespondWith` 200
+                get "/explore" `shouldRespondWith` 200
                 get "/books" `shouldRespondWith` 200
             it "shows the same map on Quick start" $ do
                 r <- getHx "/start"
@@ -735,12 +760,14 @@ spec = do
                     (`has` r)
                     [ "Quick start"
                     , "data-room-map"
-                    , "Three ways in"
+                    , "Ways in"
                     , "0 of 91 checked"
                     , "0 of 51 solved"
                     , "href=\"/guide/1/1\""
                     , "href=\"/learn/1\""
+                    , "href=\"/explore\""
                     , "href=\"/books\""
+                    , "More in the room"
                     ]
             it "reads progress from the existing tables and points at the next step" $ do
                 _ <- postForm "/guide/check" [("lesson", "1"), ("frame", "1"), ("expr", "2*3+4")]
@@ -775,18 +802,106 @@ spec = do
                 _ <- getHx "/console"
                 eval' "keepme" >>= has "4321"
 
+    -- The shared interface layer: grouped navigation and reusable components
+    -- on the tool surfaces, with the component rules in the stylesheet.
+    describe "the shared design system" $
+        withState sampleApp $ do
+            it "groups the navigation by purpose and marks the current page" $ do
+                r <- get "/console"
+                mapM_
+                    (`has` r)
+                    [ "class=\"site-header\""
+                    , "class=\"site-nav"
+                    , "class=\"skip-link\""
+                    , "Skip to content"
+                    , "class=\"nav-group\""
+                    , ">Work<"
+                    , ">Learn<"
+                    , ">Reference<"
+                    , "aria-current=\"page\""
+                    , "href=\"/console\""
+                    , "href=\"/explore\""
+                    , "href=\"/start\""
+                    , "href=\"/guide\""
+                    , "href=\"/learn\""
+                    , "href=\"/books\""
+                    , "href=\"/primer\""
+                    , "href=\"/recursion\""
+                    , "href=\"/tables\""
+                    ]
+            it "uses the shared page, panel, card and button components on the console" $ do
+                r <- getHx "/console"
+                mapM_
+                    (`has` r)
+                    [ "class=\"gw-page-head\""
+                    , "class=\"gw-eyebrow\""
+                    , "class=\"gw-page-title\""
+                    , "class=\"gw-card\""
+                    , "class=\"dock-card gw-panel\""
+                    , "class=\"gw-btn gw-btn-primary run-btn\""
+                    , "class=\"gw-chip\""
+                    ]
+            it "uses the shared components and a visible index on Explore" $ do
+                r <- getHx "/explore"
+                mapM_
+                    (`has` r)
+                    [ "class=\"gw-page-head\""
+                    , "class=\"gw-experiment-index\""
+                    , "class=\"gw-section-bar\""
+                    , "class=\"gw-experiment-list\""
+                    , "class=\"gw-btn gw-btn-secondary\""
+                    , "class=\"gw-btn gw-btn-ghost\""
+                    , "gw-cell"
+                    , "class=\"gw-disclosure"
+                    ]
+                let body = bodyOf r
+                    (beforeExperiments, _) = T.breakOn "id=\"experiments-title\"" body
+                liftIO $ T.count "class=\"gw-experiment-index-link\"" body `shouldBe` length experiments
+                liftIO $ beforeExperiments `shouldSatisfy` T.isInfixOf "gw-experiment-index"
+            it "defines the tokens and component classes in the stylesheets" $ do
+                css <- get "/assets/app.css"
+                mapM_
+                    (`has` css)
+                    [ ":focus-visible"
+                    , ".skip-link"
+                    , ".site-nav"
+                    , ".nav-link.is-active"
+                    , ".gw-page-head"
+                    , ".gw-card"
+                    , ".gw-panel"
+                    , ".gw-btn"
+                    , ".gw-btn-primary"
+                    , ".gw-chip"
+                    , ".gw-tool-grid"
+                    , ".gw-experiment-index"
+                    , ".gw-experiment-body"
+                    , ".gw-cell"
+                    ]
+                theme <- get "/assets/theme.css"
+                mapM_
+                    (`has` theme)
+                    [ "--surface:"
+                    , "--border:"
+                    , "--text:"
+                    , "--radius:"
+                    , "--shadow-sm:"
+                    , "--focus-ring:"
+                    ]
+
     -- The microworld: experiments with named knobs, and a worksheet whose
     -- cells share the sheet's one session, the way the script it saves is
     -- one session. Nothing here touches the console.
     describe "the explore page" $
         withState sampleApp $ do
-            it "is in the nav, with its experiment shells and its worksheet" $ do
+            it "is in the nav, with its experiment index, shells and worksheet" $ do
                 nav <- get "/console"
                 has "href=\"/explore\"" nav
                 r <- getHx "/explore"
                 mapM_
                     (`has` r)
                     [ "Explore"
+                    , "gw-page-head"
+                    , "gw-experiment-index"
                     , "Experiments"
                     , "The worksheet"
                     , "Add a cell"
@@ -797,6 +912,7 @@ spec = do
                     ]
                 forM_ experiments $ \x -> do
                     has ("id=\"experiment-" <> xId x <> "\"") r
+                    has ("href=\"#experiment-" <> xId x <> "\"") r
                     has ("data-exp=\"" <> xId x <> "\"") r
                     has ("id=\"result-panel-" <> xId x <> "\"") r
                     has ("hx-get=\"/explore/experiment/" <> xId x <> "\"") r

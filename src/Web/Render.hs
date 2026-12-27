@@ -24,7 +24,7 @@ import Array.Value
 import Control.Monad (forM_, unless, when)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as A
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Lazy qualified as TL
@@ -141,11 +141,13 @@ renderResultScoped scope v ms steps = renderResultScopedWithNotes scope v ms ste
 renderResultScopedWithNotes :: Text -> Value -> Double -> [Step] -> [Text] -> Html ()
 renderResultScopedWithNotes scope v ms steps notes =
     div_ ([class_ "bg-white rounded-lg shadow p-4", attr "data-scope" scope] <> [id_ ("result" <> scope) | not (T.null scope)]) $ do
-        valueHtml v
-        forM_ (chartFor v) $ \c -> do
+        let chart = chartFor v
+        -- The picture leads when a value has one: the data sits below it
+        -- (bounded, in every shape) instead of pushing the chart down.
+        forM_ chart $ \c -> do
             div_
                 [ id_ (scopedId "chart" scope)
-                , class_ "chart-box mt-4"
+                , class_ "chart-box"
                 , style_ ("height: " <> chartHeight c <> "px")
                 , attr "role" "img"
                 , attr "aria-label" (chartAria c)
@@ -154,6 +156,7 @@ renderResultScopedWithNotes scope v ms steps notes =
             forM_ (chartNote c) (p_ [class_ "text-xs text-gray-500 mt-1"] . toHtml)
             script_ [id_ (scopedId "chart-data" scope), type_ "application/json"] (jsonForScript (chartJson c))
             script_ ("renderChart('" <> scopedId "chart" scope <> "', '" <> scopedId "chart-data" scope <> "');" :: Text)
+        div_ [class_ ("result-data" <> if isJust chart then " mt-4" else "")] (valueHtml v)
         p_ [class_ "text-xs text-gray-500 mt-3"] (toHtml (shapeLine v <> " · " <> T.pack (show (round ms :: Int)) <> " ms"))
         forM_ notes $ \n ->
             div_ [class_ "coach-note mt-3 border-t border-gray-100 pt-3 text-sm text-gray-700"] (p_ (codeSpans n))
@@ -330,13 +333,15 @@ valueHtml = \case
         truncated n
     VVec c -> do
         let n = colLen c
-        if n == 0
-            then p_ [class_ "mono text-sm text-gray-500"] "(empty)"
-            else p_ [class_ "mono text-sm value-wrap"] (toHtml (renderValue (VVec (colSlice 0 (min n displayLimit) c))))
+        div_ [class_ "result-scroll"] $
+            if n == 0
+                then p_ [class_ "mono text-sm text-gray-500"] "(empty)"
+                else p_ [class_ "mono text-sm value-wrap"] (toHtml (renderValue (VVec (colSlice 0 (min n displayLimit) c))))
         unless (n <= displayLimit) (truncated n)
     VList xs -> do
-        forM_ (V.take displayLimit xs) $ \x -> p_ [class_ "mono text-sm value-wrap"] (inline x)
-        when (V.null xs) (p_ [class_ "mono text-sm text-gray-500"] "(empty)")
+        div_ [class_ "result-scroll"] $ do
+            forM_ (V.take displayLimit xs) $ \x -> p_ [class_ "mono text-sm value-wrap"] (inline x)
+            when (V.null xs) (p_ [class_ "mono text-sm text-gray-500"] "(empty)")
         truncated (V.length xs)
     VText t | T.any (== '\n') t -> pre_ [class_ "mono text-sm"] (toHtml t)
     VText t -> p_ [class_ "mono text-lg value-wrap"] (toHtml t)

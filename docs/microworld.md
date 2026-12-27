@@ -61,15 +61,17 @@ can move.
 
 ## As built (26 December)
 
-- `/explore` (**Explore** in the nav) is the microworld page: an
-  **Experiments** shelf — eight working lines with named knobs (the
+- `/explore` (**Explore** in the nav, and one of the room map's ways in)
+  is the microworld page: an index that jumps to every experiment, then
+  an **Experiments** shelf — nine working lines with named knobs (the
   descent's alpha, the turtle's turns, the moving average's window,
   dropout's p, the what-if's bid cut, the stacked fifths, the
-  poly-spiral's legs and angle, the network's alpha), rendered as shells
-  whose defaults load in their own per-card requests, redrawn as a knob
-  moves — above a **worksheet** of cells over
-  one shared session, the sheet's, like the script it saves, with add,
-  remove, and save-as-script.
+  poly-spiral's legs and angle, the network's alpha, and the Mandelbrot
+  set's span and step budget), rendered as two-column cards whose defaults
+  load in their own scoped requests and redraw as a knob moves — above a
+  **worksheet** of cells over one shared session, the sheet's, like the
+  script it saves, with an add/save/forget toolbar, visible cell labels,
+  and a disclosure for the session rules.
 - A knob **drag animates the chart** rather than redrawing it: the living
   chart element is carried into the fresh answer and the new spec is drawn
   onto it, so the picture glides; the drag is throttled, the answers are
@@ -78,6 +80,10 @@ can move.
   catalogue as teaching-machine frames.
 - `renderResult` gained a scope, so every cell's chart and steps carry
   their own element ids and the steps play per cell.
+- The page now shares `Web.UI`'s page header, card, panel, badge and button
+  patterns with the console and the other tool pages, and the console's
+  side dock shows Examples, History, Glyphs and Words as visible panels with
+  subject chips instead of hidden tabs.
 
 ## What is deliberately not here yet
 
