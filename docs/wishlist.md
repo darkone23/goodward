@@ -190,17 +190,19 @@ fresh pair of eyes**.
   cheap; the room now has its map and bridge lesson, but this stays parked
   until those settle. *Checks:* seed visible, answer accepted by value, no
   new persistent progress shape.
-- **A one-page state (H1 — small, housekeeping).** Split or preface
-  `docs/handoff.md` with a one-screen current-state file so a newcomer
-  does not have to read the whole chronicle; keep learnables and history
-  where they are. *Why:* the handoff is now longer than the beginner
-  material. *Checks:* every fact in the state links to its detailed record.
+- **A one-page state (H1 — landed 27 December).** `docs/state.md` is the
+  one-screen current state, linked from README and prefaced in
+  `docs/handoff.md`; every fact points at its detailed record. The handoff
+  keeps history and learnables and no longer duplicates a pending
+  checklist; roadmap and wishlist stay the forward view. *Why:* the handoff
+  had become longer than the beginner material. *Checks:* the state links
+  every claim; `just verify` stays green.
 
 ## Fresh from using the console (26 December)
 
 Two wishes raised while actually living in the room:
 
-- **Readable formatting, newlines included (P15 — scripts landed 26 December).**
+- **Readable formatting, newlines included (P15 — scripts landed 26 December; check files and lesson fields landed 27 December).**
   The parser already treats newlines and any whitespace as separators, so
   ```
   (
@@ -214,13 +216,15 @@ Two wishes raised while actually living in the room:
   `{}` and double-quoted strings, joining the lines of a multiline
   expression whatever their indentation (delimiters inside strings are
   ignored, blank/comment lines inside the open delimiter are skipped, and
-  diagnostics keep the statement's first line). *Still wished:* the same
-  freedom in line-oriented check files (companion files,
-  `spec/conformance.txt`) and lesson fields (`open:`, `want:`, `answer:`),
-  so a long expression can be wrapped there too; today each is one line.
-  *Checks:* the exact example, nested and quoted delimiters, and failure
-  line numbers in ScriptSpec; parseExpr pinned for newlines in ParseSpec;
-  check/lesson formats when extended; `just verify` stays green.
+  diagnostics keep the statement's first line). *Follow-up landed 27
+  December:* a shared `Array.Script.logicalLines` helper applies the same
+  continuation rule to check files (`goodward check`, `spec/conformance.txt`
+  and companion files) and to lesson fields (`open:`, `want:`, `answer:`),
+  so a long expression can wrap there too, with the first line kept for
+  diagnostics and prose/gates preserved. *Checks:* the exact example,
+  nested and quoted delimiters, failure line numbers, and wrapped
+  conformance/companion/lesson cases in ScriptSpec; `just verify` stays
+  green.
 - **The console as a HUD, with examples one at a time (U1 — first slice
   landed 26 December).** The owner's direction after using the console:
   stop letting result data flow over a huge HTML page, make the examples a
@@ -235,10 +239,11 @@ Two wishes raised while actually living in the room:
   inside its tab. *Follow-up landed 26 December:* the tabbed dock became a visible stack of
   Examples / History / Glyphs / Words panels, Examples shows every subject
   as chips, the room map and header expose Explore and every surface, and
-  the tool pages share `Web.UI` components and `gw-*` tokens. *Still
-  wished:* further HUD passes — compact table views/toggles, tighter result
-  density, per-result focus modes, mobile dock refinement — without growing
-  the page. *Why:* a console should keep
+  the tool pages share `Web.UI` components and `gw-*` tokens. *HUD controls
+  landed 27 December:* the result header has Focus (viewport-inset, Escape
+  exits) and Compact (tighter table rows) buttons, small screens tighten
+  dock bounds/spacing and wrap the header controls, and print resets focus
+  mode and hides the controls. *Why:* a console should keep
   the question and answer in view together; a wall of full-height tables
   and every example group at once made the room feel like a document
   instead of an instrument. *Checks:* WebSpec pins the bounded HUD, four
@@ -723,8 +728,9 @@ rule, which is deliberate.
 - **Want my own next step after living in the code:** the **A fresh
   wishlist** above and the third-iteration order in `docs/roadmap.md`
   (Boas chapter 1 by pairs, the room's map, one book chapter as frames,
-  reading a chart and groups/joins, offline assets and a lighter Explore
-  are landed; the HUD/formatting follow-ups are next).
+  reading a chart and groups/joins, offline assets, a lighter Explore, the
+  HUD/formatting follow-ups and the one-page state are landed; the parked
+  items are next if chosen).
 - **Want a quick, visible win with a friend:** item 1 (word panel) or
   item 3 (empty state + share).
 - **Want to improve the teaching voice everywhere:** item 2 (error

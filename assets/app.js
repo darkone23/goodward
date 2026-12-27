@@ -6,7 +6,10 @@ document.addEventListener('alpine:init', () => {
 });
 document.addEventListener('DOMContentLoaded', () => {
   syncNav();
-  document.body.addEventListener('htmx:afterSettle', syncNav);
+  document.body.addEventListener('htmx:afterSettle', () => {
+    syncNav();
+    if (!document.querySelector('.result-hud.is-focused')) document.body.classList.remove('result-focus-open');
+  });
   document.body.addEventListener('htmx:responseError', (e) => {
     if (retryExperimentDefault(e)) return;
     showToast('The server answered ' + e.detail.xhr.status + '.');
@@ -50,6 +53,45 @@ function showToast(text) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 5000);
 }
+
+// The result HUD's focus and compact density controls. Both live in the
+// HUD header, outside #result, so a swapped answer keeps the reader's
+// chosen mode. Escape leaves focus and returns to the Focus button.
+function setResultFocus(hud, on, returnFocus) {
+  if (!hud) return;
+  hud.classList.toggle('is-focused', on);
+  const button = hud.querySelector('[data-result-focus]');
+  if (button) {
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    button.textContent = on ? 'Exit focus' : 'Focus';
+    button.setAttribute('aria-label', on ? 'Exit result focus' : 'Focus result');
+  }
+  document.body.classList.toggle('result-focus-open', Boolean(document.querySelector('.result-hud.is-focused')));
+  if (!on && returnFocus && button) button.focus();
+}
+document.addEventListener('click', (e) => {
+  const focusButton = e.target.closest('[data-result-focus]');
+  if (focusButton) {
+    const hud = focusButton.closest('.result-hud');
+    if (hud) setResultFocus(hud, !hud.classList.contains('is-focused'));
+    return;
+  }
+  const densityButton = e.target.closest('[data-result-density]');
+  if (densityButton) {
+    const hud = densityButton.closest('.result-hud');
+    if (!hud) return;
+    const compact = !hud.classList.contains('is-compact');
+    hud.classList.toggle('is-compact', compact);
+    densityButton.setAttribute('aria-pressed', compact ? 'true' : 'false');
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const focused = document.querySelector('.result-hud.is-focused');
+  if (!focused) return;
+  e.preventDefault();
+  setResultFocus(focused, false, true);
+});
 
 // Cmd/Ctrl+Enter runs the expression being typed.
 document.addEventListener('keydown', (e) => {

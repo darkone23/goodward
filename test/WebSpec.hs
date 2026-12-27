@@ -459,6 +459,53 @@ spec = do
                 , ".history-list"
                 ]
 
+        it "offers result focus and compact density controls for the HUD" $ do
+            r <- getHx "/console"
+            mapM_
+                (`has` r)
+                [ "class=\"hud-title\""
+                , "class=\"hud-meta\""
+                , "class=\"hud-controls\""
+                , "data-result-focus"
+                , "data-result-density"
+                , "class=\"gw-btn gw-btn-ghost gw-btn-sm\""
+                , "type=\"button\""
+                , "aria-pressed=\"false\""
+                , "aria-label=\"Focus result\""
+                , "aria-label=\"Compact table rows\""
+                , ">Focus<"
+                , ">Compact<"
+                ]
+            js <- get "/assets/app.js"
+            mapM_
+                (`has` js)
+                [ "data-result-focus"
+                , "data-result-density"
+                , "is-focused"
+                , "is-compact"
+                , "aria-pressed"
+                , "e.key !== 'Escape'"
+                , "result-focus-open"
+                , "Exit focus"
+                ]
+            css <- get "/assets/app.css"
+            mapM_
+                (`has` css)
+                [ ".result-hud.is-focused"
+                , "position: fixed"
+                , "body.result-focus-open"
+                , ".result-hud.is-compact .hud-body table"
+                , ".result-hud.is-compact .hud-body th"
+                , "font-size: 0.75rem"
+                , "@media (max-width: 640px)"
+                , "max-height: 8rem"
+                , "@media print"
+                ]
+            let (_, printCss) = T.breakOn "@media print" (bodyOf css)
+            liftIO $
+                printCss
+                    `shouldSatisfy` T.isInfixOf ".result-hud.is-focused { position: static"
+
         it "keeps the history panel swappable out of band inside the dock" $ do
             r <- eval' "1+1"
             mapM_ (`has` r) ["id=\"history\"", "hx-swap-oob=\"true\"", "class=\"history-list\""]

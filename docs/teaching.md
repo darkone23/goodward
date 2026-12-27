@@ -112,16 +112,19 @@ lector's own "read errors aloud" move, not a replacement for it: the error
 itself is unchanged, and unusual errors get no advice at all.
 
 **First steps, and keeping a line.** A fresh console shows two one-click
-starts — `2*3+4`, `1 2 3+10` — and beneath them the room's map: three ways
-in (learn the language through the Guide, practise through Learn, use it on
-a book through Books), each with its one-line promise, current progress
-from the progress tables, and a next step. Quick start opens with the same
-map, and it all goes quiet in the console once something has run. The
-console is a compact HUD: the result scrolls inside a bounded panel, and
-the side column is a tabbed dock (Examples, History, Glyphs, Words) with
-one example shown at a time — choose a subject and step through it with the
-arrows. A line worth keeping can be copied as a link that reopens the
-console with it, or downloaded as a script file, one statement a line,
+starts — `2*3+4`, `1 2 3+10` — and beneath them the room's map: four ways
+in (learn the language through the Guide, practise through Learn, explore
+with knobs through Explore, use it on a book through Books), each with its
+one-line promise, current progress from the progress tables, and a next
+step, plus visible tiles for Primer, Recursion and Tables. Quick start
+opens with the same map, and it all goes quiet in the console once
+something has run. The console is a compact HUD: the result scrolls inside
+a bounded panel, with Focus and Compact controls in its header, and the
+side column shows Examples, History, Glyphs and Words as visible panels
+with bounded scrolls. Examples show every subject
+as a chip and one example at a time — pick a subject and step through it
+with the arrows. A line worth keeping can be copied as a link that reopens
+the console with it, or downloaded as a script file, one statement a line,
 ready for `goodward run`; newlines are whitespace inside an expression, and
 statements continue while delimiters are open or the next line is indented.
 
@@ -600,8 +603,10 @@ read before you meet it. Keep the list beside you for the first fortnight.
 The project checks itself, and the same commands check the doctor.
 
 - `just check` runs `spec/conformance.txt` — the language's own definition,
-  a file of `expression => expected` lines. *To the doctor:* read it. Any
-  line you can rewrite three ways and have all three agree, you understand.
+  a file of `expression => expected` lines (a long line can wrap while its
+  delimiters are open or the next line is indented). *To the doctor:* read
+  it. Any line you can rewrite three ways and have all three agree, you
+  understand.
 - `just examples` holds the console's examples against values known from
   outside: exact probabilities from a made-up market, the comma in cents, a
   pangram's letter count, a fit against a line of known slope.

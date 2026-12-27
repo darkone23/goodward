@@ -380,6 +380,23 @@ consoleView prefill history guideProgress progress stored = do
             div_ [class_ "hud-head"] $ do
                 span_ [class_ "hud-title"] "Result"
                 span_ [class_ "hud-meta"] "answers as you type · Run keeps it"
+                div_ [class_ "hud-controls"] $ do
+                    button_
+                        [ type_ "button"
+                        , attr "aria-pressed" "false"
+                        , attr "aria-label" "Focus result"
+                        , attr "data-result-focus" ""
+                        , class_ (UI.btnGhostClass <> " " <> UI.btnSmallClass)
+                        ]
+                        "Focus"
+                    button_
+                        [ type_ "button"
+                        , attr "aria-pressed" "false"
+                        , attr "aria-label" "Compact table rows"
+                        , attr "data-result-density" ""
+                        , class_ (UI.btnGhostClass <> " " <> UI.btnSmallClass)
+                        ]
+                        "Compact"
             div_ [id_ "result", class_ "hud-body"] $
                 if null history && T.null (T.strip prefill)
                     then emptyState guideProgress progress stored

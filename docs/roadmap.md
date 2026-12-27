@@ -7,7 +7,7 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (460 tests, 243 conformance
+mode. The tree is green under `just verify` (470 tests, 243 conformance
 checks, 22 example checks, 17 Euler checks); the working tree after the
 latest landing commit is clean.
 
@@ -214,7 +214,7 @@ separately:
 
 ## From using the console (26 December)
 
-### P15. Readable formatting, multiline included (scripts landed 26 December)
+### P15. Readable formatting, multiline included (scripts landed 26 December; check files and lesson fields landed 27 December)
 
 The parser already treats newlines as whitespace, so spread-out expressions
 such as `(\n (1 2 3);\n (4 5 6)\n)+10` run in the console and
@@ -226,11 +226,17 @@ and escaped quotes), joining lines wherever indentation puts them while
 keeping the statement's first line for diagnostics; blank and comment lines
 inside an open delimiter are skipped. ScriptSpec adds statement and run
 cases (the exact example, nested delimiters, quoted brackets, skipped
-blank/comment lines and failure line numbers). Still wished: the same
-multiline freedom in line-oriented check files and one-line lesson fields
-(`open:`, `want:`, `answer:`). *Checks:* exact formatting, nested/quoted
-delimiters, and
-`RunScript` output/line numbers; Primer and design note the rule.
+blank/comment lines and failure line numbers).
+
+The follow-up landed 27 December: a shared `Array.Script.logicalLines` /
+`LineRole` helper applies the same continuation rule to check files
+(`goodward check`, `spec/conformance.txt` and the examples) and the
+companion reader, preserving `#` gates, prose and notes, and keeping the
+logical item's first line for failures and timings; lesson files apply it
+to `open:`, `want:` and `answer:`. ScriptSpec covers wrapped conformance
+lines, companion cells and lesson fields. *Checks:* exact formatting,
+nested/quoted delimiters, `RunScript` output/line numbers, and the new
+wrapped check/companion/lesson cases; Primer and design note the rule.
 
 ### U1. The console as a HUD, examples one at a time (first slice landed 26 December)
 
@@ -251,11 +257,12 @@ catalogue data, the picker controls, history OOB swap and the JS/CSS hooks;
 Playwright review confirmed the dock switching and example stepping/run.
 Original wish/wider direction: stop the data flowing over a huge page; a
 compact console/HUD system with bounded results, dense panels, and examples
-one at a time. *Next HUD passes:* compact table toggles/density, result
-focus modes, mobile dock polish. *Checks:* every example still runs; htmx
-preview, charts, steps, scrubs and session isolation stay intact.
+one at a time. *HUD passes landed 27 December:* result Focus/Compact
+controls, mobile dock polish, and print handling; see the follow-up below.
+*Checks:* every example still runs; htmx preview, charts, steps, scrubs and
+session isolation stay intact.
 
-### U1 follow-up: the interface system and visible tools (landed 26 December)
+### U1 follow-up: the interface system, visible tools and HUD controls (landed 26–27 December)
 
 The half-built HUD pass became a small reusable design system: new
 `Web.UI` module and `gw-*` component styles in `app.css` / tokens in
@@ -268,8 +275,12 @@ stack of Examples (subject chips, one active runnable line), History,
 Glyphs and Words with counts and bounded scrolls. Explore gets a page
 header, experiment index, two-column cards and a worksheet toolbar/cell
 patterns. WebSpec pins the components, tokens, visible panels and Explore
-index; `just verify` is green at 464 tests. The remaining HUD wishes
-(density toggles, per-result focus, mobile polish) are still open.
+index. The HUD follow-up landed 27 December: the result header gained
+Focus (viewport-inset, Escape exits) and Compact (tighter table rows)
+buttons; small screens tighten dock bounds/spacing and wrap the header
+controls; print resets focus mode and hides the controls. WebSpec pins the
+markup, JS hooks, CSS classes and mobile/print rules; `just verify` is
+green at 470 tests.
 
 ## The computation program
 
@@ -677,6 +688,15 @@ section's sample cell against the store when `fashion` is imported
 (pending when it is not), and the reader's cross-check loops every
 companion file, the two new ones included.
 
+### H1. A one-page current state (landed 27 December)
+
+`docs/state.md` is the one-screen current state, linked from README and
+prefaced in `docs/handoff.md`; every claim points at its detailed record.
+The handoff no longer duplicates a pending checklist, and roadmap/wishlist
+remain the forward view and parked-items list with reasons. Docs were
+brought current for the UI and multiline-authoring rules; `just verify` is
+green at 470 tests.
+
 ## Deliberately not
 
 - **Accounts and multi-user.** The stated non-goal stands; the token gate
@@ -700,9 +720,9 @@ companion file, the two new ones included.
 
 - **Want my own order after living in the tree:** see **A fresh pair of
   eyes** above — Boas chapter 1 by pairs, the map of the room, one book
-  chapter as frames, reading a chart and groups/joins, offline assets and
-  a lighter Explore page are landed; the HUD/formatting follow-ups are
-  next.
+  chapter as frames, reading a chart and groups/joins, offline assets, a
+  lighter Explore page, the HUD/formatting follow-ups and the one-page
+  state are landed; the parked items below are next if chosen.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
 - **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the
@@ -714,10 +734,13 @@ companion file, the two new ones included.
   Groups and joins); or C2 (complex numbers by pairs, including Boas
   chapter 1).
 - **Want the console's deepest surface to teach more:** W15 (steps that
-  explain themselves); or U1 for the next HUD pass.
-- **Want formatting/authoring comfort:** P15 (multiline expressions in
-  check files and lesson fields remain).
+  explain themselves) is landed; U1's HUD passes landed 26–27 December.
+- **Want formatting/authoring comfort:** P15 (scripts, check files,
+  companion reader and lesson expression fields) is landed.
 - **Want the tail:** C4/C5, measured first.
+- **Want the next content step:** P14 (seeded practice variations) stays
+  parked until chosen; P9's lesson library can grow one checked file at a
+  time.
 
 ## Ground rules (unchanged)
 

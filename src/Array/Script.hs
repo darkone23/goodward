@@ -9,6 +9,8 @@ module Array.Script (
     Failure (..),
     checkConformance,
     checkConformanceTimed,
+    LineRole (..),
+    logicalLines,
 ) where
 
 import Array.Error
@@ -32,30 +34,67 @@ double-quoted strings are ignored. Blank lines and lines starting with @/ @
 are skipped.
 -}
 statements :: Text -> [(Int, Text)]
-statements = joinDelimited . reverse . foldl group [] . zip [1 ..] . T.lines
+statements = logicalLines role " " "\n" . zip [1 ..] . T.lines
   where
-    group acc (n, line)
-        | T.null (T.strip line) = acc
-        | isComment line = acc
-        | startsIndented line, ((m, prev) : rest) <- acc = (m, prev <> " " <> T.strip line) : rest
-        | otherwise = (n, T.strip line) : acc
-    startsIndented line = maybe False (isSpace . fst) (T.uncons line)
+    role line
+        | T.null (T.strip line) = SkipLine
+        | isComment line = SkipLine
+        | otherwise = CodeLine
     isComment line = let s = T.stripStart line in s == "/" || "/ " `T.isPrefixOf` s
-    joinDelimited = reverse . go [] Nothing
-      where
-        go done Nothing [] = done
-        go done (Just (start, src, _)) [] = (start, src) : done
-        go done Nothing ((n, line) : rest) =
-            let st = scanLine emptyScan line
-             in if openScan st
-                    then go done (Just (n, line, st)) rest
-                    else go ((n, line) : done) Nothing rest
-        go done (Just (start, src, st)) ((_, line) : rest) =
-            let src' = src <> "\n" <> line
-                st' = scanLine st line
-             in if openScan st'
-                    then go done (Just (start, src', st')) rest
-                    else go ((start, src') : done) Nothing rest
+
+-- | What a physical line is to 'logicalLines'.
+data LineRole
+    = -- | a blank or a note: dropped, and does not close an open line
+      SkipLine
+    | -- | prose, a heading or a gate: kept alone, and closes any open line
+      StandaloneLine
+    | -- | an expression or field line
+      CodeLine
+    deriving (Eq, Show)
+
+{- | Join physical lines into logical lines, each with the number of its first
+physical line.
+
+A code line continues the previous code line when it starts with white space,
+or while it has an unclosed @()@, @[]@, @{}@ or double-quoted string,
+whatever the indentation of the next line. Delimiters inside double-quoted
+strings and escaped quotes are ignored. Continuation lines are stripped;
+@indentSep@ and @delimSep@ sit before them for the two reasons. Standalone
+lines are left as they are and end any open code line; skipped lines vanish
+without closing one.
+-}
+logicalLines ::
+    (Text -> LineRole) ->
+    Text ->
+    Text ->
+    [(Int, Text)] ->
+    [(Int, Text)]
+logicalLines classify indentSep delimSep = finish . foldl' step ([], Nothing)
+  where
+    step (done, pending) (n, raw) = case classify raw of
+        SkipLine -> (done, pending)
+        StandaloneLine ->
+            let done' = closePending pending done
+             in ((n, raw) : done', Nothing)
+        CodeLine ->
+            let stripped = T.strip raw
+             in case pending of
+                    Nothing -> (done, Just (n, stripped, scanLine emptyScan stripped))
+                    Just (start, src, st)
+                        | startsIndented raw ->
+                            let src' = src <> indentSep <> stripped
+                                st' = scanLine st (indentSep <> stripped)
+                             in (done, Just (start, src', st'))
+                        | openScan st ->
+                            let src' = src <> delimSep <> stripped
+                                st' = scanLine st (delimSep <> stripped)
+                             in (done, Just (start, src', st'))
+                        | otherwise ->
+                            (closePending pending done, Just (n, stripped, scanLine emptyScan stripped))
+    finish (done, pending) = reverse (closePending pending done)
+    closePending Nothing done = done
+    closePending (Just (start, src, _)) done = (start, src) : done
+    startsIndented line = maybe False (isSpace . fst) (T.uncons line)
 
 -- | Delimiter nesting depth, whether inside a string, and whether an escape is pending.
 type Scan = (Int, Bool, Bool)
@@ -155,15 +194,20 @@ checkConformanceTimed store src = do
     pure (n, failures, spent)
 
 checkWith :: (Int -> Text -> IO (Maybe Text) -> IO (Maybe Text)) -> StoreApi -> Text -> IO (Int, [Failure])
-checkWith timed store src = go baseEnv 0 [] (zip [1 ..] (T.lines src))
+checkWith timed store src = go baseEnv 0 [] (logicalLines role " " " " (zip [1 ..] (T.lines src)))
   where
+    role raw
+        | T.null line = SkipLine
+        | isNote line = SkipLine
+        | "#" `T.isPrefixOf` line = StandaloneLine
+        | otherwise = CodeLine
+      where
+        line = T.strip raw
+    isNote line = line == "/" || "/ " `T.isPrefixOf` line
     go _ n bad [] = pure (n, reverse bad)
-    go env n bad ((num, raw) : rest)
-        | T.null line = go env n bad rest
-        -- a note inside a section, as in a script: it does not start a new one
-        | line == "/" || "/ " `T.isPrefixOf` line = go env n bad rest
+    go env n bad ((num, text) : rest)
         | "#" `T.isPrefixOf` line = go (if sectionStart then baseEnv else env) n bad rest
-        | otherwise = case T.breakOnEnd " => " (raw <> " ") of
+        | otherwise = case T.breakOnEnd " => " (text <> " ") of
             (lhs, want)
                 | not (T.null lhs) -> do
                     let expr = T.dropEnd 4 lhs
@@ -174,7 +218,7 @@ checkWith timed store src = go baseEnv 0 [] (zip [1 ..] (T.lines src))
                     Right (_, env') -> go env' n bad rest
                     Left e -> go env n (Failure num line ("did not run: " <> renderError e) : bad) rest
       where
-        line = T.strip raw
+        line = T.strip text
         -- a heading is "# " and a title on a line that follows a blank line or starts the file
         sectionStart = "# " `T.isPrefixOf` line && not (commentBlock num)
     -- lines of the opening explanation are comments, not headings: a heading is followed by a non-comment line

@@ -17,7 +17,7 @@ import System.Directory (doesFileExist)
 import System.Environment (lookupEnv)
 import Test.Hspec
 import Web.Companion qualified as C
-import Web.LessonFile (LessonFailure (..), LessonSummary (..), checkLessons, renderLessonFailure)
+import Web.LessonFile (LessonFailure (..), LessonSummary (..), RawFrame (..), RawLesson (..), checkLessons, parseLessons, renderLessonFailure)
 
 withFashionStore :: (StoreApi -> Expectation) -> Expectation
 withFashionStore use = do
@@ -209,6 +209,63 @@ spec = do
             (n, failures) <- checkConformance store "# Sums\nx: 1 2\nsum x => 3\nsum x => 4\n1+\"a\" => !length\n# Fresh\nx => !name\n"
             n `shouldBe` 4
             map failLine failures `shouldBe` [4, 5]
+        it "allows a check and its arrow to wrap across lines" $ do
+            store <- sampleStore
+            let src =
+                    T.unlines
+                        [ "# Wrapped"
+                        , "sum"
+                        , "  1 2 3"
+                        , "  => 1 + 2 + 3"
+                        , "(sum"
+                        , "1 2 3) => (1 +"
+                        , "2 + 3)"
+                        ]
+            (n, failures) <- checkConformance store src
+            n `shouldBe` 2
+            failures `shouldBe` []
+        it "reports and times a wrapped check at its first physical line" $ do
+            store <- sampleStore
+            let src =
+                    T.unlines
+                        [ "# Wrapped"
+                        , "(sum"
+                        , "1 2 3)"
+                        , "  => 7"
+                        , "1+1 => 2"
+                        ]
+            (n, failures, spent) <- checkConformanceTimed store src
+            n `shouldBe` 2
+            map failLine failures `shouldBe` [2]
+            map failText failures `shouldBe` ["(sum 1 2 3) => 7"]
+            map (\(line, _, _) -> line) spent `shouldBe` [2, 5]
+
+    describe "the companion reader" $ do
+        it "parses wrapped code and check cells" $ do
+            let src =
+                    T.unlines
+                        [ "# Wrapped companion"
+                        , ""
+                        , "x: 1"
+                        , "  2 3"
+                        , "sum x"
+                        , "  => 6"
+                        , "(sum"
+                        , "x) => (1 +"
+                        , "2 + 3)"
+                        ]
+                cf = C.parseCompanionFile "wrapped" src
+            case C.cfSections cf of
+                [sec] -> do
+                    let sectionItems = C.csItems sec
+                        codes = [code | C.CCode code <- sectionItems]
+                        cells = [cell | C.CCheck cell <- sectionItems]
+                    codes `shouldBe` ["x: 1 2 3"]
+                    map (\c -> (C.ccCode c, C.ccWant c)) cells
+                        `shouldBe` [("sum x", "6"), ("(sum x)", "(1 + 2 + 3)")]
+                    map C.ccSetup cells
+                        `shouldBe` [["x: 1 2 3"], ["x: 1 2 3"]]
+                _ -> expectationFailure "one companion section was expected"
 
     describe "the lesson checker" $ do
         let check src = do
@@ -239,6 +296,33 @@ spec = do
                         ]
             lsLessons s `shouldBe` 1
             lsFrames s `shouldBe` 2
+            lsFailures s `shouldBe` []
+        it "parses and checks wrapped open, want and answer fields" $ do
+            let src =
+                    T.unlines
+                        [ "# 8: Wrapped fields"
+                        , "blurb: Made for the test."
+                        , "## 1: A wrapped frame"
+                        , "given: x: 1 2 3"
+                        , "open: sum"
+                        , "  x"
+                        , "want: (1 +"
+                        , "2 + 3)"
+                        , "answer: (sum"
+                        , "x)"
+                        ]
+            case parseLessons src of
+                Left (n, why) -> expectationFailure ("line " <> show n <> ": " <> T.unpack why)
+                Right [l] -> case rlFrames l of
+                    [f] -> do
+                        rfOpen f `shouldBe` "sum x"
+                        rfWant f `shouldBe` Just "(1 + 2 + 3)"
+                        rfAnswer f `shouldBe` Just "(sum x)"
+                    _ -> expectationFailure "one frame was expected"
+                Right _ -> expectationFailure "one lesson was expected"
+            s <- check src
+            lsLessons s `shouldBe` 1
+            lsFrames s `shouldBe` 1
             lsFailures s `shouldBe` []
         it "checks a shipped guide lesson file" $ do
             store <- sampleStore

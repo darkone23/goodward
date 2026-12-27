@@ -98,7 +98,11 @@ literal and `+` has no monadic meaning, also as in q. Any whitespace,
 including newlines, is a separator inside an expression, so a list or call
 can be spread over several lines in parentheses or brackets. Scripts split
 statements one to a line, continuing a statement when a line is indented or
-while `()`, `[]`, `{}` or a double-quoted string is left open.
+while `()`, `[]`, `{}` or a double-quoted string is left open. Check files
+(`expr => want`), companion files and lesson expression fields (`open:`,
+`want:`, `answer:`) use the same continuation rule through
+`Array.Script.logicalLines`, keeping the logical item's first line number
+for diagnostics.
 
 Evaluation is right to left, and no verb binds tighter than another:
 `2*3+4` is 14.
@@ -333,7 +337,11 @@ htmx swap.
   tab. Examples show every subject as a chip (the full catalogue rides as
   JSON) and one active example at a time with previous/next, so a subject is
   discoverable without opening a picker, and History stays
-  out-of-band-swappable and clickable to re-run. While the console is being
+  out-of-band-swappable and clickable to re-run. The HUD header has
+  **Focus** (expands the result over the viewport, Escape exits) and
+  **Compact** (tightens table rows) controls; small screens tighten dock
+  bounds and wrap the header controls, and print resets focus mode and hides
+  the controls. While the console is being
   typed it answers on its own, against a session a preview cannot change; a
   run cancels any pending or in-flight preview so an older answer cannot
   replace it; the numbers of the line sit under the result as chips a hand

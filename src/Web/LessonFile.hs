@@ -38,7 +38,7 @@ module Web.LessonFile (
 
 import Array.Error (EvalError, renderError)
 import Array.Lang (Env, baseEnv, farDeadline, runText)
-import Array.Script (displayValue)
+import Array.Script (LineRole (..), displayValue, logicalLines)
 import Array.Store.Api (StoreApi)
 import Array.Value (Value, matchValue)
 import Data.Char (isDigit)
@@ -83,13 +83,16 @@ the reason, so a mistake says where it is.
 -}
 parseLessons :: Text -> Either (Int, Text) [RawLesson]
 parseLessons src =
-    let ls = zip [1 ..] (T.lines src)
+    let ls = logicalLines role " " " " (zip [1 ..] (T.lines src))
      in do
             st <- foldl' step (Right (St [] Nothing Nothing)) ls
             st' <- closeFrame st
             done <- closeLesson st'
             pure (reverse (stLessons done))
   where
+    role line
+        | T.null (T.strip line) = SkipLine
+        | otherwise = CodeLine
     step :: Either (Int, Text) St -> (Int, Text) -> Either (Int, Text) St
     step (Left e) _ = Left e
     step (Right st) (n, line)

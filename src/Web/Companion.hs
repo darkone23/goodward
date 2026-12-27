@@ -26,6 +26,7 @@ module Web.Companion (
 ) where
 
 import Array.Error (EvalError)
+import Array.Script (LineRole (..), logicalLines)
 import Array.Syntax (Step)
 import Array.Value (Value)
 import Control.Monad (forM_, unless)
@@ -191,10 +192,19 @@ parseCompanionFile slug src =
             (l : _) -> fromMaybe slug (T.stripPrefix "# " (T.strip l))
             [] -> slug
         st0 = ParseState Nothing [] Nothing [] False
-        st1 = walk slug title True False st0 ls
+        logical = map snd (logicalLines role " " " " (zip [1 ..] ls))
+        st1 = walk slug title True False st0 logical
         done = finish slug st1
      in CompanionFile slug title done (needsTableFor slug)
   where
+    role raw
+        | T.null line = StandaloneLine
+        | "#" `T.isPrefixOf` line = StandaloneLine
+        | isProseLine line = StandaloneLine
+        | otherwise = CodeLine
+      where
+        line = T.strip raw
+
     walk :: Text -> Text -> Bool -> Bool -> ParseState -> [Text] -> ParseState
     walk _ _ _ _ st [] = st
     walk s fileTitle inHeader prevBlank st (raw : rest)

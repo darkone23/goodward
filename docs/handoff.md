@@ -1,34 +1,45 @@
 # Handoff
 
-Written 23 December 2026; brought current 26 December, for whoever picks
-this up next. The one-line state: **the tree is green — `just verify`
-proves all of it (465 test examples, 243 conformance checks), `grad` is
-exact with an audited fallback, the study companion is in, the companion
-reader turns each
-companion-file section into a live checked page linked from the Books page
-(including the two Fashion-MNIST companions when their table is there, and
-the fetch recipe when it is not), the sample data now includes the
-`sequences` table of famous series seeded by the language's own one-liners
-with a **Number sequences** Learn chapter, the Boas companion opens with
-complex numbers by pairs (chapter 1, 39 checks), the Primer and a recursion
-guide check every example, and `goodward lesson FILE` checks lesson files
-without the test suite; the teaching surfaces grew: the
-console now carries a word panel and error coaching, a fresh console
-starts in one click and carries the room's map (Guide, Learn, Books) with
-progress and a next step, `/explore` is a microworld — nine experiments with
-named knobs over a worksheet of cells whose sheet is one shared session,
-the knob drag animating the chart it moves — with the wrong turns of the
-language met on purpose as Guide lesson 6, the tool pages share one
-interface layer (`Web.UI` + `gw-*` component styles), and the Guide now remembers
-which frames have said yes, and the Guide's lesson library is seventeen deep —
-all written as text files, from A series of integers through Derivatives,
-hand and machine, Build sin from nothing, Your own data, The sequel to A
-series of integers, Complex numbers, by pairs, Escape time, a set drawn by
-a function, The loss, beside The Little Learner, Reading a chart, and
-Groups and joins** — and the remaining work is
-listed at the bottom in the order I would do it. The day's design note is
-`docs/microworld.md`; the charts' rules are in `docs/design.md`; the
-teaching surfaces are described in `docs/teaching.md`.
+Written 23 December 2026; brought current 27 December 2026. **The current
+state in one screen is [docs/state.md](state.md).** This file keeps the
+detailed record and learnables for whoever picks the work up; the forward
+view and parked items live in [docs/roadmap.md](roadmap.md) and
+[docs/wishlist.md](wishlist.md).
+
+## Multiline authoring, HUD controls, and a one-page state (27 December)
+
+Three roadmap/wishlist follow-ups landed together, with no evaluator change:
+
+- **P15 follow-up — multiline check files and lesson fields.** A shared
+  `Array.Script.logicalLines` helper (with `LineRole`) now joins physical
+  lines by the same rules as scripts: an indented line continues the one
+  above, and unclosed `()`, `[]`, `{}` or a double-quoted string continues
+  across indentation (delimiters in strings and escapes ignored). Check
+  files (`goodward check`, `spec/conformance.txt` and the examples) and the
+  companion parser use it for `expr => want` lines, preserving `#` gates,
+  prose and notes, and keeping each logical item's first line number for
+  diagnostics/timings. Lesson files apply it to `open:`, `want:` and
+  `answer:`, so a long expression can wrap in a lesson too. ScriptSpec adds
+  wrapped conformance, companion-cell and lesson-field cases.
+- **U1 follow-up — result focus, compact density and mobile polish.** The
+  console result HUD header now carries **Focus** and **Compact** buttons
+  (`data-result-focus`, `data-result-density`, `aria-pressed`). Focus makes
+  the HUD a fixed viewport-inset panel with an internally scrolling body,
+  locks background scroll, exits with Escape and returns focus to the
+  button; Compact tightens result table rows and header padding. Small
+  screens get tighter dock bounds/spacing and wrapping HUD controls, while
+  print resets focus mode and hides the controls. WebSpec pins the markup,
+  JS hooks, CSS classes and mobile/print rules.
+- **H1 — one-page current state and handoff cleanup.** Added
+  `docs/state.md` as the one-screen state (linked from README and this
+  handoff); every fact there points at its detailed record. This handoff
+  keeps history and learnables and no longer duplicates a pending checklist;
+  roadmap and wishlist stay the single forward view. `docs/design.md`,
+  `docs/teaching.md` and README were brought current with the UI and
+  authoring rules.
+- **Checks.** `fourmolu`, `hlint`, build, full test suite (**470 tests**, 3
+  pending when Fashion-MNIST is absent), 243 conformance, 22 example and 17
+  Euler checks all pass under `just verify`.
 
 ## A shared interface layer and visible tools (26 December)
 
@@ -150,8 +161,8 @@ Two follow-ups from living in the console landed together:
   statement and run tests for the exact example, nested delimiters,
   brackets/escaped quotes in strings, skipped blank/comment lines, and
   failure line numbers; ParseSpec pins the exact expression. Primer and
-  `docs/design.md` state the newline rule. Still wished: multiline check
-  files and lesson fields.
+  `docs/design.md` state the newline rule. (Check files and lesson fields
+  followed on 27 December; see the top entry.)
 - **The console as a HUD (U1 first slice).** `Web.Pages.consoleView` now
   has a compact expression panel with share/download in its header, a
   bounded `result-hud` whose `hud-body` scrolls internally (charts keep
@@ -1725,38 +1736,12 @@ same few rules wearing different hats.
     `{}` and quoted strings (with escapes) before deciding a line starts a
     new statement; keep the first line number for diagnostics.
 
-## The remaining work, in order
+## Current work
 
-The forward view is now in `docs/roadmap.md` under **A fresh pair of eyes**
-(and the learner-facing list in `docs/wishlist.md` under **A fresh
-wishlist**). The short order:
-
-0. **C2b — Boas chapter 1 by pairs (landed 26 December).** The checked
-   opening chapter is in `examples/boas.txt` with 15 checks at 1e-9, and
-   the decision to defer a complex value shape until a second real demand
-   is recorded in `docs/design.md`; see the section above.
-1. **P10 — A way in: the room's map (landed 26 December).** One calm
-   orientation block (Guide / Learn / Books) with progress and next step,
-   on the console empty state and Quick start; see the section above.
-2. **P11 — One book chapter walked as Guide frames (landed 26 December).**
-   Lesson 15, **The loss, beside The Little Learner**, with a `companion:`
-   link to `learner.txt §3`; see the section above.
-3. **P12 — Reading a chart; groups and joins (landed 26 December).**
-   Lessons 16 and 17; `goodward lesson` seeds the sample tables; see the
-   section above.
-4. **T1 — Work without the network (landed 26 December).** The four
-   libraries are vendored and embedded, served locally with SRI pins and
-   no CDN in the CSP; see the section above.
-5. **P13 — Keep Explore light (landed 26 December).** `/explore` paints
-   experiment shells and loads each default in its own scoped request; see
-   the section above.
-6. **U1 / P15 follow-ups.** Further HUD passes (compact table toggles,
-   result focus modes, mobile dock polish) and multiline freedom in check
-   files and lesson fields; see `docs/roadmap.md` and `docs/wishlist.md`.
-7. **Parked, named, with reasons:** seeded practice variations (P14) after
-   the room is easier to enter; the measured perf tail (C4/C5); wider d2l
-   chapters; a complex value shape only after a second demand; derived
-   puzzle chapters; accounts.
+Pending work is not duplicated in this handoff. The one-screen state is
+[docs/state.md](state.md); the forward view, parked items and their reasons
+are in [docs/roadmap.md](roadmap.md) under **How to pick**, and the
+learner-facing list is in [docs/wishlist.md](wishlist.md).
 
 The web learning path lives at `/books` (see above); if you extend it,
 every snippet there must be run in WebSpec before it ships — the page
@@ -1783,8 +1768,8 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (460 examples, 243 conformance,
-  22 example, 17 Euler checks as of 26 December). `gann.txt` is 24 checks
+  ~2 minutes with every book file in it (470 examples, 243 conformance,
+  22 example, 17 Euler checks as of 27 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):
   softmax 600 pictures 2.2 s, 0.78 held-back; MLP 784-16-10 600 pictures

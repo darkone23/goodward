@@ -54,9 +54,10 @@ What it is not: a general-purpose programming language. It does not build
 web sites, move files about or talk to other systems. It is for the
 calculation in the middle.
 
-Design: `docs/design.md`. Teaching with it: `docs/teaching.md`. Working
-through the books after the puzzles: `docs/learning-path.md`. Picking up
-the work: `docs/handoff.md`. Ideas for the next teaching pieces:
+Current state in one screen: `docs/state.md`. Design: `docs/design.md`.
+Teaching with it: `docs/teaching.md`. Working through the books after the
+puzzles: `docs/learning-path.md`. History and learnables: `docs/handoff.md`.
+Forward view: `docs/roadmap.md`. Ideas for the next teaching pieces:
 `docs/wishlist.md`.
 
 ## Quick start
@@ -291,24 +292,26 @@ square root of 2). With `\` every value along the way is kept.
 `?[test;a;b]` chooses between two values item by item.
 
 Several lines typed into the web console run as a script, all or nothing;
-newlines are whitespace inside an expression, and a script statement
+newlines are whitespace inside an expression, and a script statement,
+check-file line or lesson expression field (`open:`, `want:`, `answer:`)
 continues across lines while its parentheses, brackets or braces are open
 (or when the next line is indented).
 Under each result, **Steps** lists every application the expression made,
 right to left, with its value and the rule that fired; clicking a step
 marks the matching part of the source and playing walks the highlights and
 values; at the prompt, `\s expr` lists the steps.
-Beside the result, a compact tabbed dock keeps **Examples**, **History**,
-**Glyphs** and **Words** — one panel at a time. Examples are a one-at-a-time
-picker: choose a subject, step through its examples with the arrows, and
-click the active example to fill and run it in the console; the result sits
-in a bounded HUD panel that scrolls internally instead of stretching the
-page. Words lists every word and glyph of the language, one line each with
-a runnable example, filtered as you type. A fresh console offers
-its first steps one click away, then a calm room's map with three ways in —
-learn the language (Guide), practise (Learn), use it on a book (Books) —
-each with its promise, current progress and next step; Quick start opens
-with the same map. A line worth keeping can be copied as a link or
+Beside the result, a compact dock keeps **Examples**, **History**,
+**Glyphs** and **Words** visible as four stacked panels with bounded scrolls.
+Examples show every subject as a visible chip, with one active example at a
+time to step through with the arrows and click to fill and run; the result
+sits in a bounded HUD panel that scrolls internally instead of stretching
+the page. Words lists every word and glyph of the language, one line each
+with a runnable example, filtered as you type. A fresh console offers its
+first steps one click away, then a calm room's map with four ways in —
+learn the language (Guide), practise (Learn), explore with knobs (Explore)
+and use it on a book (Books) — each with its promise, current progress and
+next step, plus visible tiles for Primer, Recursion and Tables; Quick start
+opens with the same map. A line worth keeping can be copied as a link or
 downloaded as a script. When a line fails, a short line under the error
 says the rule behind it, and offers a line to try. The
 **Quick start** page in the console takes one program apart a line at a
