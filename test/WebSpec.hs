@@ -2,6 +2,7 @@ module WebSpec (spec, withWebApp, postForm, bodyOf, getHx) where
 
 import Array.Error
 import Array.Eval (prelude)
+import Array.Practice qualified as PR
 import Array.Prim (prims)
 import Array.Puzzles qualified as PZ
 import Array.Sample
@@ -9,6 +10,7 @@ import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Value
 import Control.Concurrent.Async (mapConcurrently_)
+import Control.Concurrent.MVar (readMVar)
 import Control.Exception (AsyncException (..), ErrorCall (..), evaluate, throwIO)
 import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
@@ -93,6 +95,17 @@ cellsJson xs = "[" <> T.intercalate "," (map quote xs) <> "]"
     esc '\\' = "\\\\"
     esc '\n' = "\\n"
     esc c = T.singleton c
+
+practiceOf :: Text -> Int -> PR.Practice
+practiceOf slug seed = fromMaybe (error ("no practice for " <> T.unpack slug)) (PR.findPractice slug seed)
+
+practiceTargetOf :: App -> PR.Practice -> IO Value
+practiceTargetOf app p =
+    PR.practiceTarget (appStore app) p >>= \case
+        Right v -> pure v
+        Left e -> do
+            expectationFailure (T.unpack (renderError e))
+            error "unreachable"
 
 postCells :: Text -> [Text] -> WaiSession st SResponse
 postCells sheet cells = postForm "/explore/sheet" [("sheet", sheet), ("cells", cellsJson cells)]
@@ -1778,6 +1791,118 @@ spec = do
             liftIO (bodyOf half `shouldBe` "")
 
         it "answers an unknown puzzle with not found" $ get "/learn/999" `shouldRespondWith` 404
+
+    describe "practice variations" $ withState sampleApp $ do
+        it "links to practice variations from Learn" $ do
+            r <- getHx "/learn"
+            mapM_ (`has` r) ["Practice variations", "/learn/practice?concept=add-to-vector"]
+
+        it "renders the default concept, seed, setup and target directly and through htmx" $ do
+            app <- getState
+            let p = practiceOf "add-to-vector" 1
+            target <- liftIO (practiceTargetOf app p)
+            let targetText = renderValue target
+            direct <- get "/learn/practice"
+            liftIO (simpleStatus direct `shouldBe` toEnum 200)
+            has "<html" direct
+            mapM_
+                (`has` direct)
+                [ "Practice"
+                , PR.prcTitle p
+                , "data-practice-seed=\"1\""
+                , "Seed"
+                , "New variation"
+                , "Given"
+                , "Target"
+                , targetText
+                , "Your answer"
+                , "Check"
+                , "never changes your puzzle"
+                , "hx-post=\"/learn/practice/check\""
+                , "hx-target=\"#practice-result\""
+                ]
+            mapM_ ((`has` direct) . snd) PR.practiceConcepts
+            hxView <- getHx "/learn/practice"
+            lacks "<html" hxView
+            mapM_ (`has` hxView) [PR.prcTitle p, "data-practice-seed=\"1\"", targetText]
+
+        it "switches concept and seed through query parameters" $ do
+            app <- getState
+            let keep = practiceOf "keep-above" 2
+            keepTarget <- liftIO (practiceTargetOf app keep)
+            keepPage <- getHx "/learn/practice?concept=keep-above&seed=2"
+            mapM_
+                (`has` keepPage)
+                [ PR.prcTitle keep
+                , "data-practice-seed=\"2\""
+                , "Keep only the items of x that are greater than"
+                , "x:"
+                , "Target"
+                , renderValue keepTarget
+                ]
+            let shift = practiceOf "caesar-shift" 3
+            shiftPage <- getHx "/learn/practice?concept=caesar-shift&seed=3"
+            mapM_
+                (`has` shiftPage)
+                [ PR.prcTitle shift
+                , "data-practice-seed=\"3\""
+                , "Shift every letter of the word"
+                , "caesar: {"
+                , "word:"
+                , "k:"
+                , "Target"
+                ]
+
+        it "accepts a correct answer, shows the target on a miss, and stays quiet on a blank answer" $ do
+            app <- getState
+            let p = practiceOf "keep-above" 3
+                fields = [("concept", "keep-above"), ("seed", "3")]
+            target <- liftIO (practiceTargetOf app p)
+            solved <- postForm "/learn/practice/check" (fields <> [("expr", PR.prcAnswer p)])
+            mapM_ (`has` solved) ["Solved.", "Notes are not recorded", "Try another seed", "concept=keep-above", "seed=4"]
+            wrong <- postForm "/learn/practice/check" (fields <> [("expr", "0")])
+            mapM_ (`has` wrong) ["Not yet", "You got", "Target", renderValue target]
+            failed <- postForm "/learn/practice/check" (fields <> [("expr", "nosuch")])
+            has "not defined" failed
+            blank <- postForm "/learn/practice/check" (fields <> [("expr", "   ")])
+            liftIO (bodyOf blank `shouldBe` "")
+
+        it "handles an unknown concept with 404 and a missing or bad seed by falling back to 1" $ do
+            get "/learn/practice?concept=no-such-concept&seed=1" `shouldRespondWith` 404
+            getHx "/learn/practice?concept=no-such-concept" `shouldRespondWith` 404
+            postForm "/learn/practice/check" [("concept", "no-such-concept"), ("seed", "1"), ("expr", "1")] `shouldRespondWith` 404
+            fallback <- getHx "/learn/practice?concept=harmonics&seed=not-a-number"
+            mapM_ (`has` fallback) ["data-practice-seed=\"1\"", "Harmonics"]
+            missing <- getHx "/learn/practice?seed=4"
+            mapM_ (`has` missing) ["data-practice-seed=\"4\"", "Add to every item"]
+
+        it "leaves the console session, puzzle progress and tables untouched" $ do
+            app <- getState
+            _ <- postForm "/eval" [("expr", "marker: 4242")]
+            historyBefore <- liftIO (sHistory <$> readMVar (appSession app))
+            tablesBefore <- liftIO (storeTables (appStore app))
+            liftIO (tablesBefore `shouldSatisfy` notElem ("_progress" :: T.Text))
+            let p = practiceOf "running-total" 2
+                fields = [("concept", "running-total"), ("seed", "2")]
+            _ <- getHx "/learn/practice?concept=running-total&seed=2"
+            solved <- postForm "/learn/practice/check" (fields <> [("expr", PR.prcAnswer p)])
+            has "Solved." solved
+            wrong <- postForm "/learn/practice/check" (fields <> [("expr", "0")])
+            has "Not yet" wrong
+            historyAfter <- liftIO (sHistory <$> readMVar (appSession app))
+            liftIO (historyAfter `shouldBe` historyBefore)
+            tablesAfter <- liftIO (storeTables (appStore app))
+            liftIO (tablesAfter `shouldBe` tablesBefore)
+            liftIO (tablesAfter `shouldSatisfy` notElem ("_progress" :: T.Text))
+            (r, _) <- liftIO (evalLocked app "marker")
+            liftIO (fmap renderValue r `shouldBe` Right "4242")
+            (leak, _) <- liftIO (evalLocked app "x")
+            liftIO (either errKind (const ParseErr) leak `shouldBe` NameErr)
+            get "/learn/1" >>= has "Add to every item"
+            learnSolved <- postForm "/learn/1/check" [("expr", "1 2 3+10")]
+            has "Solved." learnSolved
+            progress <- liftIO (PZ.loadProgress (appHandle app))
+            liftIO (progress `shouldSatisfy` M.member 1)
 
     describe "one evaluation at a time" $ do
         it "runs concurrent requests one after another" $ do

@@ -3,6 +3,7 @@ module Main (main) where
 import EvalSpec qualified
 import ExactSpec qualified
 import ParseSpec qualified
+import PracticeSpec qualified
 import PuzzlesSpec qualified
 import QuerySpec qualified
 import SampleSpec qualified
@@ -22,5 +23,6 @@ main = hspec $ do
     describe "DuckDB store" StoreSpec.spec
     describe "Sample data" SampleSpec.spec
     describe "Puzzles" PuzzlesSpec.spec
+    describe "Practice" PracticeSpec.spec
     describe "Scripts and the terminal" ScriptSpec.spec
     describe "Web" WebSpec.spec

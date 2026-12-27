@@ -46,6 +46,7 @@ library
     Array.Lang
     Array.Parse
     Array.Prim
+    Array.Practice
     Array.Puzzles
     Array.Query
     Array.Sample
@@ -121,6 +122,7 @@ test-suite spec
     ExactSpec
     Helpers
     ParseSpec
+    PracticeSpec
     PuzzlesSpec
     QuerySpec
     SampleSpec

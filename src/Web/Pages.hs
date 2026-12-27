@@ -5,6 +5,8 @@ module Web.Pages (
     historyPanel,
     learnView,
     puzzleView,
+    practiceView,
+    practiceCheckCard,
     checkCard,
     hintCard,
     answerCard,
@@ -24,6 +26,7 @@ module Web.Pages (
 ) where
 
 import Array.Error (EvalError)
+import Array.Practice
 import Array.Puzzles
 import Array.Value (ColType (..), Value)
 import Control.Monad (forM_, unless, when)
@@ -729,6 +732,17 @@ teacherSuffix False = ""
 learnHref :: Bool -> Text
 learnHref teacher = "/learn" <> teacherSuffix teacher
 
+-- | A practice link carrying its concept, seed and teacher mode.
+practiceHref :: Bool -> Text -> Int -> Text
+practiceHref teacher concept seed =
+    "/learn/practice?concept=" <> concept <> "&seed=" <> T.pack (show seed) <> teacherParam
+  where
+    teacherParam = if teacher then "&teacher=1" else ""
+
+-- | The first practice concept, used when the page is opened with no choice.
+defaultPracticeConcept :: Text
+defaultPracticeConcept = maybe "" fst (listToMaybe practiceConcepts)
+
 -- | A link that switches teacher mode on or off, keeping the current page.
 teacherToggle :: Bool -> Text -> Html ()
 teacherToggle teacher basePath =
@@ -747,6 +761,11 @@ learnView teacher progress stored = do
     div_ [class_ "flex flex-wrap items-center gap-4 mb-6"] $ do
         p_ [class_ "text-sm text-gray-700"] "Each puzzle asks for a value. Any expression that gives it passes. Chapters are independent; start wherever you like."
         div_ [class_ "ml-auto flex items-center gap-4"] $ do
+            a_
+                ( UI.viewLinkAttrs (practiceHref teacher defaultPracticeConcept 1)
+                    <> [class_ (UI.btnSecondaryClass <> " " <> UI.btnSmallClass)]
+                )
+                "Practice variations"
             teacherToggle teacher "/learn"
             form_
                 [ hx "post" "/learn/reset"
@@ -816,6 +835,100 @@ puzzleView teacher p progress target = do
             UI.card $ do
                 UI.sectionTitle "Target"
                 either (renderErrorCard "") valueHtml target
+
+{- | A seeded practice variation: concept chips, the visible seed and its
+controls, the generated prompt, its target and an answer form. Ungraded;
+nothing here reads or writes progress.
+-}
+practiceView :: Bool -> Practice -> Either EvalError Value -> Html ()
+practiceView teacher p target = do
+    let seed = prcSeed p
+        concept = prcConcept p
+        seedText = T.pack (show seed)
+        back = learnHref teacher
+        nextHref = practiceHref teacher concept (nextPracticeSeed seed)
+    a_ [href_ back, hx "get" back, hx "target" "#view", hx "push-url" "true", class_ "text-sm text-gray-500 hover:text-gray-900"] "← Back to Learn"
+    UI.pageHead
+        "Practice"
+        (prcTitle p)
+        (prcPrompt p)
+        ( a_
+            ( UI.viewLinkAttrs nextHref
+                <> [class_ (UI.btnPrimaryClass <> " " <> UI.btnSmallClass), attr "data-practice-next" ""]
+            )
+            "New variation →"
+        )
+    div_ [class_ "flex flex-wrap items-center gap-2 mb-4"] $ do
+        span_ [class_ "text-xs font-medium uppercase tracking-wide text-gray-500"] "Concept"
+        forM_ practiceConcepts $ \(slug, title) -> do
+            let active = slug == concept
+                classes =
+                    if active
+                        then UI.btnPrimaryClass <> " " <> UI.btnSmallClass
+                        else UI.btnSecondaryClass <> " " <> UI.btnSmallClass
+            a_
+                ( UI.viewLinkAttrs (practiceHref teacher slug seed)
+                    <> [class_ classes, attr "data-practice-concept" slug]
+                )
+                (toHtml title)
+    div_ [class_ "flex flex-wrap items-end gap-4 mb-4"] $ do
+        div_ [class_ "flex items-center gap-2"] $ do
+            span_ [class_ "text-xs font-medium uppercase tracking-wide text-gray-500"] "Seed"
+            span_ [class_ "mono text-sm tabular-nums", attr "data-practice-seed" seedText] (toHtml seedText)
+        form_
+            [ method_ "get"
+            , action_ "/learn/practice"
+            , hx "get" "/learn/practice"
+            , hx "target" "#view"
+            , hx "push-url" "true"
+            , class_ "flex items-center gap-2"
+            ]
+            $ do
+                input_ [type_ "hidden", name_ "concept", value_ concept]
+                when teacher (input_ [type_ "hidden", name_ "teacher", value_ "1"])
+                input_ [type_ "number", name_ "seed", value_ seedText, class_ "bg-white border border-gray-300 rounded-lg px-2 py-1 text-sm mono w-28", attr "aria-label" "Seed"]
+                button_ [type_ "submit", class_ (UI.btnSecondaryClass <> " " <> UI.btnSmallClass)] "Go to seed"
+    p_ [class_ "text-xs text-gray-500 mb-6"] "Practice is ungraded. Checking an answer never changes your puzzle, Guide or worksheet progress, and nothing is saved."
+    div_ [class_ "console-grid"] $ do
+        div_ $ do
+            unless (null (prcSetup p)) $
+                div_ [class_ "mb-4"] $
+                    UI.card $ do
+                        UI.sectionTitle "Given"
+                        forM_ (prcSetup p) (p_ [class_ "mono text-sm"] . toHtml)
+            form_ [hx "post" "/learn/practice/check", hx "target" "#practice-result", hx "swap" "innerHTML"] $ do
+                input_ [type_ "hidden", name_ "concept", value_ concept]
+                input_ [type_ "hidden", name_ "seed", value_ seedText]
+                when teacher (input_ [type_ "hidden", name_ "teacher", value_ "1"])
+                textarea_ [id_ "answer", name_ "expr", rows_ "2", class_ "console-input bg-white border border-gray-300 rounded-lg p-3", autofocus_, spellcheck_ "false", attr "aria-label" "Your answer"] ""
+                div_ [class_ "mt-2 flex items-center"] $ do
+                    button_ [type_ "submit", class_ UI.btnPrimaryClass] "Check"
+                    details_ [class_ "ml-3 text-sm text-gray-500"] $ do
+                        summary_ [class_ "hover:text-gray-900"] "Hint"
+                        p_ [class_ "mt-2 text-sm text-gray-700"] (toHtml (prcHint p))
+            div_ [id_ "practice-result", class_ "mt-4"] mempty
+        div_ $
+            UI.card $ do
+                UI.sectionTitle "Target"
+                either (renderErrorCard "") valueHtml target
+
+{- | The answer to a practice check: solved (not recorded), wrong (both
+values), or a failure rendered by the usual error card.
+-}
+practiceCheckCard :: Bool -> Practice -> Text -> CheckResult -> Html ()
+practiceCheckCard teacher p src = \case
+    Solved _ ->
+        div_ [class_ "bg-good-50 rounded-lg p-4"] $ do
+            p_ [class_ "text-sm font-medium text-good-900"] "Solved."
+            p_ [class_ "text-sm text-good-900 mt-1"] "Notes are not recorded — practice never changes your progress."
+            let href = practiceHref teacher (prcConcept p) (nextPracticeSeed (prcSeed p))
+            a_ (UI.viewLinkAttrs href <> [class_ "inline-block mt-2 text-sm text-good-900 hover:underline"]) "Try another seed →"
+    Wrong mine target -> do
+        p_ [class_ "text-sm text-gray-700 mb-2"] "Not yet — any expression that gives the target passes."
+        div_ [class_ "card-grid"] $ do
+            UI.card (UI.sectionTitle "You got" >> valueHtml mine)
+            UI.card (UI.sectionTitle "Target" >> valueHtml target)
+    Failed e -> renderErrorCard src e
 
 -- | The chapter's bow: the words it used and an ungraded line to vary.
 recapCard :: Chapter -> Html ()

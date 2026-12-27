@@ -17,6 +17,7 @@ module Web.Server (
 
 import Array.Error
 import Array.Lang
+import Array.Practice
 import Array.Puzzles
 import Array.Script (statements)
 import Array.Store.Api
@@ -369,6 +370,8 @@ type API =
         :<|> "print" :> "recursion" :> View
         :<|> "books" :> View
         :<|> "tables" :> View
+        :<|> "learn" :> "practice" :> QueryParam "concept" Text :> QueryParam "seed" Text :> QueryParam "teacher" Text :> View
+        :<|> "learn" :> "practice" :> "check" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "learn" :> QueryParam "teacher" Text :> View
         :<|> "learn" :> "reset" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "learn" :> Capture "id" Int :> QueryParam "teacher" Text :> View
@@ -390,7 +393,7 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> experimentDefault :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts)
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> experimentDefault :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> practicePage :<|> practiceCheck :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts)
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
@@ -658,6 +661,36 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
         pure (viewOr "/tables" fromHtmx (tablesView cards))
     learnPath on = "/learn" <> (if on then "?teacher=1" else "")
     puzzlePath on i = "/learn/" <> T.pack (show i) <> (if on then "?teacher=1" else "")
+    -- Practice: missing seed or a malformed seed falls back to 1; a missing
+    -- concept opens the first one; an unknown concept is a 404.
+    defaultPracticeConcept = maybe "" fst (listToMaybe practiceConcepts)
+    resolvePractice concept seed = do
+        let slug = let c = T.strip concept in if T.null c then defaultPracticeConcept else c
+            chosen = fromMaybe 1 (readMaybe (T.unpack (T.strip seed)))
+        maybe (throwError err404) pure (findPractice slug chosen)
+    practicePath on p =
+        "/learn/practice?concept="
+            <> prcConcept p
+            <> "&seed="
+            <> T.pack (show (prcSeed p))
+            <> (if on then "&teacher=1" else "")
+    practicePage concept seed teacher fromHtmx = do
+        let on = teacherOn teacher
+        p <- resolvePractice (fromMaybe "" concept) (fromMaybe "" seed)
+        target <- locked (fromMaybe tooSlow <$> limited app (practiceTarget store p))
+        pure (viewOr (practicePath on p) fromHtmx (practiceView on p target))
+    practiceCheck form = do
+        let on = teacherOn (Just (fieldOf form "teacher"))
+        p <- resolvePractice (fieldOf form "concept") (fieldOf form "seed")
+        let src = fieldOf form "expr"
+        if T.null (T.strip src)
+            then pure mempty
+            else do
+                result <-
+                    locked $
+                        fromMaybe (Failed (err LimitErr "took longer than 10 seconds"))
+                            <$> limited app (checkPractice store p src)
+                pure (practiceCheckCard on p src result)
     learn teacher fromHtmx = do
         let on = teacherOn teacher
         (progress, stored) <- locked ((,) <$> loadProgress (appHandle app) <*> storeTables store)
