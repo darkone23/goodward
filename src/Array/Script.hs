@@ -193,6 +193,23 @@ checkConformanceTimed store src = do
     spent <- reverse <$> readIORef timings
     pure (n, failures, spent)
 
+{- | Split a check line at the first @ => @ outside a double-quoted string.
+Escaped quotes inside a string do not end it; an arrow inside a string is
+just text.
+-}
+splitArrow :: Text -> Maybe (Text, Text)
+splitArrow text = go 0 False
+  where
+    n = T.length text
+    go i inStr
+        | i >= n = Nothing
+        | c == '"' = go (i + 1) (not inStr)
+        | inStr && c == '\\' && i + 1 < n = go (i + 2) inStr
+        | not inStr && i + 3 < n && T.take 4 (T.drop i text) == " => " = Just (T.take i text, T.drop (i + 4) text)
+        | otherwise = go (i + 1) inStr
+      where
+        c = T.index text i
+
 checkWith :: (Int -> Text -> IO (Maybe Text) -> IO (Maybe Text)) -> StoreApi -> Text -> IO (Int, [Failure])
 checkWith timed store src = go baseEnv 0 [] (logicalLines role " " " " (zip [1 ..] (T.lines src)))
   where
@@ -207,13 +224,11 @@ checkWith timed store src = go baseEnv 0 [] (logicalLines role " " " " (zip [1 .
     go _ n bad [] = pure (n, reverse bad)
     go env n bad ((num, text) : rest)
         | "#" `T.isPrefixOf` line = go (if sectionStart then baseEnv else env) n bad rest
-        | otherwise = case T.breakOnEnd " => " (text <> " ") of
-            (lhs, want)
-                | not (T.null lhs) -> do
-                    let expr = T.dropEnd 4 lhs
-                    outcome <- timed num line (check env expr (T.strip want))
-                    go env (n + 1) (maybe bad (\why -> Failure num line why : bad) outcome) rest
-            _ ->
+        | otherwise = case splitArrow (text <> " ") of
+            Just (lhs, want) -> do
+                outcome <- timed num line (check env lhs (T.strip want))
+                go env (n + 1) (maybe bad (\why -> Failure num line why : bad) outcome) rest
+            Nothing ->
                 runText store farDeadline env line >>= \case
                     Right (_, env') -> go env' n bad rest
                     Left e -> go env n (Failure num line ("did not run: " <> renderError e) : bad) rest

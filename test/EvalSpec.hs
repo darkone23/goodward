@@ -201,6 +201,19 @@ spec = do
             "til: 2" `shouldFailWith` NameErr
             "tables: 2" `shouldFailWith` NameErr
             givenThat ["mine: 2"] "mine+1" "3"
+        it "keeps large integers exact in moving windows" $ do
+            "2 msum 9007199254740992 1" `shouldEvalTo` "9007199254740992 9007199254740993"
+            "2 mmin 9007199254740993 9007199254740994" `shouldEvalTo` "9007199254740993 9007199254740993"
+            "2 mmax 9007199254740992 9007199254740993" `shouldEvalTo` "9007199254740992 9007199254740993"
+        it "skips nulls in floating-point moving windows" $ do
+            "2 msum 1.0 0n 3.0" `shouldEvalTo` "1.0 1.0 3.0"
+            "2 mavg 1.0 0n 3.0" `shouldEvalTo` "1.0 1.0 3.0"
+            "2 mmax 2.0 0n 1.0" `shouldEvalTo` "2.0 2.0 1.0"
+            "2 mmin 2.0 0n 1.0" `shouldEvalTo` "2.0 2.0 1.0"
+        it "the slow each loop honours the deadline" $ do
+            store <- sampleStore
+            r <- runText store (Deadline (UTCTime (fromGregorian 2000 1 1) 0)) baseEnv "{1}'1 2 3"
+            void r `shouldSatisfy` either ((== LimitErr) . errKind) (const False)
 
     describe "random numbers and maths" $ do
         it "rand gives that many numbers from zero up to one" $ do

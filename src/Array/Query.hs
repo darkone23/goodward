@@ -22,9 +22,10 @@ import Control.Monad (foldM, forM, unless, when)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (catchE, throwE)
 import Control.Monad.Trans.State.Strict (get, put)
-import Data.List (nub)
+import Data.List (mapAccumL, nub)
 import Data.Map.Strict qualified as M
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as S
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector qualified as V
@@ -164,15 +165,21 @@ expression mentions, else @x@.
 columnName :: Table -> (Maybe Text, Expr) -> Text
 columnName t (given, e) = fromMaybe (case filter (`elem` tableCols t) (exprNames e) of (c : _) -> c; [] -> "x") given
 
--- | Make names distinct by numbering repeats: @price, price1, price2@.
+{- | Make names distinct by numbering repeats: @price, price1, price2@.
+A suffixed name already present in the list is skipped, so @x, x1, x@
+becomes @x, x1, x2@ rather than two @x1@ columns.
+-}
 distinctNames :: [Text] -> [Text]
-distinctNames = go []
+distinctNames names = snd (mapAccumL unique S.empty names)
   where
-    go _ [] = []
-    go seen (n : ns) =
-        let k = length (filter (== n) seen)
-            n' = if k == 0 then n else n <> T.pack (show k)
-         in n' : go (n : seen) ns
+    unique used n
+        | not (S.member n used) = (S.insert n used, n)
+        | otherwise = pick 1
+      where
+        pick :: Int -> (S.Set Text, Text)
+        pick k =
+            let candidate = n <> T.pack (show k)
+             in if S.member candidate used then pick (k + 1) else (S.insert candidate used, candidate)
 
 select :: Ctx -> Query -> Table -> Eval Table
 select ctx q table

@@ -163,19 +163,19 @@ eval ctx = \case
     -- the two cases of ksimple's evaluator
     e@(EMonad f x) -> do
         xv <- eval ctx x
-        fv <- eval ctx f
+        fv <- evalVerb ctx f
         apply1 ctx fv xv >>= step ctx e (Just fv) [xv]
     e@(EDyad x f y) -> do
         yv <- eval ctx y
         xv <- eval ctx x
-        fv <- eval ctx f
+        fv <- evalVerb ctx f
         apply2 ctx fv xv yv >>= step ctx e (Just fv) [xv, yv]
     -- everything around them
     ELit v -> pure v
     EVar name -> resolve ctx name
     EVecLit es -> mkList . reverse <$> mapM (eval ctx) (reverse es)
     EAdverb a f ->
-        eval ctx f >>= \case
+        evalVerb ctx f >>= \case
             VFun fn -> pure (VFun (FAdverb a fn))
             v -> liftR (bad TypeErr (adverbName a) ("needs a function, not a " <> typeName v))
     -- A function made inside another remembers that function's names as
@@ -188,7 +188,7 @@ eval ctx = \case
             pure (VFun (FLambda ps body (M.restrictKeys env (S.fromList names))))
     e@(ECall f args) -> do
         vs <- reverse <$> mapM (eval ctx) (reverse args)
-        fv <- eval ctx f
+        fv <- evalVerb ctx f
         r <- case (fv, vs) of
             (VFun fn, _) -> tick ctx >> applyFun ctx fn vs
             (_, [i]) -> liftR (indexValue fv i)
@@ -227,24 +227,43 @@ step ctx e mfun args v = do
 adverbName :: Adverb -> Text
 adverbName = \case Over -> "/"; Scan -> "\\"; Each -> "'"
 
+{- | The function position of an application: a language word wins over a
+table column of the same name, so a table with a column called @sum@ cannot
+turn @select sum size from t@ into an index. A noun in operand position
+still sees the column through 'resolve'.
+-}
+evalVerb :: Ctx -> Expr -> Eval Value
+evalVerb ctx f = case f of
+    EVar name -> resolveWord ctx name >>= maybe (resolve ctx name) pure
+    _ -> eval ctx f
+
+{- | A primitive, @load@, @tables@ or prelude word, without looking at the
+session/column environment. 'Nothing' means an ordinary name.
+-}
+resolveWord :: Ctx -> Text -> Eval (Maybe Value)
+resolveWord ctx name
+    | M.member name prims || name == "load" = pure (Just (VFun (FPrim name)))
+    | name == "tables" = Just . VVec . CText . V.fromList <$> liftStore (storeTables (ctxStore ctx))
+    | otherwise = pure (M.lookup name baseEnv)
+
 -- | A name is a session binding, a primitive, or a stored table, in that order.
 resolve :: Ctx -> Text -> Eval Value
 resolve ctx name = do
     env <- get
     case M.lookup name env of
         Just v -> pure v
-        Nothing
-            | M.member name prims || name == "load" -> pure (VFun (FPrim name))
-            | name == "tables" -> VVec . CText . V.fromList <$> liftStore (storeTables (ctxStore ctx))
-            | otherwise ->
-                liftStore (storeSchema (ctxStore ctx) name) >>= \case
-                    Nothing -> lift (throwE (err NameErr (name <> " is not defined")))
-                    Just schema -> do
-                        rows <- liftStore (storeCount (ctxStore ctx) name [])
-                        when (rows * scanWeight schema (map fst schema) > cellLimit) $
-                            lift . throwE . err LimitErr $
-                                name <> " has " <> T.pack (show rows) <> " rows; use select with a where to read part of it"
-                        VTable <$> liftStore (storeScan (ctxStore ctx) name (map fst schema) [])
+        Nothing ->
+            resolveWord ctx name >>= \case
+                Just v -> pure v
+                Nothing ->
+                    liftStore (storeSchema (ctxStore ctx) name) >>= \case
+                        Nothing -> lift (throwE (err NameErr (name <> " is not defined")))
+                        Just schema -> do
+                            rows <- liftStore (storeCount (ctxStore ctx) name [])
+                            when (rows * scanWeight schema (map fst schema) > cellLimit) $
+                                lift . throwE . err LimitErr $
+                                    name <> " has " <> T.pack (show rows) <> " rows; use select with a where to read part of it"
+                            VTable <$> liftStore (storeScan (ctxStore ctx) name (map fst schema) [])
 
 apply1 :: Ctx -> Value -> Value -> Eval Value
 apply1 ctx f x = do
@@ -433,7 +452,11 @@ fastEach ctx f wholeArgs itemArgs n
             Just cand | countValue cand == n -> pure cand
             _ -> slow
   where
-    slow = mkList <$> mapM (applyFun ctx f . itemArgs) [0 .. n - 1]
+    slow = mkList <$> mapM go [0 .. n - 1]
+      where
+        go i = do
+            when (i `mod` 1024 == 0) (tick ctx)
+            applyFun ctx f (itemArgs i)
 
 {- | The slope of a function at a point: how much its answer changes for a
 small change in each number of the point, one at a time. The point may be a

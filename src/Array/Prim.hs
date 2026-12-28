@@ -961,25 +961,66 @@ moving verb n x = case (n, shape x) of
     (VInt w, Just sx)
         | w < 1 -> bad TypeErr verb "the window is one item or more"
         | Just num <- numeric (colOf sx) ->
-            let xs = toFloats num
-                len = U.length xs
-                k = fromIntegral w
-                window i = U.slice (max 0 (i - k + 1)) (min (i + 1) k) xs
-                -- running totals make sums and averages one pass
-                totals = U.scanl' (+) 0 xs
-                sumAt i = totals U.! (i + 1) - totals U.! max 0 (i - k + 1)
-                out = case verb of
-                    "msum" -> build len sumAt
-                    "mavg" -> build len (\i -> sumAt i / fromIntegral (min (i + 1) k))
-                    "mmax" -> build len (U.maximum . window)
-                    _ -> build len (U.minimum . window)
-                whole = case num of Ints _ -> verb /= "mavg"; Floats _ -> False
-                col = if whole then CInt (U.map round out) else CFloat out
+            let col = case num of
+                    Ints xs -> intMoving verb w xs
+                    Floats xs -> floatMoving verb w xs
              in Right (case sx of Atom _ -> colIndex col 0; Vec _ -> VVec col)
     (VInt _, _) -> bad TypeErr verb ("needs numbers, not a " <> typeName x)
     _ -> bad TypeErr verb "the left side is the size of the window"
   where
     colOf = \case Atom c -> c; Vec c -> c
+
+{- | Integer moving windows stay in Int64: large ids and counts above 2^53
+must not be rounded through Double. Nulls are skipped as the ordinary
+aggregates skip them.
+-}
+intMoving :: Text -> Int64 -> U.Vector Int64 -> Column
+intMoving verb w xs =
+    case verb of
+        "mavg" -> CFloat (build len averageAt)
+        "msum" -> CInt (build len sumAt)
+        "mmax" -> CInt (build len (extremeAt max))
+        _ -> CInt (build len (extremeAt min))
+  where
+    len = U.length xs
+    k = fromIntegral w
+    lo i = max 0 (i - k + 1)
+    hi i = min (i + 1) k + lo i
+    sums = U.scanl' (\acc v -> acc + if v == nullInt then 0 else v) 0 xs
+    nulls = U.scanl' (\acc v -> acc + if v == nullInt then 1 else 0) 0 xs
+    countAt i = (hi i - lo i) - (nulls U.! hi i - nulls U.! lo i)
+    sumAt i = if countAt i == 0 then nullInt else sums U.! hi i - sums U.! lo i
+    averageAt i = let c = countAt i in if c == 0 then nullFloat else fromIntegral (sumAt i) / fromIntegral c
+    extremeAt f i =
+        let window = U.slice (lo i) (hi i - lo i) xs
+            pick acc v = if v == nullInt then acc else if acc == nullInt then v else f acc v
+         in U.foldl' pick nullInt window
+
+{- | Floating-point moving windows skip nulls (NaN) the same way the
+integer path skips nullInt.
+-}
+floatMoving :: Text -> Int64 -> U.Vector Double -> Column
+floatMoving verb w xs =
+    CFloat out
+  where
+    len = U.length xs
+    k = fromIntegral w
+    lo i = max 0 (i - k + 1)
+    hi i = min (i + 1) k + lo i
+    sums = U.scanl' (\acc v -> acc + if isNaN v then 0 else v) 0 xs
+    nulls = U.scanl' (\acc v -> acc + if isNaN v then 1 else 0) 0 xs
+    countAt i = (hi i - lo i) - (nulls U.! hi i - nulls U.! lo i)
+    sumAt i = if countAt i == 0 then nullFloat else sums U.! hi i - sums U.! lo i
+    averageAt i = let c = countAt i in if c == 0 then nullFloat else sumAt i / fromIntegral c
+    extremeAt f i =
+        let window = U.slice (lo i) (hi i - lo i) xs
+            pick acc v = if isNaN v then acc else if isNaN acc then v else f acc v
+         in U.foldl' pick nullFloat window
+    out = case verb of
+        "msum" -> build len sumAt
+        "mavg" -> build len averageAt
+        "mmax" -> build len (extremeAt max)
+        _ -> build len (extremeAt min)
 
 {- | @y lsq xs@: least squares. xs is one list of numbers or several; the
 answer is the multiplier for each that brings their sum closest to y.

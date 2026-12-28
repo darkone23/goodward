@@ -120,6 +120,10 @@ spec = do
         it "a query is a value" $ "count select from t where size>2" `shouldEvalTo` "3"
         it "a table in the session can be queried" $
             givenThat ["u: select from t where sym=\"B\""] "select sum size from u" (tbl "(,\"size\")!,,6")
+        it "a language word in function position is not shadowed by a column of that name" $
+            givenThat ["u: flip (\"sum\";\"size\")!(1 2;3 4)"] "first (select sum size from u)@\"sum\"" "7"
+        it "makes result column names unique even when a suffixed name already exists" $
+            givenThat ["u: flip (\"x\";\"x1\")!(1 2;3 4)"] "cols select x, x1, x from u" "(\"x\";\"x1\";\"x2\")"
         it "no matching rows gives an empty table" $ "count select from t where size>99" `shouldEvalTo` "0"
         it "no matching rows keeps the columns of a grouped result" $ do
             "cols select sum size by sym from t where size>99" `shouldEvalTo` "(\"sym\";\"size\")"

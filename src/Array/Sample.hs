@@ -23,7 +23,7 @@ import Array.Store.DuckDB
 import Array.Store.Memory (memoryStore)
 import Array.Value
 import Control.Exception (catchJust, throwIO)
-import Control.Monad (forM, forM_, guard, unless, void)
+import Control.Monad (forM, forM_, guard, unless)
 import Control.Monad.ST (runST)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -132,12 +132,14 @@ sequenceTable = do
                 throwIO . userError $
                     "sequence " <> T.unpack (ssName seed) <> " (" <> T.unpack expr <> "): expected a vector of whole numbers, got " <> T.unpack (typeName v)
 
-saveSequences :: StoreHandle -> IO ()
-saveSequences h = do
-    t <- sequenceTable
-    storeSave (duckStore h) "sequences" t >>= \case
+saveTable :: StoreHandle -> Text -> Table -> IO ()
+saveTable h name table =
+    storeSave (duckStore h) name table >>= \case
         Left e -> throwIO . userError . T.unpack $ renderError e
         Right () -> pure ()
+
+saveSequences :: StoreHandle -> IO ()
+saveSequences h = sequenceTable >>= saveTable h "sequences"
 
 -- | Independent streams of random numbers, one per column.
 streams :: Word64 -> [U.Vector Word64]
@@ -259,14 +261,19 @@ auctions =
 generated :: [(Text, Table)]
 generated = [("trades", trades), ("syms", syms), ("auctions", auctions)]
 
--- | Create whichever sample tables are missing.
+-- | The table's columns as the store records them.
+tableSchema :: Table -> [(Text, ColType)]
+tableSchema (Table cs) = [(name, colType c) | (name, c) <- cs]
+
+{- | Create whichever sample tables are missing, or replace a table kept
+from an earlier version whose columns or types differ.
+-}
 ensureSampleData :: StoreHandle -> IO ()
 ensureSampleData h = do
     let store = duckStore h
     forM_ generated $ \(name, table) -> do
-        -- a table kept from an earlier version, with other columns, is replaced
         present <- storeSchema store name
-        unless (fmap (map fst) present == Just (tableCols table)) (void (storeSave store name table))
+        unless (present == Just (tableSchema table)) (saveTable h name table)
     ensureSequencesData h
 
 -- | Create the @sequences@ table when it is missing or has another schema.
@@ -278,7 +285,7 @@ ensureSequencesData h = do
 -- | Recreate every sample table from the fixed seed.
 resetSampleData :: StoreHandle -> IO ()
 resetSampleData h = do
-    forM_ generated (\(name, table) -> void (storeSave (duckStore h) name table))
+    forM_ generated (uncurry (saveTable h))
     saveSequences h
 
 {- | Import IMDb's title files from a directory into the table @titles@ and

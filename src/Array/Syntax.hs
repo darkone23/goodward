@@ -11,6 +11,7 @@ module Array.Syntax (
     queryNames,
     renderExpr,
     sourceNumbers,
+    sourceNumberSpans,
     matchSpans,
     stepRuleFor,
 ) where
@@ -205,18 +206,33 @@ name is not a number to scrub, and a digit that continues a name belongs to
 the name. These are the numbers the console offers to a hand.
 -}
 sourceNumbers :: Text -> [(Int, Text)]
-sourceNumbers src = go 0 '\n' []
+sourceNumbers src = go [] (sourceNumberSpans src)
+  where
+    go _ [] = []
+    go seen ((_, _, tok) : rest) =
+        let nth = length (filter (== tok) seen)
+         in (nth, tok) : go (tok : seen) rest
+
+{- | The same number literals with their character span in the source, so a
+control can rewrite one literal without depending on repeated text.
+-}
+sourceNumberSpans :: Text -> [(Int, Int, Text)]
+sourceNumberSpans src = reverse (go 0 '\n' [])
   where
     n = T.length src
     char = T.index src
     charAt j = if j < n then char j else '\n'
     go i prev acc
-        | i >= n = reverse acc
+        | i >= n = acc
+        | c == '-' && i + 1 < n && isDigit (charAt (i + 1)) && signPrev prev =
+            let end = numberEnd (i + 2)
+                tok = T.take (end - i) (T.drop i src)
+                acc' = if plain prev tok end then (i, end, tok) : acc else acc
+             in go end (charAt end) acc'
         | isDigit c && not (isName prev) =
             let end = numberEnd (i + 1)
                 tok = T.take (end - i) (T.drop i src)
-                nth = length (filter ((== tok) . snd) acc)
-                acc' = if plain prev tok end then (nth, tok) : acc else acc
+                acc' = if plain prev tok end then (i, end, tok) : acc else acc
              in go end (charAt end) acc'
         | otherwise = go (i + 1) c acc
       where
@@ -240,3 +256,6 @@ sourceNumbers src = go 0 '\n' []
             && (end >= n || (not (isName (charAt end)) && charAt end /= ':'))
     -- the same name characters the parser reads (Array.Parse.identChar)
     isName c = isAlphaNum c || c == '_'
+    -- a minus is the literal's sign unless it follows a name, a constant,
+    -- @)@ or @]@ with no space, the by-now rule of Array.Parse
+    signPrev prev = not (isName prev) && prev /= ')' && prev /= ']'

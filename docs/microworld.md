@@ -74,8 +74,10 @@ can move.
   and a disclosure for the session rules.
 - A knob **drag animates the chart** rather than redrawing it: the living
   chart element is carried into the fresh answer and the new spec is drawn
-  onto it, so the picture glides; the drag is throttled, the answers are
-  applied in the order the hand moved them, and reduced motion is honoured.
+  onto it, so the picture glides; each card keeps one run in flight and
+  queues only the latest value, the drag is throttled, and reduced motion is
+  honoured. Knobs show endpoints, reset, named presets and touch-sized range
+  thumbs; scrub chips open a native slider/number panel for fine touch work.
 - Guide lesson 6, **Wrong turns, met on purpose**: five traps from the
   catalogue as teaching-machine frames.
 - `renderResult` gained a scope, so every cell's chart and steps carry

@@ -7,9 +7,12 @@ recursion guide make the grammar and the loop shapes explicit, the
 companion reader turns the books' files into live checked sections, the
 store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
-mode. The tree is green under `just verify` (470 tests, 243 conformance
-checks, 22 example checks, 17 Euler checks); the working tree after the
-latest landing commit is clean.
+mode. At the time of that note the tree was green under `just verify`
+(470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
+Since then the latest wave has left the tree at **499 tests** under
+`just verify` (3 pending without optional Fashion-MNIST data), with 243
+conformance, 22 example and 17 Euler checks, plus 12 Playwright browser
+tests under `just browser-test`.
 
 This note is the next forward view, not a promise. The two halves are
 unchanged:
@@ -71,13 +74,50 @@ what remains is growth in that target stack. Order:
    capstone; exact AD and wider chapters follow measured bottlenecks, not
    guesses.
 
-**Supporting / cross-cutting:** P14 seeded practice variations (landed as
-supporting practice infrastructure) sits below the target pillars;
-UI/design-system and authoring maintenance stay incremental. **Parked with
+**Supporting / cross-cutting (latest wave landed 27 December):**
+P14 seeded practice variations sits below the target pillars; UI,
+motion/touch controls, view transitions, Impeccable product truth,
+Playwright browser tests and the first project-wide Ponytail audit fix
+wave are now landed supporting infrastructure. Remaining supporting work
+stays incremental: design passes with Impeccable, keeping the browser
+suite in sync, and re-running the audit after C4b/T2. **Parked with
 reasons:** a complex value shape (only if P16/P17 demand survives the
-pairs test), accounts/multi-user (non-goal), new build step/dependencies
-(non-goal), a full generated-practice machine beyond P14, new chart kinds,
-and C5's convolutional/wider-d2l frontier until C4 measures the gate.
+pairs test), accounts/multi-user (non-goal), new runtime build
+step/dependencies (non-goal), a full generated-practice machine beyond
+P14, new chart kinds, and C5's convolutional/wider-d2l frontier until C4
+measures the gate.
+
+## Latest landed wave: motion, audit and tooling (27 December)
+
+This wave stayed out of the evaluator's math and strengthened the
+interface, confidence and project hygiene around it:
+
+- **Motion and touch controls.** Shared result swaps preserve living
+  charts, focus and active scrub rows; numeric changes tween/flash;
+  view navigation crossfades while result swaps and reduced motion opt
+  out; focus mode gets `inert` and a Tab trap. Scrub chips gain span-based
+  rewriting, exact resets (tiny decimals/exponents), and a slider/number/
+  nudge/Fine/Reset panel; Explore knobs gain styled ranges, endpoints,
+  reset, presets and one-in-flight coalescing.
+- **Ponytail audit fixes.** Language words win in verb position over
+  same-named columns; moving windows keep large Int64 values exact;
+  conformance splits `=>` outside quoted strings; sample tables compare
+  schema types; save errors propagate; slow `Each` ticks deadlines; CLI
+  errors are concise and unknown commands exit non-zero; result column
+  names stay unique. Web fixes: worksheet targets, scoped companion chart
+  ids, chart kind/stale-listener guards, preview cancellation, focus
+  restoration, focus-mode inertness, fetch status handling and worksheet
+  save notices.
+- **Impeccable and Playwright.** Impeccable project skill/command,
+  `PRODUCT.md` and `docs/impeccable.md` are installed; `doctor` is clean
+  and detector finds nothing on changed UI assets (OpenCode hook is manual
+  detector). `test/browser/` has 12 Playwright tests; devenv supplies Node
+  and `PLAYWRIGHT_BROWSERS_PATH` from nixpkgs' Playwright Chromium
+  (`@playwright/test@1.65.2`), with `just browser-test` outside
+  `just verify`.
+- **Checks.** `just verify` **499 tests** (3 pending without
+  Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
+  **12 passed**.
 
 ## What landed from the first program
 
@@ -770,11 +810,13 @@ green at 470 tests.
 
 ## How to pick
 
-- **Want my own order after living in the tree:** see **A fresh pair of
-  eyes** above — Boas chapter 1 by pairs, the map of the room, one book
-  chapter as frames, reading a chart and groups/joins, offline assets, a
-  lighter Explore page, the HUD/formatting follow-ups and the one-page
-  state are landed; the parked items below are next if chosen.
+- **Want my own order after living in the tree:** use **Target stack:
+  priorities (27 December)** at the top — C4b next, then T2 Gann-style
+  trading exploration, then C5 deep-learning chapters; the earlier
+  UI/teaching/offline/HUD/focus waves are landed, and the latest
+  motion/audit/Impeccable/Playwright wave is recorded above. Supporting
+  lane: Impeccable critique/document passes, Playwright upkeep, audit
+  re-run after the next pillar.
 - **Want the mathematics to stay honest at scale:** C1 (the audit) —
   highest leverage, one clear table and checked severances.
 - **Want a classroom use tomorrow:** P6 (printed workbook) and P8 (the

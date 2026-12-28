@@ -41,3 +41,13 @@ data/
 
 # Research scrapes (firecrawl), kept out of the tree like data/
 .firecrawl/
+
+# Impeccable local hook consent (shared config.json is committed)
+.impeccable/config.local.json
+
+# Browser test tooling output
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

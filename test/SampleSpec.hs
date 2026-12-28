@@ -59,13 +59,16 @@ spec = beforeAll_ (pure ()) $ do
         Right (afterReset, _) <- runText (duckStore h) farDeadline baseEnv "sum (select size from trades)@\"size\""
         (matchValue first1 again, matchValue first1 afterReset) `shouldBe` (True, True)
 
-    it "regenerates a sample table whose columns are out of date" $ withSystemTempDirectory "goodward" $ \dir -> do
+    it "regenerates a sample table whose columns or types are out of date" $ withSystemTempDirectory "goodward" $ \dir -> do
         h <- openStore (dir </> "old.duckdb")
         runSql h "CREATE TABLE auctions(date DATE, bid DOUBLE)" []
+        runSql h "CREATE TABLE syms(sym VARCHAR, sector BIGINT)" []
         runSql h "CREATE TABLE sequences(name TEXT)" []
         ensureSampleData h
         schema <- storeSchema (duckStore h) "auctions"
         fmap (elem "site" . map fst) schema `shouldBe` Just True
+        symsSchema <- storeSchema (duckStore h) "syms"
+        symsSchema `shouldBe` Just [("sym", TText), ("sector", TText)]
         seqSchema <- storeSchema (duckStore h) "sequences"
         seqSchema `shouldBe` Just [("name", TText), ("idx", TInt), ("value", TInt)]
         closeStore h

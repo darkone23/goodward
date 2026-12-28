@@ -41,7 +41,7 @@ import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
 import Text.Read (readMaybe)
-import Web.Guide (Frame (..), guideResult)
+import Web.Guide (Frame (..), guideResultScoped)
 import Web.Render (renderErrorCard)
 import Web.UI qualified as UI
 
@@ -476,12 +476,13 @@ companionFetchNote cf = forM_ (cfNeedsTable cf) $ \tbl ->
 {- | The result fragment for a companion check cell: a pass says so with the
 value and steps; a miss shows the value and invites another edit.
 -}
-companionResult :: Text -> Text -> Either EvalError (Value, Double, [Step], [Text]) -> Maybe Value -> Html ()
-companionResult src want outcome target =
+companionResult :: Text -> Text -> Text -> Either EvalError (Value, Double, [Step], [Text]) -> Maybe Value -> Html ()
+companionResult scope src want outcome target =
     case outcome of
         Left e -> div_ [makeAttributes "data-guide-verdict" "error"] (renderErrorCard src e)
         Right _ ->
-            guideResult
+            guideResultScoped
+                scope
                 src
                 Frame
                     { frNo = 0

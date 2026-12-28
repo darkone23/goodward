@@ -50,6 +50,17 @@ verify:
 repl:
     cabal run -v0 goodward -- repl
 
+# Set up Node/Playwright browser tests (once per checkout; devenv provides
+# PLAYWRIGHT_BROWSERS_PATH, so this only downloads a browser outside devenv)
+browser-install:
+    npm ci
+    @if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then npx playwright install chromium; fi
+
+# Run the headless browser interaction tests against a dedicated temporary server
+browser-test:
+    cabal build all
+    @export CHROMIUM_PATH=${CHROMIUM_PATH:-$(command -v chromium || true)}; npm run browser:test
+
 # Build the packaged binary at result/bin/goodward
 package:
     nix build path:.

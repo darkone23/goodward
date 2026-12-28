@@ -21,5 +21,8 @@ in
     pkgs.just
     pkgs.duckdb
     pkgs.curl
+    pkgs.nodejs
+    pkgs.playwright-driver.browsers-chromium
   ];
+  env.PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
 }

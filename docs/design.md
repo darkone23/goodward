@@ -346,15 +346,18 @@ htmx swap.
   the controls. While the console is being
   typed it answers on its own, against a session a preview cannot change; a
   run cancels any pending or in-flight preview so an older answer cannot
-  replace it; the numbers of the line sit under the result as chips a hand
-  can drag; and the steps of an evaluation can be played, one application at
-  a time. A fresh console's room map now names all four ways in — Guide,
-  Learn, Explore and Books — and lists Primer, Recursion and Tables as
-  visible tool tiles.
+  replace it; the numbers of the line sit under the result as drag chips
+  with a fine-controls panel; and the steps of an evaluation can be played,
+  one application at a time. A fresh console's room map now names all four
+  ways in — Guide, Learn, Explore and Books — and lists Primer, Recursion
+  and Tables as visible tool tiles.
 - **Explore.** A page header, an index of every experiment that jumps to
   its card, experiment cards with the knobs and rewritten line beside the
   scoped result, and the worksheet with its add/save/forget toolbar and a
-  quiet disclosure for the session rules.
+  quiet disclosure for the session rules. Each knob is a native range with
+  a visible track, endpoints, reset, named preset chips and a touch-sized
+  thumb; a drag keeps one answer in flight per card and queues only the
+  latest value, so the server lock never carries stale moves.
 - **Quick start.** One program (a day's bidding report) taken apart a line
   at a time, written for a reader who has not programmed and does not know
   what an ad auction is. Every piece is a link that opens it in the console
@@ -462,6 +465,39 @@ program seen as it runs, so each step carries more than a value:
   the old object in hand and blanks the canvas); pending render timers are
   cancelled per chart, and a chart waits for ECharts and a non-zero box
   size before drawing, retrying if the embedded script arrives late.
+
+**Numeric controls and motion.** Controls share one motion vocabulary
+(`--motion-fast`, `--motion-base`, `--motion-chart`, `--motion-flash` and
+`--ease-out-ui` in `theme.css`) and one result-swap path. A scrub chip
+rewrites its literal by source span, so repeated literals stay distinct;
+its panel offers a native slider, number field, nudge buttons, a Fine step
+and Reset for touch and precision. Reset writes the literal back verbatim,
+including tiny decimals and exponent notation. The result HUD preserves the
+living chart (clearing stale marks on a chart-kind change and ignoring
+stale resize listeners), an active scrub row and its focus across swaps;
+changed scalar and list numbers tween for ~170ms while changed table cells
+flash briefly. `runExperiment` and `/preview` each keep one request in
+flight and queue only the newest value, aborting stale previews on view
+navigation or history restore, and show a quiet "updating…" state after
+160ms. Focus mode makes the background `inert` and traps Tab inside the
+HUD. View navigation crossfades `#view` through htmx's View Transitions
+hook; result swaps opt out so canvases stay crisp. Every JS motion checks
+`prefers-reduced-motion`, and the global stylesheet reset removes CSS
+transition, animation and view transitions for a hand that asks for less.
+The `browser-test` recipe runs the Playwright suite in `test/browser/`
+against its own temporary Goodward server and database (`npm run
+browser:test`; the Playwright config starts `test/browser/server.js`, or
+uses `BASE_URL` for an existing server). The devenv shell supplies Node and
+sets `PLAYWRIGHT_BROWSERS_PATH` from nixpkgs' `playwright-driver.browsers-chromium`
+(matching the pinned Playwright 1.65.2), so `just browser-test` works inside
+the shell with no manual browser path. Outside devenv, run `just
+browser-install` once to run `npm ci` and install Playwright Chromium;
+`CHROMIUM_PATH` can override a system Chromium. It is deliberately outside
+`just verify` so the core health check stays free of browser downloads. The
+suite exercises living chart reuse, kind-switch cleanup, scrub
+spans/panels/reset, focus mode inertness, view transitions and their
+reduced-motion opt-out, Explore presets, worksheet cell targeting and
+mobile layout.
 
 ## The game
 

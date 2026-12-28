@@ -40,7 +40,7 @@ module Web.Explore (
 
 import Array.Store.DuckDB (Param (..), StoreHandle, queryTable, runSql)
 import Array.Types (Column (..), Table (..))
-import Control.Monad (forM_)
+import Control.Monad (forM_, unless)
 import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -61,6 +61,7 @@ data Knob = Knob
     , knobMax :: Text
     , knobStep :: Text
     , knobStart :: Text
+    , knobPresets :: [(Text, Text)]
     }
 
 {- | One experiment: a title, a sentence of why it is worth moving, the
@@ -99,75 +100,75 @@ experiments =
         "Watch the loss fall"
         "The walk downhill on x squared from the books' first pages, with the step size and the number of steps as knobs. A step too small stalls; one too big overshoots and wobbles."
         "o: {[x] +/x*x}; o'{x-{{alpha}}*grad[o;x]}\\[{{steps}};1.0 1.0]"
-        [ Knob "alpha" "step size" "0.001" "0.05" "0.001" "0.01"
-        , Knob "steps" "steps" "10" "200" "10" "50"
+        [ Knob "alpha" "step size" "0.001" "0.05" "0.001" "0.01" [("fine", "0.001"), ("steady", "0.01"), ("bold", "0.05")]
+        , Knob "steps" "steps" "10" "200" "10" "50" [("50", "50"), ("100", "100"), ("200", "200")]
         ]
     , Experiment
         "x-turtle"
         "The turtle's turns"
         "Papert's turtle walks forward and turns, one number at a time. Five turns of 144 draw a star; two hundred turns of 89 draw the spiral. Move the angle one degree and watch the shape become another."
         "turtle {{turns}}#{{angle}}"
-        [ Knob "turns" "turns" "3" "240" "1" "200"
-        , Knob "angle" "angle" "30" "150" "1" "89"
+        [ Knob "turns" "turns" "3" "240" "1" "200" [("5", "5"), ("200", "200")]
+        , Knob "angle" "angle" "30" "150" "1" "89" [("89 spiral", "89"), ("144 star", "144")]
         ]
     , Experiment
         "x-mavg"
         "Smoothing a walk"
         "A week's random walk and its moving average. A short window follows the noise; a long one follows the drift and lags behind the turns."
         "{{n}} mavg sums rand[7;500]-0.5"
-        [ Knob "n" "window" "2" "60" "1" "25"
+        [ Knob "n" "window" "2" "60" "1" "25" [("5", "5"), ("25", "25"), ("60", "60")]
         ]
     , Experiment
         "x-dropout"
         "Dropout's zeroes"
         "The regularizer of the network chapter on sixty numbers: each is zeroed with probability p, and what survives is scaled so the average stays. Move p and watch the zeroes arrive."
         "dropout[1+til 60;{{p}};7]"
-        [ Knob "p" "p" "0" "0.9" "0.1" "0.5"
+        [ Knob "p" "p" "0" "0.9" "0.1" "0.5" [("0", "0"), ("0.5", "0.5"), ("0.9", "0.9")]
         ]
     , Experiment
         "x-shade"
         "The what-if, as a knob"
         "The quick start's pricing question: of the auctions we won, how many would a lower bid have kept? The cut is the fraction of the bid given up. Reads the sample auctions table."
         "day: select from auctions where date=2026.01.05\nshade: {[t;cut] select kept: avg minwin<=(1-cut)*bid by exchange from t where won}\nshade[day;{{cut}}]"
-        [ Knob "cut" "cut" "0" "0.5" "0.05" "0.1"
+        [ Knob "cut" "cut" "0" "0.5" "0.05" "0.1" [("0", "0"), ("0.1", "0.1"), ("0.25", "0.25"), ("0.5", "0.5")]
         ]
     , Experiment
         "x-comma"
         "Fifths, folded"
         "Stack perfect fifths and fold each stack into the octave it lands nearest: 702 cents is the fifth itself, and the line dips wherever a stack nearly closes. At twelve the overshoot is the Pythagorean comma, about 23.46 cents — the crack the circle of fifths never closes."
         "k: 1+til {{n}}\n1200*2 xlog ((1.5 xexp k)%2 xexp _((2 xlog 1.5)*k))"
-        [ Knob "n" "fifths" "2" "24" "1" "12"
+        [ Knob "n" "fifths" "2" "24" "1" "12" [("12 comma", "12"), ("24", "24")]
         ]
     , Experiment
         "x-lambdoma"
         "Kayser's Lambdoma"
         "The harmonic and subharmonic series laid out as one table: across are the harmonics, down are the subharmonics, and each cell is their ratio. The diagonal is all 1, reciprocals mirror across it, and equal shades repeat across octaves. Move the size and watch Kayser's ratio table grow."
         "n: 1+til {{n}}\ngrid {n%x}'n"
-        [ Knob "n" "size" "2" "12" "1" "8"
+        [ Knob "n" "size" "2" "12" "1" "8" [("8", "8"), ("12", "12")]
         ]
     , Experiment
         "x-spiral"
         "The poly-spiral"
         "A leg that grows: each side walks one step farther than the last, then turns by the same angle — the straight steps are zero turns, the corner is the angle. Ninety degrees draws a square shell; 144 draws a star. Move the knobs and watch the shell become another."
         "turns: ,/({((x-1)#0),{{angle}}}'1+til {{legs}})\nturtle turns"
-        [ Knob "legs" "legs" "3" "40" "1" "24"
-        , Knob "angle" "angle" "30" "150" "1" "90"
+        [ Knob "legs" "legs" "3" "40" "1" "24" [("24", "24"), ("40", "40")]
+        , Knob "angle" "angle" "30" "150" "1" "90" [("90 square", "90"), ("144 star", "144")]
         ]
     , Experiment
         "x-net"
         "The network's step"
         "The softmax network of the books' third chapter at toy scale — sixty points, three classes, the gradient the book derives — trained by full-batch descent, and its loss curve. A small step size stalls; a large one overshoots and wobbles. This is the descent experiment wearing the books' own model."
         "g: gauss 120\nra: trans ((2 20) reshape ((-3+0.5*(g@til 20)),(3+0.5*(g@20+til 20))))\nrb: trans ((2 20) reshape ((3+0.5*(g@40+til 20)),(-3+0.5*(g@60+til 20))))\nrc: trans ((2 20) reshape ((0.5*(g@80+til 20)),(0.5*(g@100+til 20))))\nrows: ra,rb,rc\nt: (20#0),(20#1),(20#2)\nsm: {[z] e: exp z-max z; e%sum e}\nloss: {[wb] pp: sm'{x+wb@1}'(rows mm wb@0); -1*avg log 1.0e-12+{x@y}'[pp;t]}\noh: {(til 3)=x}\nloss'{[w] pp: sm'{x+w@1}'(rows mm w@0); d: pp-(oh't); g: ((1%count t)*(trans rows) mm d;{avg x}'(trans d)); ((w@0)-{{alpha}}*(g@0);(w@1)-{{alpha}}*(g@1))}\\[{{steps}};(((2 3) reshape gauss 6);3#0.0)]"
-        [ Knob "alpha" "step size" "0.05" "2" "0.05" "0.5"
-        , Knob "steps" "steps" "5" "100" "5" "30"
+        [ Knob "alpha" "step size" "0.05" "2" "0.05" "0.5" [("0.05", "0.05"), ("0.5", "0.5"), ("2", "2")]
+        , Knob "steps" "steps" "5" "100" "5" "30" [("30", "30"), ("100", "100")]
         ]
     , Experiment
         "x-mandel"
         "The Mandelbrot set"
         "The set drawn by z squared plus c, carried as pairs of reals and counted by a fold. Each cell is the number of steps before its orbit leaves radius 2; move the span and the step budget and watch the boundary sharpen. The lesson Escape time builds every line of it."
         "cmul: {[z;w] (((z@0)*(w@0))-(z@1)*(w@1);((z@0)*(w@1))+(z@1)*(w@0))}\nmodulus: {[z] sqrt (((z@0)*(z@0))+(z@1)*(z@1))}\nstep: {[c] {[z] cmul[z;z]+c}}\nesc: {[c;n] n&+/2.0>=modulus' (step[c])\\[n;0.0 0.0]}\nrow: {[re;y;n] {[c] esc[c;n]}' trans (re;(count re)#y)}\negrid: {[re;im;n] {[y] row[re;y;n]}'im}\nre: -{{span}}+((2*{{span}})%18)*til 19\nim: {{span}}-((2*{{span}})%18)*til 19\ngrid ((\"data\";\"x\";\"y\";\"xName\";\"yName\")!(egrid[re;im;{{steps}}];re;im;\"re\";\"im\"))"
-        [ Knob "span" "span" "0.5" "2" "0.1" "1.5"
-        , Knob "steps" "steps" "4" "24" "2" "12"
+        [ Knob "span" "span" "0.5" "2" "0.1" "1.5" [("1.5", "1.5"), ("2", "2")]
+        , Knob "steps" "steps" "4" "24" "2" "12" [("12", "12"), ("24", "24")]
         ]
     ]
 
@@ -334,9 +335,10 @@ experimentCard x =
                 div_ $ do
                     h3_ [class_ "gw-experiment-title"] (toHtml (xTitle x))
                     p_ [class_ "gw-experiment-blurb"] (toHtml (xBlurb x))
+                span_ [class_ "gw-busy", attr "data-gw-busy" "", attr "role" "status"] ""
             div_ [class_ "gw-experiment-body"] $ do
                 div_ [class_ "gw-experiment-controls"] $ do
-                    div_ [class_ "gw-knob-row"] $ forM_ (xKnobs x) knob
+                    div_ [class_ "gw-knob-row"] $ forM_ (xKnobs x) (knob x)
                     div_ [class_ "gw-code-block mt-3"] $ do
                         p_ [class_ "gw-code-label"] "The line"
                         p_ [class_ "experiment-line mono text-xs text-gray-600 mt-1 value-wrap"] (toHtml (fillKnobs x))
@@ -350,22 +352,58 @@ experimentCard x =
                     ]
                     $ p_ [class_ "experiment-waiting text-xs text-gray-400"] "loading the default…"
 
--- | One knob: its name, a slider, and the value as it stands.
-knob :: Knob -> Html ()
-knob k =
-    label_ [class_ "knob flex items-center gap-2 text-xs text-gray-600"] $ do
-        span_ [class_ "text-gray-600"] (toHtml (knobLabel k))
+{- | One knob: a named range with endpoints, a reset, visible presets and a
+value shown at every step. The native range keeps keyboard and screen
+reader behaviour; CSS makes its touch target comfortable.
+-}
+knob :: Experiment -> Knob -> Html ()
+knob x k =
+    div_ [class_ "gw-knob", attr "data-knob-wrap" (knobName k)] $ do
+        div_ [class_ "gw-knob-head"] $ do
+            label_ [for_ inputId, class_ "gw-knob-label"] (toHtml (knobLabel k))
+            div_ [class_ "gw-knob-value-wrap"] $ do
+                output_
+                    [ for_ inputId
+                    , class_ "knob-value mono text-gray-900 tabular-nums"
+                    , attr "data-knob" (knobName k)
+                    ]
+                    (toHtml (knobStart k))
+                button_
+                    [ type_ "button"
+                    , class_ "gw-knob-reset"
+                    , attr "data-knob-reset" (knobName k)
+                    , title_ ("Reset to " <> knobStart k)
+                    , attr "aria-label" ("Reset " <> knobLabel k <> " to " <> knobStart k)
+                    ]
+                    "↺"
         input_
             [ type_ "range"
+            , id_ inputId
             , attr "data-knob" (knobName k)
+            , attr "data-default" (knobStart k)
             , attr "min" (knobMin k)
             , attr "max" (knobMax k)
             , attr "step" (knobStep k)
             , value_ (knobStart k)
-            , class_ "knob-input"
+            , class_ "knob-input gw-range"
             , attr "aria-label" (knobLabel k)
             ]
-        output_ [class_ "knob-value mono text-gray-900 tabular-nums", attr "data-knob" (knobName k)] (toHtml (knobStart k))
+        div_ [class_ "gw-knob-foot"] $ do
+            span_ [class_ "gw-knob-end"] (toHtml (knobMin k))
+            unless (null (knobPresets k)) $
+                div_ [class_ "gw-knob-presets", attr "aria-label" ("Presets for " <> knobLabel k)] $
+                    forM_ (knobPresets k) $ \(labelText, val) ->
+                        button_
+                            [ type_ "button"
+                            , class_ "gw-preset gw-chip"
+                            , attr "data-knob-preset" (knobName k)
+                            , attr "data-value" val
+                            , title_ ("Set " <> knobLabel k <> " to " <> val)
+                            ]
+                            (toHtml labelText)
+            span_ [class_ "gw-knob-end"] (toHtml (knobMax k))
+  where
+    inputId = "knob-" <> xId x <> "-" <> knobName k
 
 {- | One cell of the worksheet: the sheet's shared session, its own result.
 The Run button posts the cell's text to @/explore/cell@ — the sheet's
@@ -378,7 +416,7 @@ cell sheet scope src =
     div_ [class_ "cell gw-cell", attr "data-cell" scope] $ do
         div_ [class_ "gw-cell-head"] $
             span_ [class_ "gw-cell-label"] "Cell"
-        form_ [hx "post" "/explore/cell", hx "target" "find .cell-result", hx "swap" "innerHTML"] $ do
+        form_ [hx "post" "/explore/cell", hx "target" ("#cell-result-" <> scope), hx "swap" "innerHTML"] $ do
             textarea_
                 [ name_ "expr"
                 , rows_ (T.pack (show (max 3 (length (T.lines src)))))
@@ -393,5 +431,5 @@ cell sheet scope src =
             div_ [class_ "mt-2 flex items-center gap-2"] $ do
                 button_ [type_ "submit", class_ (UI.btnPrimaryClass <> " run-btn")] "Run"
                 button_ [type_ "button", class_ (UI.btnDangerClass <> " " <> UI.btnSmallClass <> " cell-remove ml-auto")] "Remove"
-        div_ [class_ "cell-result mt-3", attr "aria-live" "polite"] $
+        div_ [id_ ("cell-result-" <> scope), class_ "cell-result mt-3", attr "aria-live" "polite"] $
             p_ [class_ "text-xs text-gray-400"] "the cell's answer appears here"

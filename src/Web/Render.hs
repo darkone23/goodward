@@ -19,11 +19,12 @@ module Web.Render (
 ) where
 
 import Array.Error
-import Array.Syntax (Step (..), sourceNumbers)
+import Array.Syntax (Step (..), sourceNumberSpans)
 import Array.Value
 import Control.Monad (forM_, unless, when)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as A
+import Data.Char (ord)
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -33,6 +34,8 @@ import Data.Vector qualified as V
 import Data.Vector.Unboxed qualified as U
 import Lucid
 import Lucid.Base (makeAttributes)
+import Numeric (showEFloat, showFFloat)
+import Text.Read (readMaybe)
 import Web.Coach (Advice (..), coach)
 
 -- | An HTML attribute, the way the pages write them.
@@ -140,7 +143,7 @@ renderResultScoped scope v ms steps = renderResultScopedWithNotes scope v ms ste
 
 renderResultScopedWithNotes :: Text -> Value -> Double -> [Step] -> [Text] -> Html ()
 renderResultScopedWithNotes scope v ms steps notes =
-    div_ ([class_ "bg-white rounded-lg shadow p-4", attr "data-scope" scope] <> [id_ ("result" <> scope) | not (T.null scope)]) $ do
+    div_ ([class_ "bg-white rounded-lg shadow p-4", attr "data-scope" scope, attr "data-gw-result" ""] <> [id_ ("result" <> scope) | not (T.null scope)]) $ do
         let chart = chartFor v
         -- The picture leads when a value has one: the data sits below it
         -- (bounded, in every shape) instead of pushing the chart down.
@@ -234,30 +237,152 @@ renderPreviewCard _src e =
         span_ [class_ "inline-flex rounded px-2 text-xs font-medium bg-gray-100 text-gray-500"] (toHtml ("preview · " <> kindName (errKind e)))
         p_ [class_ "mono text-sm text-gray-600 mt-2 value-wrap"] (toHtml (errMessage e))
 
-{- | The numbers the line was written with, as chips a hand can drag — or a
-keyboard can step, with the arrow keys, Shift for the fine step. A drag
-rewrites the line in the console; the value and the chart follow while it
-moves, and letting go keeps the change like any run.
+{- | The numbers the line was written with, as drag chips — or a keyboard can
+step, with the arrow keys, Shift for the fine step. Each chip can open a
+native slider, number field and fine step, so touch needs no hidden
+modifier and repeated literals rewrite by their source span.
 -}
 scrubRow :: Text -> Html ()
 scrubRow src =
-    unless (null picks) $
-        div_ [class_ "mt-3 flex flex-wrap items-center gap-2"] $ do
-            span_ [class_ "text-xs text-gray-500"] "scrub:"
-            forM_ picks $ \(nth, tok) ->
+    unless (null picks)
+        $ div_
+            [ class_ "scrub-row mt-3 flex flex-wrap items-center gap-2"
+            , attr "role" "group"
+            , attr "aria-label" "Adjust numbers in the expression"
+            ]
+        $ do
+            span_ [class_ "text-xs text-gray-500"] "adjust:"
+            forM_ (zip [0 :: Int ..] picks) $ \(nth, (start, end, tok)) ->
+                scrubWidget nth (utf16Offset src start) (utf16Offset src end) tok
+  where
+    picks = take 8 (sourceNumberSpans src)
+
+-- | Text character offsets are code points; the browser slices UTF-16 units.
+utf16Offset :: Text -> Int -> Int
+utf16Offset src n = T.foldl' (\acc c -> acc + if ord c > 0xFFFF then 2 else 1) 0 (T.take n src)
+
+{- | Bounds for a numeric literal's fine slider, derived from its written
+precision and magnitude. The drag chip itself stays unbounded.
+-}
+data ScrubSpec = ScrubSpec
+    { scValue :: Double
+    , scDecimals :: Int
+    , scStep :: Double
+    , scMin :: Double
+    , scMax :: Double
+    }
+
+scrubSpec :: Text -> ScrubSpec
+scrubSpec tok =
+    ScrubSpec
+        { scValue = val
+        , scDecimals = decimals
+        , scStep = step
+        , scMin = roundBound (-1) (val - span')
+        , scMax = roundBound 1 (val + span')
+        }
+  where
+    val = finite 0 (fromMaybe 0 (readMaybe (T.unpack (normaliseExponent tok))))
+    normaliseExponent :: Text -> Text
+    normaliseExponent t = T.replace "e+" "e" (T.replace "E" "e" t)
+    (mantissa, expPart) = case T.break (\c -> c == 'e' || c == 'E') tok of
+        (m, rest) ->
+            ( m
+            , if T.null rest
+                then 0
+                else fromMaybe 0 (readMaybe (T.unpack (fromMaybe (T.drop 1 rest) (T.stripPrefix "+" (T.drop 1 rest)))) :: Maybe Int)
+            )
+    fracDigits = case T.splitOn "." mantissa of
+        [_, f] -> T.length f
+        _ -> 0
+    decimals = max 0 (min 15 (fracDigits - expPart))
+    step = 10 ^^ negate decimals
+    magnitude = abs val
+    order = finite 1 (if magnitude > 0 then 10 ** fromIntegral (floor (logBase 10 magnitude) :: Int) else 1)
+    rawSpan = max (step * 10) (order * if order >= 100 then 2 else 5)
+    span' = finite (max (step * 10) (magnitude * 0.5)) rawSpan
+    finite :: Double -> Double -> Double
+    finite fallback x = if isNaN x || isInfinite x then fallback else x
+    roundBound :: Int -> Double -> Double
+    roundBound dir x =
+        let q = x / step
+         in if isNaN q || isInfinite q || abs q > 1.0e15
+                then x
+                else finite x (fromIntegral ((if dir < 0 then floor else ceiling) q :: Integer) * step)
+
+numText :: Int -> Double -> Text
+numText d x
+    | abs x >= 1.0e21 = T.pack (showEFloat Nothing x "")
+    | otherwise = T.pack (showFFloat (Just d) x "")
+
+scrubWidget :: Int -> Int -> Int -> Text -> Html ()
+scrubWidget nth start end tok =
+    div_ [class_ "scrub-widget", attr "data-scrub-widget" ""] $ do
+        button_
+            [ type_ "button"
+            , class_ "scrub mono text-sm"
+            , attr "data-tok" tok
+            , attr "data-nth" (T.pack (show nth))
+            , attr "data-start" (T.pack (show start))
+            , attr "data-end" (T.pack (show end))
+            , title_ "drag sideways, or use the arrow keys — Shift steps finely"
+            , attr "aria-label" ("the number " <> tok <> ", draggable or arrow-key adjustable")
+            ]
+            $ do
+                span_ [class_ "scrub-grip", attr "aria-hidden" "true"] "⇔"
+                span_ [class_ "scrub-value"] (toHtml tok)
+        button_
+            [ type_ "button"
+            , class_ "scrub-toggle"
+            , attr "aria-expanded" "false"
+            , attr "aria-controls" panelId
+            , attr "aria-label" ("Open fine controls for " <> tok)
+            , title_ "Fine controls: slider, number, nudge"
+            ]
+            "▾"
+        div_ [id_ panelId, class_ "scrub-panel", attr "hidden" "hidden"] $ do
+            div_ [class_ "scrub-panel-row"] $ do
+                button_ [type_ "button", class_ "scrub-nudge", attr "data-scrub-nudge" "-1", attr "aria-label" "Decrease"] "−"
+                input_
+                    [ type_ "range"
+                    , class_ "scrub-range gw-range"
+                    , attr "data-scrub-range" ""
+                    , attr "data-default" tok
+                    , attr "min" (numText (scDecimals spec) (scMin spec))
+                    , attr "max" (numText (scDecimals spec) (scMax spec))
+                    , attr "step" (numText (scDecimals spec) (scStep spec))
+                    , value_ (numText (scDecimals spec) (scValue spec))
+                    , attr "aria-label" ("slider for the number " <> tok)
+                    ]
+                button_ [type_ "button", class_ "scrub-nudge", attr "data-scrub-nudge" "1", attr "aria-label" "Increase"] "+"
+            div_ [class_ "scrub-panel-row"] $ do
+                input_
+                    [ type_ "number"
+                    , class_ "scrub-input gw-input mono"
+                    , attr "data-scrub-input" ""
+                    , attr "step" (numText (scDecimals spec) (scStep spec))
+                    , value_ tok
+                    , attr "aria-label" ("value for the number " <> tok)
+                    ]
                 button_
                     [ type_ "button"
-                    , class_ "scrub mono text-sm"
-                    , attr "data-tok" tok
-                    , attr "data-nth" (T.pack (show nth))
-                    , title_ "drag sideways, or use the arrow keys — Shift steps finely"
-                    , attr "aria-label" ("the number " <> tok <> ", draggable or arrow-key adjustable")
+                    , class_ "gw-chip scrub-fine"
+                    , attr "data-scrub-fine" ""
+                    , attr "aria-pressed" "false"
+                    , title_ "Use a ten times finer step"
                     ]
-                    $ do
-                        span_ [class_ "scrub-grip"] "⇔"
-                        span_ [class_ "scrub-value"] (toHtml tok)
+                    "Fine"
+                button_
+                    [ type_ "button"
+                    , class_ "gw-chip"
+                    , attr "data-scrub-reset" ""
+                    , title_ "Back to the number as written"
+                    ]
+                    "Reset"
+            p_ [class_ "scrub-hint"] (toHtml ("range " <> numText (scDecimals spec) (scMin spec) <> " … " <> numText (scDecimals spec) (scMax spec)))
   where
-    picks = take 8 (sourceNumbers src)
+    spec = scrubSpec tok
+    panelId = "scrub-panel-" <> T.pack (show nth)
 
 renderErrorCard :: Text -> EvalError -> Html ()
 renderErrorCard src e =
@@ -298,6 +423,23 @@ atomCell v
         VText t -> toHtml t
         _ -> toHtml (renderAtom v)
 
+{- | Numeric metadata for a value that can be tweened or highlighted after a
+swap. The prompt format stays the server's; the raw number lets the client
+interpolate without parsing commas or quotes.
+-}
+numericAttrs :: Maybe Text -> Bool -> Value -> [Attributes]
+numericAttrs key tween v = case numericRaw v of
+    Just raw ->
+        [attr "data-gw-num" raw]
+            <> [attr "data-gw-key" k | Just k <- [key]]
+            <> [attr "data-gw-tween" "true" | tween]
+    Nothing -> []
+  where
+    numericRaw = \case
+        VInt n | n /= nullInt -> Just (T.pack (show n))
+        VFloat d | not (isNaN d) && not (isInfinite d) -> Just (T.pack (show d))
+        _ -> Nothing
+
 numericCol :: Column -> Bool
 numericCol = \case CInt _ -> True; CFloat _ -> True; _ -> False
 
@@ -317,8 +459,10 @@ valueHtml = \case
                 thead_ $ tr_ $ forM_ cs $ \(name, c) ->
                     th_ [class_ ("px-3 py-2 font-medium text-gray-500 border-b " <> align c)] (toHtml name)
                 tbody_ $ forM_ [0 .. shown - 1] $ \i ->
-                    tr_ [class_ "border-b border-gray-100"] $ forM_ cs $ \(_, c) ->
-                        td_ [class_ ("px-3 py-1 mono whitespace-nowrap " <> align c)] (atomCell (colIndex c i))
+                    tr_ [class_ "border-b border-gray-100"] $ forM_ (zip [0 :: Int ..] cs) $ \(ci, (_, c)) ->
+                        let cell = colIndex c i
+                            key = Just ("t:" <> T.pack (show ci) <> ":" <> T.pack (show i))
+                         in td_ (class_ ("px-3 py-1 mono whitespace-nowrap " <> align c) : numericAttrs key False cell) (atomCell cell)
         when (n == 0) (p_ [class_ "text-sm text-gray-500 mt-2"] "No rows.")
         truncated n
     VDict k v -> do
@@ -326,10 +470,10 @@ valueHtml = \case
         div_ [class_ "result-scroll"] $
             table_ [class_ "min-w-full text-sm"] $
                 tbody_ $
-                    forM_ (take displayLimit (zip ks vs)) $ \(key, val) ->
+                    forM_ (zip [0 :: Int ..] (take displayLimit (zip ks vs))) $ \(i, (key, val)) ->
                         tr_ [class_ "border-b border-gray-100"] $ do
                             td_ [class_ "px-3 py-1 mono font-medium text-gray-700 whitespace-nowrap"] (inline key)
-                            td_ [class_ "px-3 py-1 mono"] (inline val)
+                            td_ [class_ "px-3 py-1 mono"] (inlineKeyed (Just ("d:" <> T.pack (show i))) val)
         truncated n
     VVec c -> do
         let n = colLen c
@@ -340,16 +484,25 @@ valueHtml = \case
         unless (n <= displayLimit) (truncated n)
     VList xs -> do
         div_ [class_ "result-scroll"] $ do
-            forM_ (V.take displayLimit xs) $ \x -> p_ [class_ "mono text-sm value-wrap"] (inline x)
+            forM_ (zip [0 :: Int ..] (V.toList (V.take displayLimit xs))) $ \(i, x) ->
+                p_ [class_ "mono text-sm value-wrap"] (inlineKeyed (Just ("l:" <> T.pack (show i))) x)
             when (V.null xs) (p_ [class_ "mono text-sm text-gray-500"] "(empty)")
         truncated (V.length xs)
     VText t | T.any (== '\n') t -> pre_ [class_ "mono text-sm"] (toHtml t)
     VText t -> p_ [class_ "mono text-lg value-wrap"] (toHtml t)
-    v -> p_ [class_ "mono text-2xl"] (if isNullAtom v then span_ [class_ "null"] "null" else toHtml (renderAtom v))
+    v ->
+        p_ ([class_ "mono text-2xl"] <> numericAttrs (Just "scalar") True v) $
+            if isNullAtom v then span_ [class_ "null"] "null" else toHtml (renderAtom v)
   where
     align c = if numericCol c then "text-right tabular-nums" else "text-left"
     inline v
         | isAtom v = case v of VFun _ -> toHtml (renderValue v); _ -> atomCell v
+        | countValue v > 20 = toHtml (shapeLine v)
+        | otherwise = toHtml (renderValue v)
+    inlineKeyed key v
+        | isAtom v = case v of
+            VFun _ -> toHtml (renderValue v)
+            _ -> span_ (numericAttrs key True v) (atomCell v)
         | countValue v > 20 = toHtml (shapeLine v)
         | otherwise = toHtml (renderValue v)
 

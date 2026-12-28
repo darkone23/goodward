@@ -62,6 +62,7 @@ page version path view =
             meta_ [charset_ "utf-8"]
             meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1"]
             title_ "Goodward"
+            link_ [rel_ "icon", href_ "data:,"]
             link_ [rel_ "stylesheet", href_ (assetPath litewind), integrity_ (assetIntegrity litewind)]
             link_ [rel_ "stylesheet", href_ "/assets/theme.css"]
             link_ [rel_ "stylesheet", href_ "/assets/app.css"]

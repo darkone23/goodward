@@ -17,6 +17,7 @@ module Web.Guide (
     lessonHref,
     guideView,
     guideResult,
+    guideResultScoped,
     loadGuideProgress,
     recordGuideFrame,
     resetGuideProgress,
@@ -41,7 +42,7 @@ import Lucid
 import Lucid.Base (makeAttributes)
 import Network.HTTP.Types (urlEncode)
 import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw)
-import Web.Render (renderErrorCard, renderResultWithNotes)
+import Web.Render (renderErrorCard, renderResultScopedWithNotes)
 import Web.UI qualified as UI
 
 data Lesson = Lesson
@@ -471,12 +472,18 @@ verdict (yes, not yet, or explore). Wrapped with a data attribute so the
 tests, and the page's own styles if they want it, can tell the verdict.
 -}
 guideResult :: Text -> Frame -> Maybe (Lesson, Frame) -> Either EvalError (Value, Double, [Step], [Text]) -> Maybe Value -> Html ()
-guideResult src frame next outcome target =
+guideResult = guideResultScoped ""
+
+{- | The same result in a scope, so several companion check cells on one
+page can each own their chart, data script and ids.
+-}
+guideResultScoped :: Text -> Text -> Frame -> Maybe (Lesson, Frame) -> Either EvalError (Value, Double, [Step], [Text]) -> Maybe Value -> Html ()
+guideResultScoped scope src frame next outcome target =
     case outcome of
         Left e -> div_ [attr "data-guide-verdict" "error"] (renderErrorCard src e)
         Right (v, ms, steps, notes) ->
             div_ [attr "data-guide-verdict" verdict] $ do
-                renderResultWithNotes v ms steps notes
+                renderResultScopedWithNotes scope v ms steps notes
                 case (frExpected frame, target) of
                     (Just _, Just t)
                         | matchValue v t -> success

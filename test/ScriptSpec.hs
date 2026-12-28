@@ -100,6 +100,12 @@ spec = do
                 Right _ -> expectationFailure "should have failed"
 
     describe "the conformance file" $ do
+        it "does not split => inside a quoted string" $ do
+            store <- sampleStore
+            let src = T.unlines ["\"a => b\" => \"a => b\"", "x: \"c => d\"", "x => \"c => d\""]
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 2
         it "holds on every line" $ do
             store <- sampleStore
             src <- TIO.readFile "spec/conformance.txt"

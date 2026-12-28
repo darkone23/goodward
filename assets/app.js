@@ -1,14 +1,38 @@
 // Page behaviour for the Goodward console. No build step: this file is served
 // as it is. Charts follow the lite design system's ECharts rules.
 
+// View Transitions give view navigation a short crossfade; result swaps opt
+// out in the beforeTransition listener below so living charts stay crisp.
+if (window.htmx && window.htmx.config) window.htmx.config.globalViewTransitions = true;
+
 document.addEventListener('alpine:init', () => {
   Alpine.store('nav', { activePath: window.location.pathname });
 });
 document.addEventListener('DOMContentLoaded', () => {
   syncNav();
+  initControls(document);
+  document.body.addEventListener('htmx:beforeTransition', (e) => {
+    const target = e.detail && e.detail.target;
+    const declared = e.target && e.target.getAttribute ? e.target.getAttribute('hx-target') : null;
+    const id = target === '#view' || declared === '#view' || (target && target.id === 'view');
+    if (prefersReducedMotion() || !id) e.preventDefault();
+  });
   document.body.addEventListener('htmx:afterSettle', () => {
     syncNav();
-    if (!document.querySelector('.result-hud.is-focused')) document.body.classList.remove('result-focus-open');
+    initControls(document);
+    syncFocusState();
+  });
+  document.body.addEventListener('htmx:historyRestore', () => {
+    syncNav();
+    initControls(document);
+    syncFocusState();
+  });
+  document.body.addEventListener('htmx:beforeRequest', (e) => {
+    const detail = e.detail || {};
+    const elt = detail.elt || e.target;
+    const target = detail.target;
+    const declared = elt && elt.getAttribute ? elt.getAttribute('hx-target') : null;
+    if (target === '#view' || declared === '#view' || (target && target.id === 'view')) cancelPreview();
   });
   document.body.addEventListener('htmx:responseError', (e) => {
     if (retryExperimentDefault(e)) return;
@@ -20,12 +44,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.body.addEventListener('htmx:beforeSwap', (e) => {
     const panel = e.detail && e.detail.target;
-    if (!panel || !panel.classList || !panel.classList.contains('experiment-result')) return;
-    const card = panel.closest('.experiment');
-    if (card && card._knobMoved) {
-      e.detail.shouldSwap = false;
-      e.detail.isError = false;
+    if (panel && panel.classList && panel.classList.contains('experiment-result')) {
+      const card = panel.closest('.experiment');
+      if (card && card._knobMoved) {
+        e.detail.shouldSwap = false;
+        e.detail.isError = false;
+      }
     }
+    if (isResultTarget(panel)) panel._gwSwapState = captureResultState(panel);
+  });
+  document.body.addEventListener('htmx:afterSwap', (e) => {
+    const panel = e.detail && e.detail.target;
+    if (!panel || !panel._gwSwapState) return;
+    restoreResultState(panel, panel._gwSwapState, true);
+    delete panel._gwSwapState;
+    initControls(panel);
   });
   document.body.addEventListener('htmx:configRequest', (e) => {
     if (e.detail && e.detail.path === '/explore/cell') {
@@ -44,7 +77,10 @@ function syncNav() {
     else link.removeAttribute('aria-current');
   });
 }
-window.addEventListener('popstate', syncNav);
+window.addEventListener('popstate', () => {
+  syncNav();
+  cancelPreview();
+});
 
 function showToast(text) {
   const el = document.createElement('div');
@@ -57,6 +93,19 @@ function showToast(text) {
 // The result HUD's focus and compact density controls. Both live in the
 // HUD header, outside #result, so a swapped answer keeps the reader's
 // chosen mode. Escape leaves focus and returns to the Focus button.
+function applyFocusInert(on) {
+  document.querySelectorAll('body > header, body > footer, .skip-link, #view > :not(.console-grid), #view .side-dock').forEach((el) => {
+    if (on) el.setAttribute('inert', '');
+    else el.removeAttribute('inert');
+  });
+}
+
+function syncFocusState() {
+  const focused = document.querySelector('.result-hud.is-focused');
+  document.body.classList.toggle('result-focus-open', Boolean(focused));
+  applyFocusInert(Boolean(focused));
+}
+
 function setResultFocus(hud, on, returnFocus) {
   if (!hud) return;
   hud.classList.toggle('is-focused', on);
@@ -67,6 +116,7 @@ function setResultFocus(hud, on, returnFocus) {
     button.setAttribute('aria-label', on ? 'Exit result focus' : 'Focus result');
   }
   document.body.classList.toggle('result-focus-open', Boolean(document.querySelector('.result-hud.is-focused')));
+  applyFocusInert(on);
   if (!on && returnFocus && button) button.focus();
 }
 document.addEventListener('click', (e) => {
@@ -86,11 +136,28 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  const focusedHud = document.querySelector('.result-hud.is-focused');
+  if (focusedHud && e.key === 'Tab') {
+    const focusable = [...focusedHud.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => el.getClientRects().length > 0);
+    if (focusable.length === 0) { e.preventDefault(); return; }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const inside = document.activeElement && focusedHud.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || !inside)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+      e.preventDefault();
+      first.focus();
+    }
+    return;
+  }
   if (e.key !== 'Escape') return;
-  const focused = document.querySelector('.result-hud.is-focused');
-  if (!focused) return;
+  if (!focusedHud) return;
+  if (scrubDrag || document.querySelector('.scrub-widget.is-open')) return;
   e.preventDefault();
-  setResultFocus(focused, false, true);
+  setResultFocus(focusedHud, false, true);
 });
 
 // Cmd/Ctrl+Enter runs the expression being typed.
@@ -251,12 +318,19 @@ async function saveSheet() {
   if (!sheet || !sheet.dataset.sheet) return;
   const params = new URLSearchParams({ sheet: sheet.dataset.sheet, cells: JSON.stringify(sheetCells()) });
   try {
-    await fetch('/explore/sheet', {
+    const resp = await fetch('/explore/sheet', {
       method: 'POST',
       headers: { 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
     });
-  } catch (err) { /* the previous saved sheet stays until the server answers */ }
+    if (!resp.ok) throw new Error('sheet save failed');
+    window._sheetSaveFailed = false;
+  } catch (err) {
+    if (!window._sheetSaveFailed) {
+      window._sheetSaveFailed = true;
+      showNote('Could not save the worksheet; the edits are still on screen.');
+    }
+  }
 }
 
 function saveSheetSoon() {
@@ -283,6 +357,7 @@ document.addEventListener('click', (e) => {
     const node = tmpl.innerHTML.replaceAll('@@CELL@@', 'c' + n);
     sheet.insertAdjacentHTML('beforeend', node);
     const added = sheet.lastElementChild;
+    if (added && window.htmx && window.htmx.process) window.htmx.process(added);
     const ta = added && added.querySelector('textarea');
     if (ta) ta.focus();
     saveSheetSoon();
@@ -332,14 +407,260 @@ function retryExperimentDefault(e) {
   return true;
 }
 
-// An experiment's knob: the constant made into a variable. Moving one
-// rewrites the line from the card's template and answers as it moves, on a
-// short clock, in a fresh session that keeps nothing. A drag streams moves:
-// answer at once, then at most every 100 ms, with a trailing run so the
-// last position always gets its answer.
-document.addEventListener('input', (e) => {
-  const knob = e.target.closest('input[data-knob]');
-  if (!knob) return;
+// ---- Shared motion, result swapping and numeric controls -------------------
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function isResultTarget(el) {
+  if (!el || !el.matches) return false;
+  if (el.id === 'view') return false;
+  return el.matches('#result, #guide-result, #puzzle-result, #practice-result, .experiment-result, .cell-result, [id^="companion-result-"]')
+    || Boolean(el.querySelector('[data-gw-result], .chart-box, .scrub-row'));
+}
+
+function syncRangeFill(input) {
+  if (!input || input.type !== 'range') return;
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 100);
+  const value = Number(input.value);
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  input.style.setProperty('--gw-fill', Math.max(0, Math.min(100, pct)) + '%');
+}
+
+// Every control created by a server swap gets the same initialisation:
+// range fills, scrub-widget state and preset pressed states.
+function initControls(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('.gw-range').forEach(syncRangeFill);
+  root.querySelectorAll('[data-scrub-widget]').forEach(initScrubWidget);
+  root.querySelectorAll('input[data-knob]').forEach(syncKnobPresets);
+  root.querySelectorAll('.scrub-widget.is-open .scrub-panel').forEach((p) => { p.hidden = false; });
+}
+
+function captureNumbers(panel) {
+  const numbers = new Map();
+  panel.querySelectorAll('[data-gw-num][data-gw-key]').forEach((el) => {
+    numbers.set(el.dataset.gwKey, { num: Number(el.dataset.gwNum), text: el.textContent });
+  });
+  return numbers;
+}
+
+function captureResultState(panel) {
+  const row = panel.querySelector('.scrub-row');
+  const focused = document.activeElement;
+  const inRow = Boolean(row && focused && row.contains(focused));
+  let keepRow = null;
+  if (row) {
+    const dragging = scrubDrag && row.contains(scrubDrag.chip);
+    if (dragging || inRow) keepRow = row;
+  }
+  return {
+    chart: panel.querySelector('.chart-box'),
+    numbers: captureNumbers(panel),
+    scrubRow: keepRow,
+    focus: inRow ? focused : null,
+  };
+}
+
+function chartDataSource(container, chartId) {
+  if (!container || !chartId) return null;
+  const dataId = chartId.replace(/^chart/, 'chart-data');
+  const scripts = Array.from(container.querySelectorAll('script[type="application/json"]'));
+  return scripts.find((s) => s.id === dataId) || null;
+}
+
+function chartSpecFor(container, chartId) {
+  const node = chartDataSource(container, chartId);
+  if (!node) return null;
+  try { return JSON.parse(node.textContent); } catch (err) { return null; }
+}
+
+function removeChartScripts(container) {
+  container.querySelectorAll('script:not([type="application/json"])').forEach((s) => s.remove());
+}
+
+function clearChartTimer(chartId) {
+  const timers = window._chartRenderTimers || (window._chartRenderTimers = {});
+  clearTimeout(timers[chartId]);
+}
+
+function replaceLivingChart(oldBox, newBox) {
+  if (newBox.style.height) oldBox.style.height = newBox.style.height;
+  const aria = newBox.getAttribute('aria-label');
+  if (aria) oldBox.setAttribute('aria-label', aria);
+  newBox.replaceWith(oldBox);
+  clearChartTimer(oldBox.id);
+}
+
+function addCommas(text) {
+  const neg = text.startsWith('-') ? '-' : '';
+  const body = neg ? text.slice(1) : text;
+  return neg + body.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function tweenNumber(el, from, to, finalText, duration) {
+  if (!el || prefersReducedMotion() || !Number.isFinite(from) || !Number.isFinite(to) || from === to) return;
+  if (!/^-?[\d,]+(?:\.\d+)?$/.test(finalText)) return;
+  if (document.hidden) return;
+  if (el._gwRaf) cancelAnimationFrame(el._gwRaf);
+  const decimals = (finalText.split('.')[1] || '').length;
+  const commas = finalText.includes(',');
+  const format = (v) => {
+    let s = decimals > 0 ? v.toFixed(decimals) : String(Math.round(v));
+    if (commas) s = addCommas(s);
+    return s;
+  };
+  const started = performance.now();
+  const tickFrame = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = format(from + (to - from) * eased);
+    if (t < 1) el._gwRaf = requestAnimationFrame(tickFrame);
+    else { el.textContent = finalText; el._gwRaf = null; }
+  };
+  el._gwRaf = requestAnimationFrame(tickFrame);
+}
+
+function animateNumericChanges(panel, oldNumbers, animate) {
+  if (!animate || prefersReducedMotion() || !oldNumbers || oldNumbers.size === 0) return;
+  let tweenBudget = 12;
+  panel.querySelectorAll('[data-gw-num][data-gw-key]').forEach((el) => {
+    const before = oldNumbers.get(el.dataset.gwKey);
+    if (!before) return;
+    const after = Number(el.dataset.gwNum);
+    if (!Number.isFinite(before.num) || !Number.isFinite(after) || before.num === after) return;
+    const finalText = el.textContent;
+    el.style.setProperty('--gw-flash', after > before.num ? 'var(--accent-50)' : 'var(--muted-50)');
+    const canTween = el.dataset.gwTween === 'true' && tweenBudget > 0;
+    if (canTween) tweenBudget--;
+    el.classList.add(canTween ? 'gw-num-flash' : 'gw-num-changed');
+    if (canTween) tweenNumber(el, before.num, after, finalText, 170);
+    clearTimeout(el._gwFlashTimer);
+    el._gwFlashTimer = setTimeout(() => {
+      el.classList.remove('gw-num-changed', 'gw-num-flash');
+      el.style.removeProperty('--gw-flash');
+    }, 560);
+  });
+}
+
+function enterResult(panel, animate) {
+  if (!animate || prefersReducedMotion()) return;
+  panel.querySelectorAll('[data-gw-result]').forEach((el) => {
+    el.classList.remove('gw-result-enter');
+    void el.offsetWidth;
+    el.classList.add('gw-result-enter');
+    clearTimeout(el._gwEnterTimer);
+    el._gwEnterTimer = setTimeout(() => el.classList.remove('gw-result-enter'), 260);
+  });
+}
+
+function restoreResultState(panel, state, animate) {
+  if (!state) return;
+  const oldBox = state.chart;
+  const newBox = panel.querySelector('.chart-box');
+  if (oldBox && newBox && oldBox.id && oldBox.id === newBox.id) {
+    const spec = chartSpecFor(panel, oldBox.id);
+    replaceLivingChart(oldBox, newBox);
+    removeChartScripts(panel);
+    if (spec) drawSpec(oldBox.id, spec, animate !== false);
+  }
+  if (state.scrubRow) {
+    const newRow = panel.querySelector('.scrub-row');
+    if (newRow) newRow.replaceWith(state.scrubRow);
+  }
+  if (state.focus && state.focus.isConnected) {
+    try { state.focus.focus({ preventScroll: true }); } catch (err) { /* focus was not restorable */ }
+  }
+  animateNumericChanges(panel, state.numbers, animate);
+  enterResult(panel, animate);
+}
+
+// Swap a result fragment into a panel. A living chart with the same id is
+// carried across (a canvas cannot survive innerHTML), an active scrub row
+// keeps its pointer/focus, and changed numbers get a short tween or flash.
+function swapResult(panel, text, animate) {
+  if (!text || !text.trim()) return;
+  const state = captureResultState(panel);
+  const frag = document.createElement('template');
+  frag.innerHTML = text;
+  const content = frag.content;
+  const oldBox = state.chart;
+  const newBox = content.querySelector('.chart-box');
+  let kept = false;
+  let spec = null;
+  if (oldBox && newBox && oldBox.id && oldBox.id === newBox.id) {
+    spec = chartSpecFor(content, oldBox.id);
+    if (spec) {
+      replaceLivingChart(oldBox, newBox);
+      removeChartScripts(content);
+      kept = true;
+    }
+  }
+  let keepRowLive = false;
+  if (state.scrubRow) {
+    const newRow = content.querySelector('.scrub-row');
+    if (state.scrubRow.parentNode === panel && newRow) {
+      newRow.remove();
+      keepRowLive = true;
+    } else if (newRow) {
+      newRow.replaceWith(state.scrubRow);
+    }
+  }
+  if (keepRowLive) {
+    Array.from(panel.childNodes).forEach((n) => { if (n !== state.scrubRow) panel.removeChild(n); });
+    panel.insertBefore(content, state.scrubRow);
+  } else {
+    while (panel.firstChild) panel.removeChild(panel.firstChild);
+    panel.appendChild(content);
+  }
+  if (kept && spec) drawSpec(oldBox.id, spec, animate !== false);
+  if (!kept) activateScripts(panel);
+  animateNumericChanges(panel, state.numbers, animate);
+  enterResult(panel, animate);
+  initControls(panel);
+}
+
+// ---- Explore knobs: named controls, coalesced requests and animation ------
+
+function knobDecimals(knob) {
+  const step = String(knob.step || knob.getAttribute('step') || '1');
+  const frac = step.includes('.') ? step.split('.')[1].length : 0;
+  return Math.min(12, frac);
+}
+
+function knobText(knob) {
+  return Number(knob.value).toFixed(knobDecimals(knob));
+}
+
+function syncKnobPresets(knob) {
+  const card = knob.closest('.experiment');
+  if (!card) return;
+  card.querySelectorAll('[data-knob-preset="' + knob.dataset.knob + '"]').forEach((button) => {
+    const same = Number(button.dataset.value) === Number(knob.value);
+    button.setAttribute('aria-pressed', same ? 'true' : 'false');
+  });
+}
+
+function setKnobReadout(card, knob, animate) {
+  const shown = card.querySelector('.knob-value[data-knob="' + knob.dataset.knob + '"]');
+  if (!shown) return;
+  const text = knobText(knob);
+  const from = parseFloat(shown.textContent);
+  const to = Number(knob.value);
+  shown.textContent = text;
+  if (animate && Number.isFinite(from) && from !== to) {
+    shown.classList.remove('gw-num-flash');
+    void shown.offsetWidth;
+    shown.classList.add('gw-num-flash');
+    tweenNumber(shown, from, to, text, 150);
+    clearTimeout(shown._gwFlashTimer);
+    shown._gwFlashTimer = setTimeout(() => shown.classList.remove('gw-num-flash'), 560);
+  }
+}
+
+function applyKnobChange(knob, animate) {
   const card = knob.closest('.experiment');
   if (!card) return;
   card._knobMoved = true;
@@ -347,115 +668,483 @@ document.addEventListener('input', (e) => {
   if (panel && panel.querySelector('.experiment-waiting') && window.htmx && window.htmx.trigger) {
     window.htmx.trigger(panel, 'htmx:abort');
   }
-  const shown = card.querySelector('.knob-value[data-knob="' + knob.dataset.knob + '"]');
-  const step = knob.step || '1';
-  const decimals = (String(step).split('.')[1] || '').length;
-  const text = Number(knob.value).toFixed(decimals);
-  if (shown) shown.textContent = text;
+  setKnobReadout(card, knob, Boolean(animate));
+  syncRangeFill(knob);
+  syncKnobPresets(knob);
+  scheduleKnobRun(card, Boolean(animate));
+}
+
+function scheduleKnobRun(card, immediate) {
   const now = Date.now();
   clearTimeout(card._knobTimer);
-  if (now - (card._lastRun || 0) > 100) {
+  if (immediate || now - (card._lastRun || 0) > 100) {
     card._lastRun = now;
     runExperiment(card);
   } else {
     card._knobTimer = setTimeout(() => { card._lastRun = Date.now(); runExperiment(card); }, 120);
   }
+}
+
+document.addEventListener('input', (e) => {
+  const knob = e.target.closest('input[data-knob]');
+  if (!knob) return;
+  applyKnobChange(knob, false);
 });
+
+// Presets and reset change the value by name rather than by dragging.
+function chooseKnobValue(target) {
+  const widget = target.closest('.gw-knob');
+  if (!widget) return;
+  const knob = widget.querySelector('input[data-knob]');
+  if (!knob) return;
+  const value = target.hasAttribute('data-knob-reset') ? knob.dataset.default : target.dataset.value;
+  if (value === undefined) return;
+  knob.value = value;
+  applyKnobChange(knob, true);
+}
 
 // The line of an experiment as its knobs stand, and the run of it.
 function knobLine(card) {
   const knobs = {};
   card.querySelectorAll('input[data-knob]').forEach((k) => {
-    const step = k.step || '1';
-    const decimals = (String(step).split('.')[1] || '').length;
-    knobs[k.dataset.knob] = Number(k.value).toFixed(decimals);
+    knobs[k.dataset.knob] = knobText(k);
   });
   return card.dataset.template.replace(/\{\{(\w+)\}\}/g, (m, name) => (name in knobs ? knobs[name] : m));
+}
+
+function setExperimentBusy(card, on) {
+  card.classList.toggle('is-busy', on);
+  const status = card.querySelector('[data-gw-busy]');
+  if (status) status.textContent = on ? 'updating…' : '';
+  const panel = card.querySelector('.experiment-result');
+  if (panel) panel.classList.toggle('is-updating', on);
 }
 
 async function runExperiment(card) {
   const expr = knobLine(card);
   const shown = card.querySelector('.experiment-line'); // the line, kept legible beside the knobs
   if (shown) shown.textContent = expr;
-  const scope = card.dataset.exp || '';
-  card._runSeq = (card._runSeq || 0) + 1;
-  const seq = card._runSeq;
-  const params = new URLSearchParams({ expr, scope });
+  card._pendingRun = { expr, scope: card.dataset.exp || '' };
+  if (card._running) return;
+  await pumpExperiment(card);
+}
+
+// One request in flight per card, latest value queued next: the session
+// lock never has a pile of stale knob moves waiting behind it.
+async function pumpExperiment(card) {
+  if (!card.isConnected) { card._pendingRun = null; card._running = false; return; }
+  const next = card._pendingRun;
+  if (!next) return;
+  card._pendingRun = null;
+  card._running = true;
+  const busyTimer = setTimeout(() => { if (card._running) setExperimentBusy(card, true); }, 160);
+  const params = new URLSearchParams({ expr: next.expr, scope: next.scope });
   try {
     const resp = await fetch('/explore/run', {
       method: 'POST',
       headers: { 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
     });
-    const text = await resp.text();
-    if (seq !== card._runSeq) return; // a newer move has already spoken
-    const panel = card.querySelector('.cell-result');
-    if (!panel) return;
-    swapResult(panel, text);
-  } catch (err) { /* the last answer stays until the server answers again */ }
+    if (!resp.ok) {
+      showToast('The server answered ' + resp.status + '.');
+    } else {
+      const text = await resp.text();
+      if (text.trim() !== '') {
+        const panel = card.querySelector('.cell-result');
+        if (panel) swapResult(panel, text, true);
+      }
+    }
+  } catch (err) {
+    showToast('The server did not answer. Is it still running?');
+  }
+  clearTimeout(busyTimer);
+  setExperimentBusy(card, false);
+  card._running = false;
+  if (!card.isConnected) { card._pendingRun = null; return; }
+  if (card._pendingRun) pumpExperiment(card);
 }
 
-// Swap a result fragment into a panel. When the panel already holds the
-// same chart, its element is kept alive — a canvas cannot survive an
-// innerHTML swap — and the new spec is drawn onto it with animation, so a
-// knob drag glides between answers instead of blinking. Everything else in
-// the fragment (the value, the time, the steps) is replaced as usual.
-function swapResult(panel, text) {
-  const frag = document.createElement('div');
-  frag.innerHTML = text;
-  const newBox = frag.querySelector('.chart-box');
-  const oldBox = panel.querySelector('.chart-box');
-  if (newBox && oldBox && newBox.id && newBox.id === oldBox.id) {
-    const dataScript = frag.querySelector('script[id^="chart-data-"]');
-    if (dataScript) {
-      const spec = JSON.parse(dataScript.textContent);
-      newBox.replaceWith(oldBox); // the living chart moves into the fragment
-      // drop the fresh draw script: the living chart is drawn by hand below
-      frag.querySelectorAll('script:not([type="application/json"])').forEach((s) => s.remove());
-      while (panel.firstChild) panel.removeChild(panel.firstChild);
-      Array.from(frag.childNodes).forEach((n) => panel.appendChild(n));
-      drawSpec(oldBox.id, spec, true);
+document.addEventListener('click', (e) => {
+  const preset = e.target.closest('[data-knob-preset], [data-knob-reset]');
+  if (!preset) return;
+  chooseKnobValue(preset);
+});
+
+// The scrub controls: a number a hand can drag, a keyboard can step, or a
+// touch can open into a native slider, number field, nudge buttons and a
+// fine step. Rewrites use source spans so repeated literals stay distinct.
+let scrubDrag = null;
+
+function parseNumberLiteral(tok) {
+  const m = String(tok).match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+  if (!m) return { value: parseFloat(tok) || 0, decimals: 0, step: 1, scientific: false };
+  const frac = (m[3] || '').length;
+  const exp = m[4] ? parseInt(m[4], 10) : 0;
+  const scientific = /[eE]/.test(String(tok));
+  if (scientific) {
+    return {
+      value: parseFloat(tok),
+      decimals: Math.max(0, Math.min(100, frac)),
+      step: Math.pow(10, exp - frac),
+      scientific: true,
+    };
+  }
+  const decimals = Math.max(0, Math.min(100, frac));
+  return { value: parseFloat(tok), decimals, step: Math.pow(10, -decimals), scientific: false };
+}
+
+function initScrubWidget(widget) {
+  if (!widget || widget._scrub) return widget && widget._scrub;
+  const chip = widget.querySelector('.scrub');
+  if (!chip) return null;
+  const meta = parseNumberLiteral(chip.dataset.tok);
+  widget._scrub = {
+    chip,
+    value: meta.value,
+    decimals: meta.decimals,
+    step: meta.step,
+    scientific: meta.scientific,
+    fine: false,
+    defaultTok: chip.dataset.tok,
+  };
+  syncRangeFill(widget.querySelector('[data-scrub-range]'));
+  return widget._scrub;
+}
+
+function scrubMetrics(st, fineOverride) {
+  const fine = fineOverride === undefined ? st.fine : fineOverride;
+  return {
+    fine,
+    decimals: Math.min(100, st.decimals + (fine ? 1 : 0)),
+    step: st.step * (fine ? 0.1 : 1),
+    scientific: st.scientific,
+  };
+}
+
+function formatScrubNumber(value, decimals, scientific) {
+  const digits = Math.max(0, Math.min(100, decimals));
+  if (scientific || Math.abs(value) >= 1e21 || (digits === 0 && Math.abs(value) > 9e18)) {
+    return value.toExponential(Math.max(1, digits));
+  }
+  const text = digits > 0 ? value.toFixed(digits) : String(Math.round(value));
+  if (text.includes('e')) return value.toExponential(Math.max(1, digits));
+  return text === '-0' ? '0' : text;
+}
+
+function rewriteScrubSpan(input, widget, newText) {
+  if (!input) return false;
+  const chip = widget.querySelector('.scrub');
+  const start = Number(chip.dataset.start);
+  const end = Number(chip.dataset.end);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > input.value.length || start > end) return false;
+  if (chip.dataset.tok !== undefined && input.value.slice(start, end) !== chip.dataset.tok) return false;
+  input.value = input.value.slice(0, start) + newText + input.value.slice(end);
+  const delta = newText.length - (end - start);
+  const row = widget.closest('.scrub-row');
+  if (row) {
+    row.querySelectorAll('[data-scrub-widget]').forEach((other) => {
+      const oc = other.querySelector('.scrub');
+      if (!oc) return;
+      if (other === widget) {
+        oc.dataset.start = String(start);
+        oc.dataset.end = String(start + newText.length);
+        oc.dataset.tok = newText;
+      } else if (Number(oc.dataset.start) >= end) {
+        oc.dataset.start = String(Number(oc.dataset.start) + delta);
+        oc.dataset.end = String(Number(oc.dataset.end) + delta);
+      }
+    });
+  } else {
+    chip.dataset.end = String(start + newText.length);
+    chip.dataset.tok = newText;
+  }
+  return true;
+}
+
+function updateScrubWidget(widget, value, opts = {}) {
+  const st = initScrubWidget(widget);
+  if (!st || !Number.isFinite(value)) return;
+  const metrics = scrubMetrics(st, opts.fine);
+  const text = opts.text !== undefined ? opts.text : formatScrubNumber(value, metrics.decimals, metrics.scientific);
+  const beforeText = st.chip.querySelector('.scrub-value') ? st.chip.querySelector('.scrub-value').textContent : '';
+  const beforeValue = parseFloat(beforeText);
+  st.value = value;
+  const shown = st.chip.querySelector('.scrub-value');
+  if (shown) shown.textContent = text;
+  if (opts.rewrite !== false && opts.input) rewriteScrubSpan(opts.input, widget, text);
+  const range = widget.querySelector('[data-scrub-range]');
+  if (range) {
+    range.step = String(metrics.step);
+    if (opts.source !== 'range') {
+      const lo = Number(range.min);
+      const hi = Number(range.max);
+      if (Number.isFinite(lo) && value < lo) range.min = String(value);
+      if (Number.isFinite(hi) && value > hi) range.max = String(value);
+      range.value = String(value);
+    }
+    syncRangeFill(range);
+  }
+  const num = widget.querySelector('[data-scrub-input]');
+  if (num) {
+    num.step = String(metrics.step);
+    if (opts.source !== 'number') num.value = text;
+  }
+  if (opts.animate && shown && Number.isFinite(beforeValue) && beforeValue !== value) {
+    shown.classList.remove('gw-num-flash');
+    void shown.offsetWidth;
+    shown.classList.add('gw-num-flash');
+    tweenNumber(shown, beforeValue, value, text, 150);
+    clearTimeout(shown._gwFlashTimer);
+    shown._gwFlashTimer = setTimeout(() => shown.classList.remove('gw-num-flash'), 560);
+  }
+}
+
+function closeScrubPanels(except) {
+  document.querySelectorAll('.scrub-widget.is-open').forEach((widget) => {
+    if (widget === except) return;
+    widget.classList.remove('is-open');
+    widget.querySelector('.scrub-toggle').setAttribute('aria-expanded', 'false');
+    const panel = widget.querySelector('.scrub-panel');
+    if (panel) panel.hidden = true;
+  });
+}
+
+function scheduleScrubPreview(delay) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(sendPreview, delay === undefined ? 80 : delay);
+}
+
+function requestScrubSubmit() {
+  const input = document.querySelector('#expr');
+  if (input && input.form) input.form.requestSubmit();
+}
+
+document.addEventListener('click', (e) => {
+  const toggle = e.target.closest('.scrub-toggle');
+  if (toggle) {
+    const widget = toggle.closest('[data-scrub-widget]');
+    if (!widget) return;
+    const open = !widget.classList.contains('is-open');
+    closeScrubPanels(widget);
+    widget.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const panel = widget.querySelector('.scrub-panel');
+    if (panel) panel.hidden = !open;
+    return;
+  }
+  const fine = e.target.closest('[data-scrub-fine]');
+  if (fine) {
+    const widget = fine.closest('[data-scrub-widget]');
+    const st = initScrubWidget(widget);
+    if (!st) return;
+    st.fine = !st.fine;
+    fine.setAttribute('aria-pressed', st.fine ? 'true' : 'false');
+    const metrics = scrubMetrics(st);
+    const range = widget.querySelector('[data-scrub-range]');
+    if (range) range.step = String(metrics.step);
+    const num = widget.querySelector('[data-scrub-input]');
+    if (num) num.step = String(metrics.step);
+    return;
+  }
+  const reset = e.target.closest('[data-scrub-reset]');
+  if (reset) {
+    const widget = reset.closest('[data-scrub-widget]');
+    const st = initScrubWidget(widget);
+    if (!st) return;
+    const input = document.querySelector('#expr');
+    const meta = parseNumberLiteral(st.defaultTok);
+    st.value = meta.value;
+    st.decimals = meta.decimals;
+    st.step = meta.step;
+    st.scientific = meta.scientific;
+    updateScrubWidget(widget, meta.value, { input, rewrite: true, animate: true, text: st.defaultTok });
+    scheduleScrubPreview(0);
+    return;
+  }
+  const nudge = e.target.closest('[data-scrub-nudge]');
+  if (nudge) {
+    const widget = nudge.closest('[data-scrub-widget]');
+    const st = initScrubWidget(widget);
+    if (!st) return;
+    const dir = Number(nudge.dataset.scrubNudge) || 0;
+    const metrics = scrubMetrics(st);
+    updateScrubWidget(widget, st.value + dir * metrics.step, { input: document.querySelector('#expr'), rewrite: true });
+    scheduleScrubPreview(80);
+    return;
+  }
+  if (!e.target.closest('.scrub-widget')) closeScrubPanels();
+});
+
+document.addEventListener('input', (e) => {
+  const range = e.target.closest('[data-scrub-range]');
+  if (range) {
+    const widget = range.closest('[data-scrub-widget]');
+    if (!widget) return;
+    updateScrubWidget(widget, Number(range.value), { source: 'range', input: document.querySelector('#expr'), rewrite: true });
+    scheduleScrubPreview(80);
+    return;
+  }
+  const num = e.target.closest('[data-scrub-input]');
+  if (num && num.value !== '' && Number.isFinite(Number(num.value))) {
+    const widget = num.closest('[data-scrub-widget]');
+    if (!widget) return;
+    const raw = num.value;
+    const meta = parseNumberLiteral(raw);
+    const st = initScrubWidget(widget);
+    if (st) {
+      st.decimals = meta.decimals;
+      st.step = meta.step;
+      st.scientific = meta.scientific;
+    }
+    updateScrubWidget(widget, Number(raw), { source: 'number', input: document.querySelector('#expr'), rewrite: true, text: raw });
+    scheduleScrubPreview(120);
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.matches && e.target.matches('[data-scrub-range], [data-scrub-input]')) requestScrubSubmit();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (scrubDrag) {
+      e.preventDefault();
+      endScrub(false);
+      return;
+    }
+    if (document.querySelector('.scrub-widget.is-open')) {
+      e.preventDefault();
+      closeScrubPanels();
       return;
     }
   }
-  panel.innerHTML = text;
-  activateScripts(panel);
-}
-
-// The scrub chips: a number a hand can drag, and now a number a keyboard
-// can move too. Arrow keys step it by what its decimals say, with Shift for
-// the fine step, the same rule the drag follows. The first keypress pins
-// the line the rewrites start from, so every step replaces the same spot;
-// leaving the chip forgets the pin.
-document.addEventListener('keydown', (e) => {
   const chip = e.target.closest('.scrub');
-  if (!chip || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  if (!chip) return;
+  const dirs = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 };
+  if (!(e.key in dirs)) return;
   const input = document.querySelector('#expr');
   if (!input) return;
   e.preventDefault();
-  if (chip.dataset.orig === undefined) {
-    chip.dataset.orig = input.value;
-    chip.dataset.origTok = chip.dataset.tok;
-    chip.dataset.val = chip.dataset.tok;
-  }
-  const frac = chip.dataset.origTok.includes('.') ? chip.dataset.origTok.split('.')[1].length : 0;
-  const step = Math.pow(10, -frac) * (e.shiftKey ? 0.1 : 1);
-  const dir = e.key === 'ArrowRight' ? 1 : -1;
-  const next = Math.round((parseFloat(chip.dataset.val) + dir * step) / step) * step;
-  const text = fmtNumber(next, frac);
-  const shown = chip.querySelector('.scrub-value');
-  if (shown) shown.textContent = text;
-  chip.dataset.val = text;
-  input.value = replaceNth(chip.dataset.orig, chip.dataset.origTok, +chip.dataset.nth, text);
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(sendPreview, 350);
+  const widget = chip.closest('[data-scrub-widget]');
+  const st = initScrubWidget(widget);
+  if (!st) return;
+  const metrics = scrubMetrics(st, e.shiftKey);
+  const next = st.value + dirs[e.key] * metrics.step;
+  updateScrubWidget(widget, next, { input, rewrite: true, fine: e.shiftKey });
+  scheduleScrubPreview(200);
 });
-document.addEventListener('focusout', (e) => {
-  if (e.target.matches && e.target.matches('.scrub')) {
-    delete e.target.dataset.orig;
-    delete e.target.dataset.origTok;
-    delete e.target.dataset.val;
+
+function scrubSpanState(widget) {
+  const row = widget.closest('.scrub-row');
+  const widgets = row ? [...row.querySelectorAll('[data-scrub-widget]')] : [widget];
+  return widgets.map((w) => {
+    const c = w.querySelector('.scrub');
+    const shown = c && c.querySelector('.scrub-value');
+    return {
+      widget: w,
+      start: c ? c.dataset.start : undefined,
+      end: c ? c.dataset.end : undefined,
+      tok: c ? c.dataset.tok : undefined,
+      shown: shown ? shown.textContent : undefined,
+    };
+  });
+}
+
+function restoreScrubDrag(drag) {
+  drag.input.value = drag.originalInput;
+  drag.states.forEach((saved) => {
+    const chip = saved.widget.querySelector('.scrub');
+    if (!chip) return;
+    chip.dataset.start = saved.start;
+    chip.dataset.end = saved.end;
+    chip.dataset.tok = saved.tok;
+    const shown = chip.querySelector('.scrub-value');
+    if (shown && saved.shown !== undefined) shown.textContent = saved.shown;
+  });
+  const st = initScrubWidget(drag.widget);
+  if (st) {
+    st.value = drag.origValue;
+    st.decimals = drag.origDecimals;
+    st.step = drag.origStep;
+    st.scientific = drag.origScientific;
   }
+  const range = drag.widget.querySelector('[data-scrub-range]');
+  if (range) {
+    range.step = String(st ? scrubMetrics(st).step : drag.origStep);
+    range.value = String(drag.origValue);
+    syncRangeFill(range);
+  }
+  const num = drag.widget.querySelector('[data-scrub-input]');
+  if (num) {
+    num.step = String(st ? scrubMetrics(st).step : drag.origStep);
+    num.value = drag.origText;
+  }
+}
+
+document.addEventListener('pointerdown', (e) => {
+  const chip = e.target.closest('.scrub');
+  const input = document.querySelector('#expr');
+  if (!chip || !input || (e.button !== undefined && e.button !== 0) || e.isPrimary === false) return;
+  const widget = chip.closest('[data-scrub-widget]');
+  const st = initScrubWidget(widget);
+  if (!st) return;
+  const shown = chip.querySelector('.scrub-value');
+  scrubDrag = {
+    chip, widget, input, pointerId: e.pointerId,
+    x0: e.clientX, value: st.value, step: st.step, decimals: st.decimals,
+    fine: st.fine, moved: false, last: undefined,
+    originalInput: input.value, states: scrubSpanState(widget),
+    origValue: st.value, origDecimals: st.decimals, origStep: st.step, origScientific: st.scientific,
+    origText: shown ? shown.textContent : st.defaultTok,
+  };
+  try { chip.setPointerCapture(e.pointerId); } catch (err) { /* capture is best effort */ }
+  if (chip.focus) chip.focus({ preventScroll: true });
+  e.preventDefault();
+});
+
+document.addEventListener('pointermove', (e) => {
+  if (!scrubDrag || e.pointerId !== scrubDrag.pointerId) return;
+  const dx = e.clientX - scrubDrag.x0;
+  if (!scrubDrag.moved && Math.abs(dx) < 2) return;
+  scrubDrag.moved = true;
+  const fine = scrubDrag.fine || e.shiftKey;
+  const step = scrubDrag.step * (fine ? 0.1 : 1);
+  // A full comfortable drag spans about twice the current magnitude, so
+  // small and large literals feel alike and touch gets fine control.
+  const span = Math.max(scrubDrag.step * 10, Math.abs(scrubDrag.value) * 0.5 || scrubDrag.step * 10);
+  const next = Math.round(((scrubDrag.value + (dx / 160) * (2 * span)) / step)) * step;
+  if (next === scrubDrag.last) return;
+  scrubDrag.last = next;
+  updateScrubWidget(scrubDrag.widget, next, { input: scrubDrag.input, rewrite: true, fine });
+  scheduleScrubPreview(80);
+});
+
+function endScrub(commit) {
+  if (!scrubDrag) return;
+  const drag = scrubDrag;
+  scrubDrag = null;
+  try { drag.chip.releasePointerCapture(drag.pointerId); } catch (err) { /* already released */ }
+  if (commit) {
+    if (drag.moved && drag.last !== undefined) requestScrubSubmit();
+    return;
+  }
+  clearTimeout(previewTimer);
+  cancelPreview();
+  restoreScrubDrag(drag);
+  scheduleScrubPreview(0);
+}
+
+document.addEventListener('pointerup', (e) => {
+  if (!scrubDrag || e.pointerId !== scrubDrag.pointerId) return;
+  endScrub(true);
+});
+document.addEventListener('pointercancel', (e) => {
+  if (!scrubDrag || e.pointerId !== scrubDrag.pointerId) return;
+  endScrub(false);
+});
+document.addEventListener('lostpointercapture', (e) => {
+  if (!scrubDrag || e.pointerId !== scrubDrag.pointerId) return;
+  endScrub(true);
 });
 
 // Draw the chart described by a JSON blob into an element. Called by the
@@ -514,15 +1203,17 @@ function drawSpec(elId, spec, animate) {
   // than disposing it: dispose tears the canvas out and leaves the old
   // instance object in hand, so a second non-animated draw would blank the
   // chart.
-  if (existing && !animate) {
+  if (existing && (!animate || el._chartKind !== spec.kind)) {
     existing.resize();
     existing.clear();
   }
+  el._chartKind = spec.kind;
   const chart = existing || echarts.init(el);
   if (!el.dataset.chartInit) {
     window.addEventListener('resize', () => {
       clearTimeout(el._resizeTimer);
       el._resizeTimer = setTimeout(() => {
+        if (!el.isConnected || document.getElementById(elId) !== el) return;
         if (el._chartSpec) drawSpec(elId, el._chartSpec, false);
       }, 120);
     });
@@ -752,22 +1443,51 @@ function drawSpec(elId, spec, animate) {
 // nothing; the last answer stays until a whole one arrives.
 let previewSeq = 0;
 let previewTimer = null;
+let previewInFlight = false;
+let previewQueued = false;
+let previewController = null;
+
+function cancelPreview() {
+  clearTimeout(previewTimer);
+  previewQueued = false;
+  previewSeq++;
+  if (previewController) {
+    previewController.abort();
+    previewController = null;
+  }
+  setHudBusy(false);
+}
+
 document.addEventListener('input', (e) => {
   if (!e.target.matches('#expr, #guide-expr')) return;
   clearTimeout(previewTimer);
   previewTimer = setTimeout(sendPreview, 350);
 });
-// Running the line takes over from any pending or in-flight preview: a
-// preview answering after a run must not replace the run's result.
+// Running the line or changing the view takes over from any pending or
+// in-flight preview: an older answer must not replace the new surface.
 document.addEventListener('submit', (e) => {
   const form = e.target;
   if (!form || !form.querySelector || !form.querySelector('#expr, #guide-expr')) return;
-  clearTimeout(previewTimer);
-  previewSeq++;
+  cancelPreview();
 }, true);
+
+function setHudBusy(on) {
+  const hud = document.querySelector('.result-hud');
+  if (!hud) return;
+  clearTimeout(hud._busyTimer);
+  if (on) hud._busyTimer = setTimeout(() => hud.classList.add('is-busy'), 160);
+  else hud.classList.remove('is-busy');
+}
+
 async function sendPreview() {
   const input = document.querySelector('#expr') || document.querySelector('#guide-expr');
   if (!input) return;
+  if (previewInFlight) {
+    previewQueued = true;
+    previewSeq++;
+    if (previewController) previewController.abort();
+    return;
+  }
   const seq = ++previewSeq;
   const guide = input.id === 'guide-expr';
   const params = new URLSearchParams({ expr: input.value });
@@ -776,19 +1496,36 @@ async function sendPreview() {
     const f = input.form.querySelector('input[name=frame]');
     if (l && f) { params.set('lesson', l.value); params.set('frame', f.value); }
   }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  previewController = controller;
+  previewInFlight = true;
+  setHudBusy(true);
+  let text = '';
   try {
     const resp = await fetch(guide ? '/guide/preview' : '/preview', {
       method: 'POST',
       headers: { 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
+      signal: controller ? controller.signal : undefined,
     });
-    const text = await resp.text();
-    if (seq !== previewSeq || text.trim() === '') return;
+    if (!resp.ok) {
+      showToast('The server answered ' + resp.status + '.');
+    } else {
+      text = await resp.text();
+    }
+  } catch (err) { /* an aborted or failed preview leaves the last answer */ }
+  if (previewController === controller) previewController = null;
+  previewInFlight = false;
+  if (seq === previewSeq && text.trim() !== '') {
     const panel = document.querySelector('#result') || document.querySelector('#guide-result');
-    if (!panel) return;
-    panel.innerHTML = text;
-    activateScripts(panel);
-  } catch (err) { /* the last answer stays until the server answers again */ }
+    if (panel) swapResult(panel, text, true);
+  }
+  if (previewQueued) {
+    previewQueued = false;
+    sendPreview();
+  } else {
+    setHudBusy(false);
+  }
 }
 
 // Scripts placed with innerHTML do not run on their own; copy each one so it
@@ -801,50 +1538,6 @@ function activateScripts(container) {
     s.textContent = old.textContent;
     old.parentNode.replaceChild(s, old);
   });
-}
-
-// Scrubbing: the numbers of the line are chips under the result. Dragging
-// one rewrites the line and answers as it goes; letting go keeps the change
-// like any run.
-let scrub = null;
-document.addEventListener('pointerdown', (e) => {
-  const chip = e.target.closest('.scrub');
-  const input = document.querySelector('#expr');
-  if (!chip || !input) return;
-  const tok = chip.dataset.tok;
-  const frac = tok.includes('.') ? tok.split('.')[1].length : 0;
-  scrub = { chip, input, tok, nth: +chip.dataset.nth, frac, x0: e.clientX, val: parseFloat(tok), orig: input.value };
-  chip.setPointerCapture(e.pointerId);
-  e.preventDefault();
-});
-document.addEventListener('pointermove', (e) => {
-  if (!scrub) return;
-  const step = Math.pow(10, -scrub.frac) * (e.shiftKey ? 0.1 : 1);
-  const next = Math.round((scrub.val + (e.clientX - scrub.x0) * step) / step) * step;
-  if (next === scrub.last) return;
-  scrub.last = next;
-  const text = fmtNumber(next, scrub.frac);
-  const shown = scrub.chip.querySelector('.scrub-value');
-  if (shown) shown.textContent = text;
-  scrub.input.value = replaceNth(scrub.orig, scrub.tok, scrub.nth, text);
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(sendPreview, 80);
-});
-document.addEventListener('pointerup', () => {
-  if (!scrub) return;
-  if (scrub.last !== undefined) scrub.input.form.requestSubmit();
-  scrub = null;
-});
-function fmtNumber(v, frac) {
-  return frac > 0 ? v.toFixed(frac) : String(Math.round(v));
-}
-function replaceNth(text, tok, nth, sub) {
-  let i = -1;
-  for (let k = 0; k <= nth; k++) {
-    i = text.indexOf(tok, i + 1);
-    if (i < 0) return text;
-  }
-  return text.slice(0, i) + sub + text.slice(i + tok.length);
 }
 
 // Steps that explain themselves: one step at a time, light its row, mark

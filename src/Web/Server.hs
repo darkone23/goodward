@@ -450,7 +450,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                                                         Left _ -> pure Nothing
                                                 Left _ -> pure Nothing
                                             pure (o, mt)
-                                        pure (companionResult src (ccWant cc) outcome target)
+                                        pure (companionResult (T.pack (show (csNo sec)) <> "-" <> T.pack (show (ccNo cc))) src (ccWant cc) outcome target)
     -- the microworld page: the experiment cards are shells whose defaults
     -- each load in their own /explore/experiment/<id> request, so serving
     -- the page only reads the session's sheet. The session's stable sheet

@@ -2,7 +2,7 @@ module ParseSpec (spec) where
 
 import Array.Error
 import Array.Parse
-import Array.Syntax (sourceNumbers)
+import Array.Syntax (sourceNumberSpans, sourceNumbers)
 import Array.Value
 import Control.Monad (void)
 import Data.Text (Text)
@@ -135,3 +135,10 @@ spec = do
             sourceNumbers "x2 0N" `shouldBe` []
         it "takes an exponent with its number" $
             sourceNumbers "1.5e30 2.5e30" `shouldBe` [(0, "1.5e30"), (0, "2.5e30")]
+        it "gives each literal its exact source span, repeats included" $
+            sourceNumberSpans "0.5+0.5" `shouldBe` [(0, 3, "0.5"), (4, 7, "0.5")]
+        it "keeps the sign on a negative literal but not on subtraction" $ do
+            sourceNumberSpans "-5" `shouldBe` [(0, 2, "-5")]
+            sourceNumberSpans "3.5 -1" `shouldBe` [(0, 3, "3.5"), (4, 6, "-1")]
+            sourceNumberSpans "x-1" `shouldBe` [(2, 3, "1")]
+            sourceNumberSpans "(-2.5)+1" `shouldBe` [(1, 5, "-2.5"), (7, 8, "1")]

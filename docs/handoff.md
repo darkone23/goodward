@@ -47,9 +47,77 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   fundamentals (C5 after C4). P14 seeded practice variations landed as
   supporting infrastructure; complex value shape/accounts/new build steps
   remain parked with reasons.
-- **Checks.** Full suite is green at **486 tests** (3 expected pending when
+- **Checks.** Full suite is green at **499 tests** (3 expected pending when
   Fashion-MNIST data is absent), 243 conformance checks, 22 example checks
   and 17 Euler checks, with `fourmolu` and `hlint` clean.
+
+## Motion, touch controls, audit, Impeccable and Playwright (27 December)
+
+- **Shared result swap and numeric motion.** `assets/app.js` now has one
+  `swapResult`/`captureResultState`/`restoreResultState` path used by
+  previews, htmx swaps and Explore knob moves. A living chart keeps its
+  canvas (clearing stale ECharts marks on a kind change and ignoring stale
+  resize listeners), an active scrub row keeps its focus/pointer, scalar
+  and list numbers tween for 170ms, table cells flash, and a new result
+  fades in. `Render.hs` emits stable `data-gw-num`/`data-gw-key` metadata;
+  reduced motion jumps straight to the final state.
+- **Touch-friendly numeric controls.** Scrub chips keep drag and arrow-key
+  stepping, rewrite by exact source spans (repeated literals stay
+  distinct), preserve tiny decimals and exponent text on reset, and open a
+  panel with a native range, number field, nudge buttons, Fine step and
+  Reset. Explore knobs gained a styled range track/thumb, visible min/max
+  endpoints, reset, named presets from experiment prose, and a one-in-flight
+  request queue so stale knob moves cannot pile up behind the session lock;
+  busy states appear after 160ms instead of dimming panels.
+- **View transitions and focus.** `#view` navigation crossfades through
+  htmx's `globalViewTransitions` hook; `htmx:beforeTransition` opts result
+  swaps out and reduced motion opts everything out. Focus mode marks the
+  page behind the HUD `inert`, traps Tab inside it, and restores the page on
+  Escape. Worksheet cell forms target `#cell-result-<scope>` (fixing the
+  sibling `find` target); companion check cells get scoped chart/data ids;
+  stale previews abort on navigation/history.
+- **Project-wide Ponytail audit fixes.** Backend: table columns no longer
+  shadow language words in verb position (`evalVerb`/`resolveWord`); moving
+  windows keep large integers exact in Int64; conformance splits `=>`
+  outside quoted strings; sample-table repair compares column types as well
+  as names; sample save errors propagate; slow `Each` loops tick the
+  deadline; CLI I/O/SQL errors are concise and unknown commands exit
+  non-zero; suffixed result column names stay unique. Web: chart kind/
+  resize lifecycle, verbatim scrub resets and exponent-safe nudges,
+  companion chart scoping, worksheet targeting, preview cancellation,
+  focus restoration, focus-mode inert/Tab trap, fetch status handling and
+  worksheet save failure notice.
+- **Impeccable and product truth.** The project skill/command live under
+  `.opencode/`, `.impeccable/config.json` records the shared design-hook
+  config, and `.impeccable/config.local.json` is local/ignored. `PRODUCT.md`
+  records the interview answers (learners exploring locally; learnable
+  programming microworld; checked values, no build step/offline, accessible
+  gentle defaults, honest computation). `docs/impeccable.md` records setup
+  and the OpenCode manual-detector limitation; `impeccable doctor` is clean
+  and the detector returned no findings on changed UI assets.
+- **Playwright browser tests.** `package.json`, `playwright.config.js`,
+  `test/browser/*.spec.js` and `test/browser/server.js` run 12 headless
+  browser tests through `just browser-test` against a dedicated temporary
+  server/database (or `BASE_URL` for an existing server). `devenv.nix`
+  supplies Node and `PLAYWRIGHT_BROWSERS_PATH` from nixpkgs'
+  `playwright-driver.browsers-chromium` (matched to pinned
+  `@playwright/test@1.65.2`); `CHROMIUM_PATH` can override a system browser;
+  outside devenv `just browser-install` runs `npm ci` and installs Chromium.
+  Browser tests stay outside `just verify`; a fixture fails any test with a
+  page/console error.
+- **Review fix wave.** An isolated review of the pending diff found and
+  fixed user-visible edge cases before the commit: the scrub number field
+  keeps typed precision, floating moving windows skip nulls like the
+  integer path, history restore clears a stale focus lock/inert state and
+  re-inits controls, negative literals keep their sign in scrub spans and
+  browser spans count UTF-16 units, explicit `+` exponents and near-max
+  slider bounds stay finite, Escape/pointercancel revert a scrub drag, and
+  browser-added worksheet cells are htmx-processed.
+- **Checks.** WebSpec pins the new scrub/knob markup, motion tokens, swap,
+  coalescing, focus, view-transition and audit hooks; ParseSpec pins source
+  spans; full suite is **499 tests** (3 pending without Fashion-MNIST),
+  plus 243 conformance, 22 example and 17 Euler checks; `just browser-test`
+  passes **12** browser tests. `fourmolu`/`hlint` clean.
 
 ## Multiline authoring, HUD controls, and a one-page state (27 December)
 

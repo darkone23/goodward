@@ -102,6 +102,53 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
+## Latest wishlist (27 December, after the motion/audit/tooling wave)
+
+The interface/audit/tooling lane just landed: result swaps with living
+charts and numeric motion, touch-friendly scrub/knob controls, view
+transitions with reduced-motion opt-out, the project-wide Ponytail audit
+fixes, Impeccable setup (`PRODUCT.md`, `docs/impeccable.md`) and 10
+Playwright browser tests (`just browser-test`). The forward list is now
+the target stack plus a small supporting lane.
+
+**Target stack (in order):**
+
+- **C4b — finish the performance foundation.** Group-aggregate pushdown
+  for high-cardinality/repeated keys, text-read micro-optimizations and
+  the `MatVec × MatRows` dual-gradient follow-up noted in the handoff.
+  *Why:* every target domain gets faster when the array/store base does.
+  *Checks:* recorded benchmark before/after numbers, unchanged semantics,
+  `just verify` green.
+- **T2 — Gann-style trading exploration.** Add a seeded Explore shelf of
+  working strategy experiments (trend window/rule, range/retracement,
+  position size) with honest random-control comparison and worksheet
+  support. *Why:* target exploration should be hands-on, not only reading
+  checked rules. *Checks:* every default/alternate runs; knobs rewrite the
+  line; results chart outside the console session.
+- **C5 — Deep-learning fundamentals after C4.** Widen real-pixel d2l runs
+  and add chapters once `mm`/group pushdown unlock them; keep
+  `examples/iris.txt` as the Little Learner capstone. *Checks:* companion/
+  section runs under WebSpec and ScriptSpec within stated time, honest
+  tolerances.
+
+**Supporting lane (incremental, below the pillars):**
+
+- **Design pass with Impeccable.** `PRODUCT.md` exists and Impeccable's
+  `doctor` is clean; run `/impeccable critique` / `document` on Console
+  and Explore, and decide whether to add a root visual `DESIGN.md` (keeping
+  `docs/design.md` as the language/product design record).
+- **Keep Playwright in sync.** The 12 tests in `test/browser/` cover
+  charts, scrubs, focus, previews, knobs, worksheet, mobile, reduced
+  motion and view transitions; extend them as new UI lands and keep them
+  green alongside `just verify`.
+- **Re-run the Ponytail audit** after C4b/T2 lands; preserve the quoted-
+  value, offline/no-build-step and honest-limits rules while doing so.
+
+**Parked with reasons:** complex value shape (no second concrete demand
+after Fourier/Kayser pairs), accounts/multi-user, a new runtime build
+step/CDN/dependency, a full generated-practice machine, new chart kinds,
+and C5's convolutional frontier until C4 measures the gate.
+
 ## Target-stack wishlist (27 December)
 
 The target is fixed: Gann-style trading exploration, Kayser-style harmonic
@@ -781,12 +828,14 @@ rule, which is deliberate.
 
 ## How to pick one
 
-- **Want my own next step after living in the code:** the **A fresh
-  wishlist** above and the third-iteration order in `docs/roadmap.md`
-  (Boas chapter 1 by pairs, the room's map, one book chapter as frames,
-  reading a chart and groups/joins, offline assets, a lighter Explore, the
-  HUD/formatting follow-ups and the one-page state are landed; the parked
-  items are next if chosen).
+- **Want my own next step after living in the code:** use **Latest
+  wishlist (27 December, after the motion/audit/tooling wave)** and
+  **Target stack: priorities (27 December)** in `docs/roadmap.md` —
+  **C4b** performance pushdown/text reads and the dual-gradient audit, then
+  **T2** Gann-style trading exploration, then **C5** deep-learning chapters.
+  The supporting lane is an Impeccable critique/document pass, keeping the
+  12 Playwright tests in sync, and re-running the Ponytail audit after the
+  next pillar.
 - **Want a quick, visible win with a friend:** item 1 (word panel) or
   item 3 (empty state + share).
 - **Want to improve the teaching voice everywhere:** item 2 (error

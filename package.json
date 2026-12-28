@@ -1,0 +1,12 @@
+{
+  "name": "goodward-browser-tests",
+  "private": true,
+  "description": "Headless browser interaction tests for the Goodward web console",
+  "scripts": {
+    "browser:install": "playwright install chromium",
+    "browser:test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

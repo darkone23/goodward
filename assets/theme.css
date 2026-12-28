@@ -31,6 +31,11 @@
   --shadow: 0 1px 3px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
   --focus-ring: 2px solid var(--accent-500);
   --focus-offset: 2px;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-chart: 220ms;
+  --motion-flash: 520ms;
+  --ease-out-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .bg-accent-50 { background-color: var(--accent-50); }

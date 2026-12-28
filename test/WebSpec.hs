@@ -588,17 +588,69 @@ spec = do
         it "lets a run take over from any pending or in-flight preview" $ do
             js <- get "/assets/app.js"
             let src = bodyOf js
-                (prefix, rest) = T.breakOn "addEventListener('submit'" src
-                submitHandler = T.take 300 rest
-            liftIO $ T.isInfixOf "clearTimeout(previewTimer)" submitHandler `shouldBe` True
-            liftIO $ T.isInfixOf "previewSeq++" submitHandler `shouldBe` True
-            liftIO $ T.isInfixOf "previewSeq" prefix `shouldBe` True
+                (_, cancelRest) = T.breakOn "function cancelPreview" src
+                cancelBlock = T.take 320 cancelRest
+                (_, submitRest) = T.breakOn "addEventListener('submit'" src
+                submitHandler = T.take 320 submitRest
+            liftIO $ T.isInfixOf "clearTimeout(previewTimer)" cancelBlock `shouldBe` True
+            liftIO $ T.isInfixOf "previewSeq++" cancelBlock `shouldBe` True
+            liftIO $ T.isInfixOf "previewController.abort()" cancelBlock `shouldBe` True
+            liftIO $ T.isInfixOf "cancelPreview()" submitHandler `shouldBe` True
+            mapM_
+                (`has` js)
+                [ "AbortController"
+                , "htmx:beforeRequest"
+                , "previewController === controller"
+                ]
 
         it "stays quiet while a line is half typed" $
             evalPreview' "2 +* " >>= (\r -> liftIO (bodyOf r `shouldBe` ""))
 
-        it "offers the numbers of the line for scrubbing" $
-            eval' "0.5+0.5" >>= has "data-nth=\"1\""
+        it "offers the numbers of the line for scrubbing" $ do
+            r <- eval' "0.5+0.5"
+            mapM_
+                (`has` r)
+                [ "data-nth=\"1\""
+                , "data-start=\"4\""
+                , "data-end=\"7\""
+                , "data-scrub-widget"
+                , "scrub-panel"
+                , "data-scrub-range"
+                , "data-scrub-input"
+                , "data-scrub-fine"
+                , "data-scrub-reset"
+                , "gw-range"
+                ]
+            js <- get "/assets/app.js"
+            mapM_
+                (`has` js)
+                [ "rewriteScrubSpan"
+                , "initScrubWidget"
+                , "parseNumberLiteral"
+                , "scrubMetrics"
+                , "updateScrubWidget"
+                , "pointercancel"
+                , "lostpointercapture"
+                , "PageUp"
+                , "gw-fill"
+                ]
+            lacks "replaceNth" js
+        it "keeps negative literals whole and measures scrub spans in UTF-16" $ do
+            neg <- eval' "-5+2"
+            mapM_ (`has` neg) ["data-tok=\"-5\"", "data-start=\"0\"", "data-end=\"2\""]
+            wide <- eval' "(count \"😀\"; 2.5)"
+            mapM_ (`has` wide) ["data-tok=\"2.5\"", "data-start=\"13\"", "data-end=\"16\""]
+        it "bounds a slider safely around large exponents" $ do
+            r <- eval' "1.0e+30+1"
+            mapM_ (`has` r) ["data-tok=\"1.0e+30\"", "data-start=\"0\"", "data-end=\"7\""]
+            lacks "Infinity" r
+            lacks "NaN" r
+
+        it "marks numeric results for tweening and table cells for flashing" $ do
+            scalar <- eval' "1+1"
+            mapM_ (`has` scalar) ["data-gw-result", "data-gw-num=\"2\"", "data-gw-key=\"scalar\"", "data-gw-tween=\"true\""]
+            tbl <- eval' "flip (\"sym\";\"price\")!(\"A\" \"B\";1 2.0)"
+            mapM_ (`has` tbl) ["data-gw-num=\"1.0\"", "data-gw-num=\"2.0\"", "data-gw-key=\"t:1:0\""]
 
         it "offers to play the steps" $ eval' "2*3+4" >>= has "play-steps"
 
@@ -979,6 +1031,8 @@ spec = do
                     , "id=\"cell-template\""
                     , "data-template=\"o: {[x] +/x*x}; o&#39;{x-"
                     , "type=\"range\""
+                    , "hx-target=\"#cell-result-c1\""
+                    , "id=\"cell-result-c1\""
                     ]
                 forM_ experiments $ \x -> do
                     has ("id=\"experiment-" <> xId x <> "\"") r
@@ -1066,7 +1120,69 @@ spec = do
                 postForm "/explore/run" [("expr", "1 2 3"), ("scope", "x-t")]
                     >>= \r -> mapM_ (`has` r) ["id=\"chart-x-t\"", "data-scope=\"x-t\""]
             it "serves the knob drag as an animated swap of the living chart" $
-                get "/assets/app.js" >>= \js -> mapM_ (`has` js) ["swapResult", "drawSpec(oldBox.id, spec, true)"]
+                get "/assets/app.js" >>= \js ->
+                    mapM_
+                        (`has` js)
+                        [ "swapResult"
+                        , "replaceLivingChart"
+                        , "drawSpec(oldBox.id, spec, animate !== false)"
+                        , "captureResultState"
+                        , "restoreResultState"
+                        , "tweenNumber"
+                        , "animateNumericChanges"
+                        ]
+            it "shows a touch-friendly knob with endpoints, reset and presets" $ do
+                r <- getHx "/explore"
+                mapM_
+                    (`has` r)
+                    [ "gw-knob"
+                    , "gw-knob-label"
+                    , "gw-knob-reset"
+                    , "data-default=\"0.01\""
+                    , "data-knob-reset=\"alpha\""
+                    , "gw-knob-end"
+                    , "gw-knob-presets"
+                    , "data-knob-preset=\"cut\""
+                    , "data-gw-busy=\"\""
+                    , "gw-range"
+                    ]
+            it "keeps motion tokens, touch sizing and reduced motion in the stylesheet" $ do
+                css <- get "/assets/app.css"
+                mapM_
+                    (`has` css)
+                    [ ".gw-range::-webkit-slider-runnable-track"
+                    , ".gw-range::-moz-range-thumb"
+                    , ".gw-knob-row"
+                    , ".gw-knob-presets"
+                    , "@media (pointer: coarse)"
+                    , ".scrub-panel"
+                    , ".scrub-widget.is-open"
+                    , ".gw-result-enter"
+                    , ".gw-num-flash"
+                    , ".result-hud.is-busy"
+                    , "view-transition-name: gw-view"
+                    , "::view-transition-old(gw-view)"
+                    , "@media (prefers-reduced-motion: reduce)"
+                    ]
+                theme <- get "/assets/theme.css"
+                mapM_ (`has` theme) ["--motion-fast", "--motion-base", "--ease-out-ui"]
+                js <- get "/assets/app.js"
+                mapM_
+                    (`has` js)
+                    [ "globalViewTransitions = true"
+                    , "htmx:beforeTransition"
+                    , "prefersReducedMotion() || !id"
+                    , "el._chartKind !== spec.kind"
+                    , "document.getElementById(elId) !== el"
+                    , "text: st.defaultTok"
+                    , "toExponential"
+                    , "state.focus"
+                    , "preventScroll: true"
+                    , "applyFocusInert"
+                    , "e.key === 'Tab'"
+                    , "!resp.ok"
+                    , "sheet save failed"
+                    ]
             it "keeps knob moves ahead of lazily loaded defaults" $ do
                 js <- get "/assets/app.js"
                 mapM_ (`has` js) ["retryExperimentDefault", "htmx:beforeSwap", "_knobMoved", "htmx:abort"]
@@ -1637,6 +1753,16 @@ spec = do
             ok <- postForm "/companion/learner/1/check" [("cell", "0"), ("expr", "(line 7.3) 1.0 0.0")]
             has "data-guide-verdict=\"yes\"" ok
             has "7.3" ok
+            -- each check cell gets its own chart/data scope, so two cells can both draw
+            chartCell <- postForm "/companion/learner/1/check" [("cell", "1"), ("expr", "(line 2 1 4 3.0) 1.0 0.5")]
+            mapM_
+                (`has` chartCell)
+                [ "data-guide-verdict=\"yes\""
+                , "id=\"chart-1-1\""
+                , "renderChart('chart-1-1'"
+                , "id=\"chart-data-1-1\""
+                ]
+            lacks "id=\"chart\"" chartCell
             miss <- postForm "/companion/learner/1/check" [("cell", "0"), ("expr", "1+1")]
             has "data-guide-verdict=\"not-yet\"" miss
             -- a check in section 3 needs the definitions from sections 1 and 3

@@ -5,7 +5,7 @@ import Array.Lang
 import Array.Sample
 import Array.Script
 import Array.Store.DuckDB
-import Control.Exception (IOException, displayException, finally, try)
+import Control.Exception (IOException, catch, displayException, finally, try)
 import Control.Monad (replicateM, unless, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.List (sort)
@@ -65,7 +65,12 @@ withStore use = do
 main :: IO ()
 main = do
     setLocaleEncoding utf8
-    dispatch
+    dispatch `catch` handleIO `catch` handleSql
+  where
+    handleIO :: IOException -> IO ()
+    handleIO e = hPutStrLn stderr ("error: " <> displayException e) >> exitFailure
+    handleSql :: SqlError -> IO ()
+    handleSql (SqlError msg) = hPutStrLn stderr ("error: " <> T.unpack msg) >> exitFailure
 
 dispatch :: IO ()
 dispatch =
@@ -165,7 +170,7 @@ dispatch =
                             exitFailure
                         Right (out, env') -> mapM_ TIO.putStrLn out >> go env' rest
             go baseEnv files
-        _ -> hPutStrLn stderr usage
+        _ -> hPutStrLn stderr usage >> exitFailure
 
 {- | A prompt at the terminal. The session lasts until you leave; an error or
 Ctrl-C ends the statement, never the session.

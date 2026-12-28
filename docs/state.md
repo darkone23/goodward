@@ -8,7 +8,7 @@ One screen, brought current 27 December 2026. New coworker pickup:
 
 ## Green line
 
-- `just verify` is green: **486 test examples** (3 pending when the optional
+- `just verify` is green: **499 test examples** (3 pending when the optional
   Fashion-MNIST data is absent), **243** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
   under [checking the work](teaching.md#checking-the-work).
@@ -19,8 +19,10 @@ One screen, brought current 27 December 2026. New coworker pickup:
 ## What exists
 
 - **The tool surfaces:** `/console` (a bounded result HUD with Focus and
-  Compact controls and visible Examples, History, Glyphs and Words panels),
-  `/explore` (ten knob experiments with lazy defaults and a worksheet, including the Lambdoma and Fourier-linked harmonic experiments),
+  Compact controls, animated result swaps, and visible Examples, History,
+  Glyphs and Words panels), `/explore` (ten knob experiments with lazy
+  defaults, touch-sized presets/reset controls and a worksheet, including
+  the Lambdoma and Fourier-linked harmonic experiments),
   `/start` (Quick start), `/guide` (17 text-file lessons, 101 frames),
   `/learn` (51 puzzles in 7 chapters), `/books` (13 companion files),
   `/primer`, `/recursion`, `/tables` and `/teach`. The page chassis, shared
@@ -38,17 +40,27 @@ One screen, brought current 27 December 2026. New coworker pickup:
 - **Portability:** litewind, htmx, Alpine and ECharts are vendored and
   embedded with SRI pins, and the page's CSP names no external host, as
   recorded in [the page](design.md#the-page) and the [T1 landing](roadmap.md#t1-work-without-the-network-landed-26-december).
+- **Design tooling:** Impeccable (`.opencode/` skill + command, `PRODUCT.md`,
+  `.impeccable/config.json`) is installed for design passes; its setup,
+  OpenCode manual-detector note and usage are in
+  [impeccable](impeccable.md). Playwright browser tests live in
+  `test/browser/` (`just browser-install` once outside devenv, then
+  `just browser-test`; devenv supplies Node and the Nix Playwright Chromium
+  via `PLAYWRIGHT_BROWSERS_PATH`; not part of `just verify`).
 
 ## Next
 
 There is no separate pending checklist in this file or in the handoff. The
 ordered forward view and parked items with their reasons are in
-[the roadmap](roadmap.md#target-stack-priorities-27-december); the
-learner-facing list is in [the wishlist](wishlist.md#target-stack-wishlist-27-december).
+[the roadmap](roadmap.md#latest-landed-wave-motion-audit-and-tooling-27-december)
+and [the latest wishlist](wishlist.md#latest-wishlist-27-december-after-the-motionaudittooling-wave).
 Current stack: **C4a performance foundation landed** (`mm`/`reshape`
 784×128×10 ~214 ms → 3–5 ms; benchmark recipes in `just bench`); **C4b**
 group-aggregate pushdown/text reads next, alongside **T2 Gann-style trading
 exploration**; **P16 Fourier** and **P17 Kayser** harmonic companions landed
 (with the Lambdoma experiment); **C5 d2l/Little Learner chapters** once the
 performance gate is measured. **P14** seeded practice variations also landed
-as supporting infrastructure.
+as supporting infrastructure. The latest supporting wave — motion/touch
+controls, view transitions, project-audit fixes, Impeccable product truth and
+Playwright browser tests — is landed; supporting next is Impeccable review/
+document passes, Playwright upkeep and an audit re-run after the next pillar.

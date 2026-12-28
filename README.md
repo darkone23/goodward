@@ -74,6 +74,8 @@ just fetch-fashion    # optional: download Fashion-MNIST (see below)
 just bench            # time the queries the speed target is stated for
 just examples         # check the console's examples against values known from outside
 just verify           # fmt, lint, tests and every check, in one command
+just browser-install  # outside devenv: npm ci + Playwright Chromium
+just browser-test     # Playwright browser tests against a temporary server
 ```
 
 The first `just run` generates the sample tables into `data/goodward.duckdb`
