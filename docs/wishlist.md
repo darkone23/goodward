@@ -102,29 +102,30 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
-## Latest wishlist (27 December, after the motion/audit/tooling wave)
+## Latest wishlist (27 December, after C4b and the motion/audit/tooling wave)
 
-The interface/audit/tooling lane just landed: result swaps with living
-charts and numeric motion, touch-friendly scrub/knob controls, view
-transitions with reduced-motion opt-out, the project-wide Ponytail audit
-fixes, Impeccable setup (`PRODUCT.md`, `docs/impeccable.md`) and 10
-Playwright browser tests (`just browser-test`). The forward list is now
-the target stack plus a small supporting lane.
+The interface/audit/tooling lane landed: result swaps with living charts
+and numeric motion, touch-friendly scrub/knob controls, view transitions
+with reduced-motion opt-out, the project-wide Ponytail audit fixes,
+Impeccable setup (`PRODUCT.md`, `docs/impeccable.md`) and 12 Playwright
+browser tests (`just browser-test`). C4b also landed: group-aggregate
+pushdown (flagship grouped queries 5–10 ms) and the `MatVec × MatRows`
+dual-gradient fix. The forward list is now the target stack plus a small
+supporting lane.
 
 **Target stack (in order):**
 
-- **C4b — finish the performance foundation.** Group-aggregate pushdown
-  for high-cardinality/repeated keys, text-read micro-optimizations and
-  the `MatVec × MatRows` dual-gradient follow-up noted in the handoff.
-  *Why:* every target domain gets faster when the array/store base does.
+- **C4b — performance foundation (landed).** Group-aggregate pushdown for
+  high-cardinality/repeated keys and the `MatVec × MatRows` dual-gradient
+  fix are in; text reads are measured (58–83 ms per million rows).
   *Checks:* recorded benchmark before/after numbers, unchanged semantics,
   `just verify` green.
-- **T2 — Gann-style trading exploration.** Add a seeded Explore shelf of
-  working strategy experiments (trend window/rule, range/retracement,
-  position size) with honest random-control comparison and worksheet
-  support. *Why:* target exploration should be hands-on, not only reading
-  checked rules. *Checks:* every default/alternate runs; knobs rewrite the
-  line; results chart outside the console session.
+- **T2 — Gann-style trading exploration (now next).** Add a seeded Explore
+  shelf of working strategy experiments (trend window/rule, range/
+  retracement, position size) with honest random-control comparison and
+  worksheet support. *Why:* target exploration should be hands-on, not only
+  reading checked rules. *Checks:* every default/alternate runs; knobs
+  rewrite the line; results chart outside the console session.
 - **C5 — Deep-learning fundamentals after C4.** Widen real-pixel d2l runs
   and add chapters once `mm`/group pushdown unlock them; keep
   `examples/iris.txt` as the Little Learner capstone. *Checks:* companion/
@@ -155,7 +156,7 @@ The target is fixed: Gann-style trading exploration, Kayser-style harmonic
 analysis, Little Learner/d2l fundamentals, and a fast array+store base to
 churn large data. The wishes in that order:
 
-- **C4 — Performance foundation for the target stack (C4a landed; C4b next).**
+- **C4 — Performance foundation for the target stack (C4a and C4b landed).**
   C4a landed reproducible target workloads in `just bench` and sped up
   `mm`/`reshape` dramatically: 784×128×10 fell from ~214 ms to **3–5 ms**,
   128×128 to ~1 ms, with differential/exact tests. C4b next: group-aggregate
@@ -831,8 +832,8 @@ rule, which is deliberate.
 - **Want my own next step after living in the code:** use **Latest
   wishlist (27 December, after the motion/audit/tooling wave)** and
   **Target stack: priorities (27 December)** in `docs/roadmap.md` —
-  **C4b** performance pushdown/text reads and the dual-gradient audit, then
-  **T2** Gann-style trading exploration, then **C5** deep-learning chapters.
+  **C4b** performance pushdown/dual-gradient fix landed, now **T2**
+  Gann-style trading exploration, then **C5** deep-learning chapters.
   The supporting lane is an Impeccable critique/document pass, keeping the
   12 Playwright tests in sync, and re-running the Ponytail audit after the
   next pillar.

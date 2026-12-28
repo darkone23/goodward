@@ -38,6 +38,7 @@ data Plan = Plan
     , planPushed :: [Pushed]
     , planResidual :: [Expr]
     , planBy :: [Expr]
+    , planGroup :: Maybe ([GroupKey], [GroupAgg])
     }
 
 {- | Plan a query against a stored table's columns, or against a value
@@ -45,7 +46,7 @@ already in memory (@Nothing@), where nothing can be handed to the store.
 -}
 planQuery :: Maybe (Text, [(Text, ColType)]) -> Query -> Plan
 planQuery source q = case source of
-    Nothing -> Plan Nothing [] [] (qWhere q) (map snd (qBy q))
+    Nothing -> Plan Nothing [] [] (qWhere q) (map snd (qBy q)) Nothing
     Just (name, schema) ->
         let (pushed, residual) = case qKind q of
                 Select -> leading schema (qWhere q)
@@ -57,7 +58,44 @@ planQuery source q = case source of
                 | qKind q == Update || (null (qCols q) && null (qBy q)) = everything
                 | null wanted = take 1 everything
                 | otherwise = wanted
-         in Plan (Just name) columns pushed residual (map snd (qBy q))
+         in Plan (Just name) columns pushed residual (map snd (qBy q)) (groupPlan schema q residual)
+
+{- | The subset of a @select@ the store can group and aggregate itself: all
+where clauses pushed as filters, bare-column keys, and every value column a
+supported aggregate of one column. Output names follow the evaluator's
+numbering of repeated names. Anything else stays in the evaluator.
+-}
+groupPlan :: [(Text, ColType)] -> Query -> [Expr] -> Maybe ([GroupKey], [GroupAgg])
+groupPlan schema q residual
+    | qKind q /= Select || not (null residual) || null (qCols q) = Nothing
+    | otherwise = do
+        keyCols <- mapM keyOf (qBy q)
+        aggSpecs <- mapM aggOf (qCols q)
+        let names = distinctNames (map (nameFor cols) (qBy q <> qCols q))
+            (keyNames, aggNames) = splitAt (length keyCols) names
+        pure
+            ( zipWith GroupKey keyNames keyCols
+            , zipWith (\n (c, op) -> GroupAgg n c op) aggNames aggSpecs
+            )
+  where
+    cols = map fst schema
+    keyOf (_, e) = case e of
+        EVar c | c `elem` cols -> Just c
+        _ -> Nothing
+    aggOf (_, e) = case e of
+        EMonad (EVar verb) (EVar c) -> do
+            op <- aggOp verb
+            ty <- lookup c schema
+            if supportsAgg op ty then Just (c, op) else Nothing
+        _ -> Nothing
+    aggOp = \case
+        "sum" -> Just AggSum
+        "avg" -> Just AggAvg
+        "min" -> Just AggMin
+        "max" -> Just AggMax
+        "count" -> Just AggCount
+        "#" -> Just AggCount
+        _ -> Nothing
 
 -- | The longest leading run of clauses the store can apply.
 leading :: [(Text, ColType)] -> [Expr] -> ([Pushed], [Expr])
@@ -90,8 +128,18 @@ renderPlan p =
         , "  in Haskell: " <> orNone (map renderExpr (planResidual p))
         ]
             <> ["  group by: " <> T.intercalate ", " (map renderExpr (planBy p)) | not (null (planBy p))]
+            <> case planGroup p of
+                Nothing -> []
+                Just (_, aggs) -> ["  group in DuckDB: " <> T.intercalate ", " (map renderAgg aggs)]
   where
     orNone xs = if null xs then "(none)" else T.intercalate ", " xs
+    renderAgg a = aggName (gaOp a) <> "(" <> gaColumn a <> ") as " <> gaName a
+    aggName = \case
+        AggSum -> "sum"
+        AggAvg -> "avg"
+        AggMin -> "min"
+        AggMax -> "max"
+        AggCount -> "count"
 
 -- Running -------------------------------------------------------------------
 
@@ -107,31 +155,34 @@ runQueryHook traced explain q = do
     let plan = planQuery stored q
     if explain
         then pure (VText (renderPlan plan))
-        else do
-            table <- case planTable plan of
-                Just name -> do
-                    rows <- liftStore (storeCount store name (planPushed plan))
-                    when (rows * scanWeight (maybe [] snd stored) (planColumns plan) > cellLimit) $
-                        lift . throwE . err LimitErr $
-                            "this would read "
-                                <> T.pack (show rows)
-                                <> " rows of "
-                                <> T.pack (show (length (planColumns plan)))
-                                <> " columns from "
-                                <> name
-                                <> "; narrow it with a where the store can apply (see explain)"
-                    liftStore (storeScan store name (planColumns plan) (planPushed plan))
-                Nothing ->
-                    eval ctx (qFrom q) >>= \case
-                        VTable t -> pure t
-                        v -> liftR (bad TypeErr "from" ("needs a table, not a " <> typeName v))
-            case qKind q of
-                Select -> do
-                    rows <- whereRows ctx table (planResidual plan)
-                    VTable <$> select ctx q (tableGather table rows)
-                Update -> do
-                    rows <- whereRows ctx table (planResidual plan)
-                    VTable <$> update ctx q table rows
+        else case (planTable plan, planGroup plan) of
+            (Just name, Just (keys, aggs)) ->
+                VTable <$> liftStore (storeGroup store name (planPushed plan) keys aggs)
+            _ -> do
+                table <- case planTable plan of
+                    Just name -> do
+                        rows <- liftStore (storeCount store name (planPushed plan))
+                        when (rows * scanWeight (maybe [] snd stored) (planColumns plan) > cellLimit) $
+                            lift . throwE . err LimitErr $
+                                "this would read "
+                                    <> T.pack (show rows)
+                                    <> " rows of "
+                                    <> T.pack (show (length (planColumns plan)))
+                                    <> " columns from "
+                                    <> name
+                                    <> "; narrow it with a where the store can apply (see explain)"
+                        liftStore (storeScan store name (planColumns plan) (planPushed plan))
+                    Nothing ->
+                        eval ctx (qFrom q) >>= \case
+                            VTable t -> pure t
+                            v -> liftR (bad TypeErr "from" ("needs a table, not a " <> typeName v))
+                case qKind q of
+                    Select -> do
+                        rows <- whereRows ctx table (planResidual plan)
+                        VTable <$> select ctx q (tableGather table rows)
+                    Update -> do
+                        rows <- whereRows ctx table (planResidual plan)
+                        VTable <$> update ctx q table rows
 
 {- | Evaluate with a table's columns bound by name. Columns win over session
 names; nothing assigned inside survives.
@@ -163,7 +214,10 @@ whereRows ctx table = foldM narrow (U.enumFromN 0 (tableRows table))
 expression mentions, else @x@.
 -}
 columnName :: Table -> (Maybe Text, Expr) -> Text
-columnName t (given, e) = fromMaybe (case filter (`elem` tableCols t) (exprNames e) of (c : _) -> c; [] -> "x") given
+columnName t = nameFor (tableCols t)
+
+nameFor :: [Text] -> (Maybe Text, Expr) -> Text
+nameFor cols (given, e) = fromMaybe (case filter (`elem` cols) (exprNames e) of (c : _) -> c; [] -> "x") given
 
 {- | Make names distinct by numbering repeats: @price, price1, price2@.
 A suffixed name already present in the list is skipped, so @x, x1, x@

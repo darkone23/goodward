@@ -47,9 +47,29 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   fundamentals (C5 after C4). P14 seeded practice variations landed as
   supporting infrastructure; complex value shape/accounts/new build steps
   remain parked with reasons.
-- **Checks.** Full suite is green at **499 tests** (3 expected pending when
+- **Checks.** Full suite is green at **501 tests** (3 expected pending when
   Fashion-MNIST data is absent), 243 conformance checks, 22 example checks
   and 17 Euler checks, with `fourmolu` and `hlint` clean.
+
+## C4b group-aggregate pushdown and mm gradient (27 December)
+
+- **Group-aggregate pushdown.** Simple grouped selects (all filters pushed,
+  bare-column keys, supported simple aggregates `sum`/`avg`/`min`/`max`/
+  `count`/`#`) now run inside DuckDB and the memory store, keeping the
+  evaluator's null-skipping, empty-table, type and ascending-key-order
+  rules; complex expressions and unsupported aggregates (including bool
+  min/max and first/last) stay in Haskell. Flagship `just bench` grouped
+  queries fell from 114/20/116/118 ms to **6/5/5/10 ms**; `explain` reports
+  `group in DuckDB`. Text reads measured 58–83 ms per million rows in
+  StoreSpec.
+- **`MatVec × MatRows` dual gradient.** `SOuter ... False` now builds a
+  left column and right row, fixing row-vector `mm` matrix exact gradients
+  (`grad[{[p] sum (1.0 2.0 mm p)}; ...]` previously failed with `length
+  mm`); `ExactSpec` covers both the matrix side and the vector side.
+- **Checks.** Property tests compare store and evaluator grouped answers
+  (nulls, empty tables, repeated keys included) and `just verify` is green
+  at **501 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
+  example, 17 Euler; `just browser-test` 12 passed.
 
 ## Motion, touch controls, audit, Impeccable and Playwright (27 December)
 
@@ -115,7 +135,7 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   browser-added worksheet cells are htmx-processed.
 - **Checks.** WebSpec pins the new scrub/knob markup, motion tokens, swap,
   coalescing, focus, view-transition and audit hooks; ParseSpec pins source
-  spans; full suite is **499 tests** (3 pending without Fashion-MNIST),
+  spans; full suite is **501 tests** (3 pending without Fashion-MNIST),
   plus 243 conformance, 22 example and 17 Euler checks; `just browser-test`
   passes **12** browser tests. `fourmolu`/`hlint` clean.
 
@@ -1862,7 +1882,8 @@ quotes values, and a quoted value is a claim.
 
 ## Numbers to keep honest
 
-- Flagship query ~150 ms (target 500); text-scan 83 ms (was 1485).
+- Flagship grouped queries 5–10 ms with pushdown (were 114–118 ms; target
+  500); text-scan 58–83 ms per million rows (was 1485).
 - `/explore` renders shells in ~1.4 ms (median 10 HX requests, body ~19 KB);
   each card then fetches its default from `/explore/experiment/<id>` under
   the session lock: eight are milliseconds and the what-if reads a day of
@@ -1881,7 +1902,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (470 examples, 243 conformance,
+  ~2 minutes with every book file in it (501 examples, 243 conformance,
   22 example, 17 Euler checks as of 27 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

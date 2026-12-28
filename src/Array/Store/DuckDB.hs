@@ -74,11 +74,14 @@ typeFor raw
     t = T.toUpper raw
 
 -- | A column as SQL that yields exactly the language's type.
-castTo :: (Text, ColType) -> Text
-castTo (name, ty) = case ty of
-    TInt -> "CAST(" <> quote name <> " AS BIGINT) AS " <> quote name
-    TFloat -> "CAST(" <> quote name <> " AS DOUBLE) AS " <> quote name
+castExpr :: (Text, ColType) -> Text
+castExpr (name, ty) = case ty of
+    TInt -> "CAST(" <> quote name <> " AS BIGINT)"
+    TFloat -> "CAST(" <> quote name <> " AS DOUBLE)"
     _ -> quote name
+
+castTo :: (Text, ColType) -> Text
+castTo (name, ty) = castExpr (name, ty) <> " AS " <> quote name
 
 sqlTypeName :: ColType -> Text
 sqlTypeName = \case
@@ -157,6 +160,31 @@ duckStore h@(StoreHandle db) =
                     if null cols
                         then pure (Table [])
                         else queryTable h ("SELECT " <> T.intercalate ", " (map castTo cols) <> " FROM " <> quote name <> cond) params
+        , storeGroup = \name ps keys aggs ->
+            schemaOf h name >>= \case
+                Nothing -> pure (Table [])
+                Just schema -> do
+                    let (cond, params) = whereSql schema ps
+                        keyExprs =
+                            [ castExpr (gkColumn k, ty) <> " AS " <> quote (gkName k)
+                            | k <- keys
+                            , Just ty <- [lookup (gkColumn k) schema]
+                            ]
+                        aggExprs = [aggSql schema a | a <- aggs]
+                    case sequence aggExprs of
+                        Nothing -> pure (Table [])
+                        Just aggs' -> do
+                            let selects = keyExprs <> aggs'
+                                nkeys = length keys
+                                groupBy =
+                                    if nkeys == 0
+                                        then ""
+                                        else " GROUP BY " <> T.intercalate ", " (map (T.pack . show) [1 .. nkeys])
+                                orderBy =
+                                    if nkeys == 0
+                                        then ""
+                                        else " ORDER BY " <> T.intercalate ", " [T.pack (show i) <> " ASC NULLS FIRST" | i <- [1 .. nkeys]]
+                            queryTable h ("SELECT " <> T.intercalate ", " selects <> " FROM " <> quote name <> cond <> groupBy <> orderBy) params
         , storeSave = \name table@(Table cs) -> case checkTableName name of
             Left e -> pure (Left e)
             Right ()
@@ -179,6 +207,30 @@ duckStore h@(StoreHandle db) =
                     Just _ -> Right <$> exec db ("DROP TABLE " <> quote name) []
         , storeLoadFile = loadFile h
         }
+
+{- | One aggregate as SQL, cast to the type the evaluator's aggregate gives,
+and coalesced where the language's empty/all-null sum is zero.
+-}
+aggSql :: [(Text, ColType)] -> GroupAgg -> Maybe Text
+aggSql schema (GroupAgg out col op) = do
+    ty <- lookup col schema
+    if supportsAgg op ty
+        then Just (expr ty <> " AS " <> quote out)
+        else Nothing
+  where
+    qcol = quote col
+    expr ty = case op of
+        AggCount -> "CAST(COUNT(*) AS BIGINT)"
+        -- shortcut: an overflowing BIGINT SUM fails in DuckDB rather than wrapping like Int64 sum
+        AggSum -> case ty of
+            TInt -> "CAST(COALESCE(SUM(" <> qcol <> "), 0) AS BIGINT)"
+            TFloat -> "CAST(COALESCE(SUM(" <> qcol <> "), 0.0) AS DOUBLE)"
+            _ -> "CAST(COUNT(*) FILTER (WHERE " <> qcol <> ") AS BIGINT)"
+        AggAvg -> case ty of
+            TFloat -> "CAST(AVG(" <> qcol <> ") AS DOUBLE)"
+            _ -> "CAST(AVG(CAST(" <> qcol <> " AS DOUBLE)) AS DOUBLE)"
+        AggMin -> "CAST(MIN(" <> qcol <> ") AS " <> sqlTypeName ty <> ")"
+        AggMax -> "CAST(MAX(" <> qcol <> ") AS " <> sqlTypeName ty <> ")"
 
 {- | Read one local Parquet or CSV file as a table. A column of a type the
 language lacks fails the load; nothing is converted or dropped quietly.

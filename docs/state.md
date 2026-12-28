@@ -8,7 +8,7 @@ One screen, brought current 27 December 2026. New coworker pickup:
 
 ## Green line
 
-- `just verify` is green: **499 test examples** (3 pending when the optional
+- `just verify` is green: **501 test examples** (3 pending when the optional
   Fashion-MNIST data is absent), **243** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
   under [checking the work](teaching.md#checking-the-work).
@@ -54,13 +54,14 @@ There is no separate pending checklist in this file or in the handoff. The
 ordered forward view and parked items with their reasons are in
 [the roadmap](roadmap.md#latest-landed-wave-motion-audit-and-tooling-27-december)
 and [the latest wishlist](wishlist.md#latest-wishlist-27-december-after-the-motionaudittooling-wave).
-Current stack: **C4a performance foundation landed** (`mm`/`reshape`
-784×128×10 ~214 ms → 3–5 ms; benchmark recipes in `just bench`); **C4b**
-group-aggregate pushdown/text reads next, alongside **T2 Gann-style trading
-exploration**; **P16 Fourier** and **P17 Kayser** harmonic companions landed
-(with the Lambdoma experiment); **C5 d2l/Little Learner chapters** once the
-performance gate is measured. **P14** seeded practice variations also landed
-as supporting infrastructure. The latest supporting wave — motion/touch
-controls, view transitions, project-audit fixes, Impeccable product truth and
-Playwright browser tests — is landed; supporting next is Impeccable review/
-document passes, Playwright upkeep and an audit re-run after the next pillar.
+Current stack: **C4a and C4b performance foundation landed** (`mm`/`reshape`
+784×128×10 ~214 ms → 3–5 ms; grouped queries 114–118 ms → 5–10 ms with
+group-aggregate pushdown and the `MatVec × MatRows` dual shape fixed;
+benchmark recipes in `just bench`); **T2 Gann-style trading exploration** is
+next; **P16 Fourier** and **P17 Kayser** harmonic companions landed (with the
+Lambdoma experiment); **C5 d2l/Little Learner chapters** once the performance
+gate is measured. **P14** seeded practice variations also landed as supporting
+infrastructure. The latest supporting wave — motion/touch controls, view
+transitions, project-audit fixes, Impeccable product truth and Playwright
+browser tests — is landed; supporting next is Impeccable review/document
+passes, Playwright upkeep and an audit re-run after the next pillar.

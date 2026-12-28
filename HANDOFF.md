@@ -15,7 +15,7 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **499 tests**, 0 failures (3 pending
+The tree is green: `just verify` is **501 tests**, 0 failures (3 pending
 Fashion-MNIST tests without the optional data), 243 conformance checks, 22
 example checks, 17 Euler checks; `just browser-test` adds **10 headless
 Playwright browser tests**. The one-screen state of what exists is
@@ -24,9 +24,8 @@ Playwright browser tests**. The one-screen state of what exists is
 [`docs/roadmap.md`](docs/roadmap.md) and the learner-facing wish list is
 [`docs/wishlist.md`](docs/wishlist.md).
 
-At the time this handoff was written, the latest motion/audit/Impeccable/
-Playwright wave was in the working tree rather than committed; commit it as
-a reviewed wave if it is not already in `git log`.
+The motion/audit/Impeccable/Playwright wave and C4b are committed as
+reviewed waves after verification.
 
 ## First 10 minutes
 
@@ -39,7 +38,7 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **499 tests**, 0 failures, 3
+- `just verify` is the core health command: **501 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
   imported), **243** conformance checks, **22** example checks, **17** Euler
   checks.
@@ -81,6 +80,8 @@ just browser-test     # Playwright browser tests against a temporary server
 
 Committed history (newest first):
 
+- `8268482` — motion, touch controls, audit fixes, Impeccable and Playwright
+  coverage (including the review fix wave).
 - `724b0b1` — coworker pickup handoff.
 - `e91791e` — C4a performance foundation (`just bench`, `mm`/`reshape`
   784×128×10 ~214 ms → **3–5 ms**), visible-list Examples panel, target-stack docs.
@@ -93,7 +94,7 @@ Committed history (newest first):
 - `0682977` — shared `Web.UI` design system, visible console side tools,
   Explore makeover, charts before data.
 
-Latest working-tree wave (motion, audit, tooling):
+Latest landed wave (motion, audit, tooling):
 
 - **Result swaps, motion and view transitions.** One
   `swapResult`/`captureResultState`/`restoreResultState` path preserves
@@ -154,13 +155,14 @@ stack: priorities (27 December)** and the latest landed/tooling lane; the
 learner-facing list is in [`docs/wishlist.md`](docs/wishlist.md). The short
 version:
 
-1. **C4b — finish the performance foundation.** Extend `just bench` numbers
-   into group-aggregate pushdown for high-cardinality/repeated keys and
-   text-read micro-optimizations (`Array.Query`, `Array.Store.{Api,DuckDB,Memory}`).
-   Also audit the noted `MatVec × MatRows` (row-vector mm matrix) dual
-   gradient shape in `Array.Prim.matrixProduct`; matrix-vector and
-   matrix-matrix exact checks already pass in `ExactSpec`.
-2. **T2 — Gann-style trading exploration.** The checked rules and seeded
+1. **C4b — performance foundation (landed 27 December).** Group-aggregate
+   pushdown for simple keys and supported aggregates runs in DuckDB and the
+   memory store (flagship grouped queries 114/20/116/118 ms → **6/5/5/10 ms**);
+   the `MatVec × MatRows` `SOuter` dual-gradient shape is fixed and covered
+   in `ExactSpec`. Text-read baseline is 58–83 ms per million rows in
+   StoreSpec; wider chunked/statistics planner ideas stay documented in
+   `docs/design.md`.
+2. **T2 — Gann-style trading exploration (now next).** The checked rules and seeded
    backtest live in `examples/gann.txt`; add an interactive seeded Explore
    shelf (trend window/rule, range/retracement, position size) with honest
    random-control comparison and worksheet support.
@@ -173,7 +175,7 @@ version:
    run Impeccable critique/document passes on Console and Explore now that
    `PRODUCT.md` exists (decide whether to add a root visual `DESIGN.md`;
    `docs/design.md` is language/product design), extend Playwright coverage
-   as UI changes, and re-run a project-wide Ponytail audit after C4b/T2.
+   as UI changes, and re-run a project-wide Ponytail audit after T2.
 5. **Parked with reasons:** complex value shape (wait for a second concrete
    demand after Fourier/Kayser pairs), accounts/multi-user, a new runtime
    build step/CDN/dependency, a full generated-practice machine, new chart

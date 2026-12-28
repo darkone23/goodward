@@ -69,6 +69,9 @@ genQuery = do
             [ "select from t"
             , "select a, s from t"
             , "select sum a, n: count a by s from t"
+            , "select avg b, sum a, count b by s from t"
+            , "select sum a by s, d from t"
+            , "select sum b, avg a, min b, max b from t"
             , "select hi: max b, lo: min a from t"
             , "select count b by d from t"
             , "select last b by s, d from t"
@@ -166,7 +169,17 @@ spec = do
             r <- run "explain select avg price by sym from t where d=2026.01.05, size>100"
             fmap renderPlain r
                 `shouldBe` Right
-                    "scan t\n  columns: sym, price, size, d\n  in DuckDB: d = 2026.01.05, size > 100\n  in Haskell: (none)\n  group by: sym"
+                    "scan t\n  columns: sym, price, size, d\n  in DuckDB: d = 2026.01.05, size > 100\n  in Haskell: (none)\n  group by: sym\n  group in DuckDB: avg(price) as price"
+        it "explain shows a global aggregate pushed to the store" $ do
+            r <- run "explain select sum size, avg price from t"
+            fmap renderPlain r
+                `shouldBe` Right
+                    "scan t\n  columns: price, size\n  in DuckDB: (none)\n  in Haskell: (none)\n  group in DuckDB: sum(size) as size, avg(price) as price"
+        it "explain leaves complex aggregates and residual filters in Haskell" $ do
+            r <- run "explain select sum price*size by sym from t where size>1"
+            fmap renderPlain r
+                `shouldBe` Right
+                    "scan t\n  columns: sym, price, size\n  in DuckDB: size > 1\n  in Haskell: (none)\n  group by: sym"
         it "explain shows a clause the evaluator keeps" $ do
             r <- run "explain select sym from t where sym like \"A*\", size>1"
             fmap renderPlain r

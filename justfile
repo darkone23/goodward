@@ -101,9 +101,9 @@ fetch-fashion:
 # command runs against GOODWARD_DATA (default data/goodward.duckdb); the
 # sample tables are created on demand, and optional `titles` is not used.
 bench:
-    # Flagship grouped queries over the sample tables: low-cardinality
-    # group-by aggregates, a filtered group-by, and a dictionary-valued
-    # aggregate keyed by exchange.
+    # Flagship grouped queries over the sample tables (pushed into DuckDB
+    # by the planner): low-cardinality group-by aggregates, a filtered
+    # group-by, and a dictionary-valued aggregate keyed by exchange.
     cabal run -v0 goodward -- time 'select avg price by sym from trades'
     cabal run -v0 goodward -- time 'select sum size by sym from trades where date=2026.01.05'
     cabal run -v0 goodward -- time 'select rate: avg won by exchange from auctions'

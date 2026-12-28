@@ -225,9 +225,13 @@ plan, showing which columns are read and which clauses were sent to DuckDB.
 
 Only the leading run of `where` clauses can be sent to DuckDB, and only when
 each compares a stored integer, float, date, time or text column with a
-constant. Grouping (`by`) and all aggregation always run in Haskell. A query
-must give the same answer with and without this step; a property test runs
-both ways and compares, nulls included.
+constant. A `select` whose filters are all pushed, whose keys are bare
+columns and whose values are simple supported aggregates (`sum`, `avg`,
+`min`, `max`, `count`/`#` over one column) is grouped and aggregated in
+DuckDB, with the evaluator's null-skipping, empty-table, type and key-order
+rules kept by casts and ordering; complex expressions and unsupported
+aggregates run in Haskell. A query must give the same answer with and
+without pushdown; property tests run both ways and compare, nulls included.
 
 **Persistence.**
 
@@ -654,14 +658,16 @@ gradient to the hand formula at full width to 1e-9 (the MLP at 12,730
 parameters). `#` (count) is shape-only and detaches rather than severing,
 so per-row dropout length checks keep the chain.
 
-What remains on the exact path: perf work (group-aggregate pushdown for
-high-cardinality keys; text-read micro-optimizations) and wider d2l runs.
+What remains on the exact path: wider d2l runs after the performance
+gate (group-aggregate pushdown landed; text reads measured in StoreSpec).
 
 The `SSumDown` share is wired into the walk (a gradient summed down to
 a scalar slot); `SRow` scatters into list and vector slots, a scalar
 spread across its slot — which is how a bias's gradient becomes the sum
-over a batch. Shape mismatches at accumulation are loud (the length
-error names the dual and its primal), never a silent drop.
+over a batch. `SOuter v False` puts the gradient on the right as a row
+and `v` on the left as a column, the shape a row-vector `mm` matrix
+needs. Shape mismatches at accumulation are loud (the length error names
+the dual and its primal), never a silent drop.
 
 Cost model, to keep honest: one forward pass plus a walk of the graph
 the forward pass made — about 2–3 times a forward pass, independent of
@@ -777,18 +783,19 @@ chain through `?` and measured each number by nudging instead.
 
 ## Next steps for the planner
 
-Kept naive on purpose. Two cheap steps up, taken from the array-database
-literature (SciHadoop's chunk-wise processing; skew-aware join planning):
+Group-aggregate pushdown (C4b) now runs simple grouped sums, counts,
+averages, minima and maxima in DuckDB, including high-cardinality and
+repeated keys; the `MatVec × MatRows` outer-product share shape was fixed
+alongside it. Text reads are measured in StoreSpec (about 58–83 ms per
+million rows). Still deliberately modest:
 
 1. **Chunked scans with partial aggregates.** Fold `sum`, `count`, `min`,
-   `max` and `avg` chunk by chunk as DuckDB hands chunks over, so a query
-   over all of `titles` no longer needs every row in memory and the
-   20,000,000-cell limit goes away for these aggregates.
+   `max` and `avg` chunk by chunk as DuckDB hands chunks over for
+   expressions the pushdown cannot take, so a scan over all of `titles`
+   no longer needs every row in memory.
 2. **Statistics-driven strategy.** Ask DuckDB for a key's distinct count and
-   heaviest values, then choose between dense bucketing (what runs now, good
-   for twenty symbols) and a hash or sort path for keys with many values,
-   where evaluating each group separately is slow. The same statistics pick
-   the join strategy for `lj`.
+   heaviest values when planning joins or expressions outside the pushdown;
+   the same statistics can pick the join strategy for `lj`.
 
 ## Structure
 

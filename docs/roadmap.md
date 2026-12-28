@@ -9,7 +9,7 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest wave has left the tree at **499 tests** under
+Since then the latest wave has left the tree at **501 tests** under
 `just verify` (3 pending without optional Fashion-MNIST data), with 243
 conformance, 22 example and 17 Euler checks, plus 12 Playwright browser
 tests under `just browser-test`.
@@ -41,16 +41,17 @@ on a fast **array + store** foundation that stays reliable on large data.
 The third-iteration polish and interface/authoring follow-ups are landed;
 what remains is growth in that target stack. Order:
 
-1. **C4 — Performance foundation for the target stack (C4a landed; C4b next).**
+1. **C4 — Performance foundation for the target stack (C4a and C4b landed).**
    C4a landed reproducible target workloads in `just bench` (grouped
    queries, high-cardinality price profile, matrix products, harmonic trig
    sums, Gann backtest over 100 seeds) and optimized `mm`/`reshape`:
    784×128×10 fell from ~214 ms to **3–5 ms** (the quadratic reshape slice
    was most of it), 128×128 to ~1 ms, with EvalSpec and ExactSpec coverage.
-   C4b next: group-aggregate pushdown for high-cardinality keys (and
-   repeated low-cardinality keys), then text-read micro-optimizations and
-   the `MatVec × MatRows` dual-gradient follow-up noted in the handoff;
-   recorded before/after numbers are in `docs/handoff.md`.
+   C4b landed group-aggregate pushdown for supported simple keys and
+   aggregates in both stores (flagship queries fell from 114/20/116/118 ms
+   to **6/5/5/10 ms**), fixed the `MatVec × MatRows` `SOuter` gradient
+   shape, and recorded the text-read baseline (58–83 ms per million rows);
+   recorded numbers are in `docs/handoff.md`.
 2. **Harmonic analysis — Fourier and Kayser (P16 and P17 landed).**
    P16 landed `examples/fourier.txt`: a checked real DFT by pairs (tone and
    transform, inverse/energy, two tones, square wave partials; 34 checks) in
@@ -87,6 +88,24 @@ step/dependencies (non-goal), a full generated-practice machine beyond
 P14, new chart kinds, and C5's convolutional/wider-d2l frontier until C4
 measures the gate.
 
+## Latest landed wave: C4b group pushdown and mm gradient (27 December)
+
+- **Group-aggregate pushdown.** A `select` whose where clauses are all
+  pushed, whose keys are bare columns and whose values are supported simple
+  aggregates (`sum`, `avg`, `min`, `max`, `count`/`#`) now groups and
+  aggregates in DuckDB (both the SQL and memory stores keep the evaluator's
+  null, empty-table, type and key-order rules). Flagship grouped queries in
+  `just bench` fell from 114/20/116/118 ms to **6/5/5/10 ms**; complex
+  aggregates and expressions stay in Haskell, and property tests compare
+  both paths nulls included. `explain` shows the pushed aggregate plan.
+- **`MatVec × MatRows` dual shape.** `SOuter ... False` now puts the
+  gradient on the right as a row and the other factor on the left as a
+  column; row-vector `mm` matrix exact gradients and both-side dual checks
+  are in `ExactSpec` (previously the shape errored with `length mm`).
+- **Checks.** Text reads measured at 58–83 ms per million rows in
+  StoreSpec; `just verify` **501 tests** (3 pending without Fashion-MNIST),
+  243 conformance, 22 example, 17 Euler; `just browser-test` 12 passed.
+
 ## Latest landed wave: motion, audit and tooling (27 December)
 
 This wave stayed out of the evaluator's math and strengthened the
@@ -115,7 +134,7 @@ interface, confidence and project hygiene around it:
   and `PLAYWRIGHT_BROWSERS_PATH` from nixpkgs' Playwright Chromium
   (`@playwright/test@1.65.2`), with `just browser-test` outside
   `just verify`.
-- **Checks.** `just verify` **499 tests** (3 pending without
+- **Checks.** `just verify` **501 tests** (3 pending without
   Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
   **12 passed**.
 
@@ -811,8 +830,8 @@ green at 470 tests.
 ## How to pick
 
 - **Want my own order after living in the tree:** use **Target stack:
-  priorities (27 December)** at the top — C4b next, then T2 Gann-style
-  trading exploration, then C5 deep-learning chapters; the earlier
+  priorities (27 December)** at the top — C4a/C4b landed, T2 Gann-style
+  trading exploration next, then C5 deep-learning chapters; the earlier
   UI/teaching/offline/HUD/focus waves are landed, and the latest
   motion/audit/Impeccable/Playwright wave is recorded above. Supporting
   lane: Impeccable critique/document passes, Playwright upkeep, audit

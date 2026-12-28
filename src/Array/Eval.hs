@@ -644,11 +644,15 @@ applyOps ctx = foldM applyShare
         SOuter v left -> do
             let m = fromIntegral (countValue z) :: Int64
                 n = fromIntegral (countValue v) :: Int64
-            zc <- applyFun ctx (FPrim "reshape") [VVec (CInt (U.fromList [m, 1])), z]
-            vr <- applyFun ctx (FPrim "reshape") [VVec (CInt (U.fromList [1, n])), v]
             if left
-                then applyFun ctx (FPrim "mm") [zc, vr]
-                else applyFun ctx (FPrim "mm") [vr, zc]
+                then do
+                    zc <- applyFun ctx (FPrim "reshape") [VVec (CInt (U.fromList [m, 1])), z]
+                    vr <- applyFun ctx (FPrim "reshape") [VVec (CInt (U.fromList [1, n])), v]
+                    applyFun ctx (FPrim "mm") [zc, vr]
+                else do
+                    zr <- applyFun ctx (FPrim "reshape") [VVec (CInt (U.fromList [1, m])), z]
+                    vc <- applyFun ctx (FPrim "reshape") [VVec (CInt (U.fromList [n, 1])), v]
+                    applyFun ctx (FPrim "mm") [vc, zr]
         SMm v left ->
             if left
                 then applyFun ctx (FPrim "mm") [v, z]
