@@ -8,7 +8,7 @@ One screen, brought current 27 December 2026. New coworker pickup:
 
 ## Green line
 
-- `just verify` is green: **502 test examples** (3 pending when the optional
+- `just verify` is green: **504 test examples** (3 pending when the optional
   Fashion-MNIST data is absent), **243** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
   under [checking the work](teaching.md#checking-the-work).

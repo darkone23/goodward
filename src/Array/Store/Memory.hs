@@ -9,10 +9,9 @@ import Array.Prim (Prim (..), cmpCols, combineIds, groupIds, groupIndices, prims
 import Array.Store.Api
 import Array.Store.Names (checkTableName)
 import Array.Value
-import Data.Either (fromRight)
 import Data.IORef
 import Data.Map.Strict qualified as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector qualified as V
@@ -32,10 +31,11 @@ applyPushed ps t@(Table cs) = foldl step t ps
 the SQL store by construction.
 -}
 groupTable :: Table -> [GroupKey] -> [GroupAgg] -> Table
-groupTable (Table cs) keys aggs = case keys of
-    [] -> Table [(gaName a, colReplicate 1 (aggValue (gaOp a) (source (gaColumn a)))) | a <- aggs]
-    _ ->
-        let keyCols = [fromMaybe (CInt U.empty) (lookup (gkColumn k) cs) | k <- keys]
+groupTable (Table cs) keys aggs
+    | not valid = Table []
+    | null keys = Table [(gaName a, colReplicate 1 (aggValue (gaOp a) (source (gaColumn a)))) | a <- aggs]
+    | otherwise =
+        let keyCols = [source (gkColumn k) | k <- keys]
             (ids, firsts) = foldl1 combineIds (map groupIds keyCols)
             ngroups = U.length firsts
             groups = groupIndices ngroups ids
@@ -51,13 +51,18 @@ groupTable (Table cs) keys aggs = case keys of
                         fromMaybe (CInt U.empty) (fromItems [aggValue op (colGather src (groups V.! g)) | g <- U.toList order])
          in Table (keyOut <> map aggCol aggs)
   where
+    valid =
+        all (\k -> isJust (lookup (gkColumn k) cs)) keys
+            && all (\a -> maybe False (supportsAgg (gaOp a) . colType) (lookup (gaColumn a) cs)) aggs
     source col = fromMaybe (CInt U.empty) (lookup col cs)
 
 aggValue :: AggOp -> Column -> Value
 aggValue AggCount c = VInt (fromIntegral (colLen c))
 aggValue op c = case M.lookup (primName op) prims >>= monad of
-    Just f -> fromRight (error "unsupported aggregate in the memory store") (f (VVec c))
-    Nothing -> error "unsupported aggregate in the memory store"
+    Just f -> case f (VVec c) of
+        Right v -> v
+        Left _ -> VInt 0
+    Nothing -> VInt 0
   where
     primName = \case
         AggSum -> "sum"

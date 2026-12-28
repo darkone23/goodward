@@ -156,8 +156,18 @@ runQueryHook traced explain q = do
     if explain
         then pure (VText (renderPlan plan))
         else case (planTable plan, planGroup plan) of
-            (Just name, Just (keys, aggs)) ->
-                VTable <$> liftStore (storeGroup store name (planPushed plan) keys aggs)
+            (Just name, Just (keys, aggs)) -> do
+                grouped <- liftStore (storeGroup store name (planPushed plan) keys aggs)
+                -- the store already grouped, so guard the output size, not the input rows
+                let Table cs = grouped
+                    width = sum [if colType c == TText then 8 else 1 | (_, c) <- cs]
+                    rows = tableRows grouped
+                when (rows * width > cellLimit) $
+                    lift . throwE . err LimitErr $
+                        "this grouped result has "
+                            <> T.pack (show rows)
+                            <> " rows; narrow it with a where the store can apply (see explain)"
+                pure (VTable grouped)
             _ -> do
                 table <- case planTable plan of
                     Just name -> do

@@ -229,9 +229,14 @@ constant. A `select` whose filters are all pushed, whose keys are bare
 columns and whose values are simple supported aggregates (`sum`, `avg`,
 `min`, `max`, `count`/`#` over one column) is grouped and aggregated in
 DuckDB, with the evaluator's null-skipping, empty-table, type and key-order
-rules kept by casts and ordering; complex expressions and unsupported
-aggregates run in Haskell. A query must give the same answer with and
-without pushdown; property tests run both ways and compare, nulls included.
+rules kept by casts, null normalization (SQL NULL, empty text, NaN floats
+and null bools) and ordering; supported aggregates are listed in
+`supportsAgg`, and complex expressions or unsupported aggregates run in
+Haskell. A query must give the same answer with and without pushdown;
+property tests and StoreSpec's external-row null test run both ways and
+compare, nulls included. The grouped output is still checked against the
+cell limit (the input rows are not, since the store never brings them into
+Haskell).
 
 **Persistence.**
 

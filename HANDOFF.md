@@ -15,7 +15,7 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **502 tests**, 0 failures (3 pending
+The tree is green: `just verify` is **504 tests**, 0 failures (3 pending
 Fashion-MNIST tests without the optional data), 243 conformance checks, 22
 example checks, 17 Euler checks; `just browser-test` adds **10 headless
 Playwright browser tests**. The one-screen state of what exists is
@@ -38,7 +38,7 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **502 tests**, 0 failures, 3
+- `just verify` is the core health command: **504 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
   imported), **243** conformance checks, **22** example checks, **17** Euler
   checks.

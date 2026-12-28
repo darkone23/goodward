@@ -165,17 +165,12 @@ duckStore h@(StoreHandle db) =
                 Nothing -> pure (Table [])
                 Just schema -> do
                     let (cond, params) = whereSql schema ps
-                        keyExprs =
-                            [ castExpr (gkColumn k, ty) <> " AS " <> quote (gkName k)
-                            | k <- keys
-                            , Just ty <- [lookup (gkColumn k) schema]
-                            ]
-                        aggExprs = [aggSql schema a | a <- aggs]
-                    case sequence aggExprs of
-                        Nothing -> pure (Table [])
-                        Just aggs' -> do
-                            let selects = keyExprs <> aggs'
-                                nkeys = length keys
+                        keyExprs = mapM (keySql schema) keys
+                        aggExprs = mapM (aggSql schema) aggs
+                    case (keyExprs, aggExprs) of
+                        (Just keys', Just aggs') -> do
+                            let selects = keys' <> aggs'
+                                nkeys = length keys'
                                 groupBy =
                                     if nkeys == 0
                                         then ""
@@ -185,6 +180,7 @@ duckStore h@(StoreHandle db) =
                                         then ""
                                         else " ORDER BY " <> T.intercalate ", " [T.pack (show i) <> " ASC NULLS FIRST" | i <- [1 .. nkeys]]
                             queryTable h ("SELECT " <> T.intercalate ", " selects <> " FROM " <> quote name <> cond <> groupBy <> orderBy) params
+                        _ -> pure (Table [])
         , storeSave = \name table@(Table cs) -> case checkTableName name of
             Left e -> pure (Left e)
             Right ()
@@ -208,6 +204,25 @@ duckStore h@(StoreHandle db) =
         , storeLoadFile = loadFile h
         }
 
+{- | A value as the evaluator reads it: SQL NULL, empty text, NaN floats and
+null bools are all the language's null for that type.
+-}
+normCol :: Text -> ColType -> Text
+normCol col ty = case ty of
+    TText -> "NULLIF(" <> quote col <> ", '')"
+    TFloat -> "(CASE WHEN isnan(CAST(" <> quote col <> " AS DOUBLE)) THEN NULL ELSE CAST(" <> quote col <> " AS DOUBLE) END)"
+    TBool -> "COALESCE(" <> quote col <> ", FALSE)"
+    _ -> quote col
+
+keySql :: [(Text, ColType)] -> GroupKey -> Maybe Text
+keySql schema (GroupKey out col) = do
+    ty <- lookup col schema
+    let expr = case ty of
+            TInt -> "CAST(" <> quote col <> " AS BIGINT)"
+            TFloat -> "CAST(" <> normCol col ty <> " AS DOUBLE)"
+            _ -> normCol col ty
+    pure (expr <> " AS " <> quote out)
+
 {- | One aggregate as SQL, cast to the type the evaluator's aggregate gives,
 and coalesced where the language's empty/all-null sum is zero.
 -}
@@ -219,18 +234,20 @@ aggSql schema (GroupAgg out col op) = do
         else Nothing
   where
     qcol = quote col
+    vcol = normCol col
     expr ty = case op of
         AggCount -> "CAST(COUNT(*) AS BIGINT)"
         -- shortcut: an overflowing BIGINT SUM fails in DuckDB rather than wrapping like Int64 sum
         AggSum -> case ty of
             TInt -> "CAST(COALESCE(SUM(" <> qcol <> "), 0) AS BIGINT)"
-            TFloat -> "CAST(COALESCE(SUM(" <> qcol <> "), 0.0) AS DOUBLE)"
-            _ -> "CAST(COUNT(*) FILTER (WHERE " <> qcol <> ") AS BIGINT)"
+            TFloat -> "CAST(COALESCE(SUM(" <> vcol ty <> "), 0.0) AS DOUBLE)"
+            _ -> "CAST(COUNT(*) FILTER (WHERE " <> vcol ty <> ") AS BIGINT)"
         AggAvg -> case ty of
-            TFloat -> "CAST(AVG(" <> qcol <> ") AS DOUBLE)"
+            TFloat -> "CAST(AVG(" <> vcol ty <> ") AS DOUBLE)"
+            TBool -> "CAST(AVG(CAST(" <> vcol ty <> " AS DOUBLE)) AS DOUBLE)"
             _ -> "CAST(AVG(CAST(" <> qcol <> " AS DOUBLE)) AS DOUBLE)"
-        AggMin -> "CAST(MIN(" <> qcol <> ") AS " <> sqlTypeName ty <> ")"
-        AggMax -> "CAST(MAX(" <> qcol <> ") AS " <> sqlTypeName ty <> ")"
+        AggMin -> "CAST(MIN(" <> vcol ty <> ") AS " <> sqlTypeName ty <> ")"
+        AggMax -> "CAST(MAX(" <> vcol ty <> ") AS " <> sqlTypeName ty <> ")"
 
 {- | Read one local Parquet or CSV file as a table. A column of a type the
 language lacks fails the load; nothing is converted or dropped quietly.

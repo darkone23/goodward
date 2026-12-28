@@ -9,7 +9,7 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest wave has left the tree at **502 tests** under
+Since then the latest wave has left the tree at **504 tests** under
 `just verify` (3 pending without optional Fashion-MNIST data), with 243
 conformance, 22 example and 17 Euler checks, plus 12 Playwright browser
 tests under `just browser-test`.
@@ -50,8 +50,9 @@ what remains is growth in that target stack. Order:
    C4b landed group-aggregate pushdown for supported simple keys and
    aggregates in both stores (flagship queries fell from 114/20/116/118 ms
    to **6/5/5/10 ms**), fixed the `MatVec × MatRows` `SOuter` gradient
-   shape, and recorded the text-read baseline (58–83 ms per million rows);
-   recorded numbers are in `docs/handoff.md`.
+   shape, normalized external DuckDB nulls and guarded grouped output size,
+   and recorded the text-read baseline (58–83 ms per million rows); recorded
+   numbers are in `docs/handoff.md`.
 2. **Harmonic analysis — Fourier and Kayser (P16 and P17 landed).**
    P16 landed `examples/fourier.txt`: a checked real DFT by pairs (tone and
    transform, inverse/energy, two tones, square wave partials; 34 checks) in
@@ -65,9 +66,10 @@ what remains is growth in that target stack. Order:
    `gann.txt` rules now have two seeded Explore experiments:
    `x-gann-trend` (trend window, start seed, position size) and
    `x-gann-retrace` (retracement fraction, range window, position size).
-   Each averages over twelve seeded walks and charts the rule against the
-   same-day-count random control as two bars; defaults and alternates run
-   in WebSpec and the lines run in worksheet cells.
+   Each averages over twelve seeded walks, uses the prior day's signal for
+   the next day's return, and charts the rule against the same-day-count
+   random control as two bars; defaults and alternates run in WebSpec, the
+   default bar values are pinned, and the lines run in worksheet cells.
 4. **Deep-learning fundamentals (C5 — next target pillar).** The Little
    Learner and d2l chapters 1–4 and 9 are covered by checked files; once the
    performance foundation lands, widen the real-pixel d2l runs and add the
@@ -95,12 +97,13 @@ measures the gate.
   window, start seed, position size) and `x-gann-retrace` (retracement
   fraction, range window, position size) turn the checked `gann.txt`
   backtest into knobs. Each averages a compounded return over twelve seeded
-  walks and compares the rule with a same-day-count random control on the
-  same walk as a two-bar result; every line stays in the fresh experiment
-  session and runs unchanged in worksheet cells.
+  walks using the prior day's signal for the next day's return (no
+  lookahead), and compares the rule with a same-day-count random control on
+  the same walk as a two-bar result; every line stays in the fresh
+  experiment session and runs unchanged in worksheet cells.
 - **Checks.** Every experiment default and the new alternates run in
   WebSpec; the worksheet bar test checks both shelf lines; `just verify`
-  **502 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
+  **504 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
   example, 17 Euler; `just browser-test` 12 passed.
 
 ## Latest landed wave: C4b group pushdown and mm gradient (27 December)
@@ -118,7 +121,7 @@ measures the gate.
   column; row-vector `mm` matrix exact gradients and both-side dual checks
   are in `ExactSpec` (previously the shape errored with `length mm`).
 - **Checks.** Text reads measured at 58–83 ms per million rows in
-  StoreSpec; `just verify` **502 tests** (3 pending without Fashion-MNIST),
+  StoreSpec; `just verify` **504 tests** (3 pending without Fashion-MNIST),
   243 conformance, 22 example, 17 Euler; `just browser-test` 12 passed.
 
 ## Latest landed wave: motion, audit and tooling (27 December)
@@ -149,7 +152,7 @@ interface, confidence and project hygiene around it:
   and `PLAYWRIGHT_BROWSERS_PATH` from nixpkgs' Playwright Chromium
   (`@playwright/test@1.65.2`), with `just browser-test` outside
   `just verify`.
-- **Checks.** `just verify` **502 tests** (3 pending without
+- **Checks.** `just verify` **504 tests** (3 pending without
   Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
   **12 passed**.
 

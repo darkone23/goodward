@@ -1099,6 +1099,15 @@ spec = do
                     >>= \r -> mapM_ (`has` r) ["data-scope=\"c1\"", "\"kind\":\"bar\"", "data-gw-result"]
                 postForm "/explore/cell" [("expr", fillKnobs retrace), ("scope", "c2"), ("sheet", sheet)]
                     >>= \r -> mapM_ (`has` r) ["data-scope=\"c2\"", "\"kind\":\"bar\""]
+            it "aligns the Gann shelf's signals with the next day's return" $ do
+                app <- getState
+                let trend = fromMaybe (error "x-gann-trend missing") (findExperiment "x-gann-trend")
+                    retrace = fromMaybe (error "x-gann-retrace missing") (findExperiment "x-gann-retrace")
+                (tr, _) <- liftIO (evalLocked app (fillKnobs trend))
+                (rr, _) <- liftIO (evalLocked app (fillKnobs retrace))
+                liftIO $ do
+                    fmap renderValue tr `shouldBe` Right "(\"rule\" \"random\")!(0.4947706 0.4967522)"
+                    fmap renderValue rr `shouldBe` Right "(\"rule\" \"random\")!(0.01786927 0.01578439)"
             it "runs a cell in the sheet's session and keeps the console clean" $ do
                 sheet <- freshSheet
                 _ <- postForm "/explore/cell" [("expr", "n: 5"), ("scope", "c1"), ("sheet", sheet)]

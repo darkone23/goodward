@@ -1,11 +1,15 @@
 module StoreSpec (spec) where
 
 import Array.Error
+import Array.Eval (baseEnv, farDeadline)
+import Array.Lang (runText)
 import Array.Store.Api
 import Array.Store.DuckDB
 import Array.Store.Memory
 import Array.Value
 import Control.Monad (forM_)
+import Data.IORef (newIORef)
+import Data.Map.Strict qualified as M
 import Data.Text qualified as T
 import Data.Time.Clock (diffUTCTime, getCurrentTime)
 import Data.Vector qualified as V
@@ -167,6 +171,28 @@ spec = do
             storeLoadFile store (dir </> "*.csv") >>= (`shouldSatisfy` isErr NameErr)
             storeLoadFile store (dir </> "missing.csv") >>= (`shouldSatisfy` isErr NameErr)
             storeLoadFile store (dir </> "notes.txt") >>= (`shouldSatisfy` isErr NameErr)
+
+    it "normalizes empty text, NaN floats and null bools in group pushdown" $ withStore $ \_ h -> do
+        runSql h "CREATE TABLE ext(s VARCHAR, f DOUBLE, b BOOLEAN)" []
+        runSql h "INSERT INTO ext VALUES ('', NULL, NULL), (NULL, 'NaN'::DOUBLE, NULL), ('A', 1.5, TRUE), ('', 0.5, FALSE)" []
+        let ext =
+                Table
+                    [ ("s", CText (V.fromList ["", "", "A", ""]))
+                    , ("f", CFloat (U.fromList [nullFloat, nullFloat, 1.5, 0.5]))
+                    , ("b", CBool (U.fromList [False, False, True, False]))
+                    ]
+        empty <- memoryStore <$> newIORef M.empty
+        forM_
+            [ "select sum f, avg f, min f, max f, min s, max s, sum b, avg b from ext"
+            , "select n: count f by s from ext"
+            , "select n: count s by f from ext"
+            ]
+            $ \q -> do
+                via <- runText (duckStore h) farDeadline baseEnv q
+                want <- runText empty farDeadline (M.insert "ext" (VTable ext) baseEnv) q
+                case (via, want) of
+                    (Right (a, _), Right (b, _)) -> matchValue a b `shouldBe` True
+                    _ -> expectationFailure ("query disagreed: " <> T.unpack q <> " gave " <> show (fmap (renderValue . fst) via))
 
     describe "the same answer with and without DuckDB's filters" $
         modifyMaxSuccess (const 50) $

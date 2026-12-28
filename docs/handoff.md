@@ -47,7 +47,7 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   fundamentals (C5 after C4). P14 seeded practice variations landed as
   supporting infrastructure; complex value shape/accounts/new build steps
   remain parked with reasons.
-- **Checks.** Full suite is green at **502 tests** (3 expected pending when
+- **Checks.** Full suite is green at **504 tests** (3 expected pending when
   Fashion-MNIST data is absent), 243 conformance checks, 22 example checks
   and 17 Euler checks, with `fourmolu` and `hlint` clean.
 
@@ -60,11 +60,15 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   Box-Muller walk, computes a compounded return with position sizing, and
   compares it against a same-day-count random control on the same seeded
   walk, averaged over twelve walks, as a two-bar labelled chart.
-- **Honest comparison and worksheet use.** The strategy lines stay in
-  fresh experiment sessions, expose presets/reset through the existing
-  knob system, and run unchanged in worksheet cells (covered by WebSpec's
-  worksheet bar test). Defaults and alternates run for every experiment.
-- **Checks.** Full suite is green at **502 tests** (3 pending without
+- **Causal signals and worksheet use.** Both templates use the prior day's
+  signal for the next day's return (the first 119 positions line up with
+  the 119 returns), so there is no lookahead; `examples/gann.txt`'s checked
+  backtest was aligned the same way. WebSpec pins the default bar values
+  and runs both shelf lines in worksheet cells (a two-bar result). The
+  strategy lines stay in fresh experiment sessions and expose presets/reset
+  through the existing knob system; defaults and alternates run for every
+  experiment.
+- **Checks.** Full suite is green at **504 tests** (3 pending without
   Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
   passes 12.
 
@@ -74,7 +78,9 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   bare-column keys, supported simple aggregates `sum`/`avg`/`min`/`max`/
   `count`/`#`) now run inside DuckDB and the memory store, keeping the
   evaluator's null-skipping, empty-table, type and ascending-key-order
-  rules; complex expressions and unsupported aggregates (including bool
+  rules; DuckDB normalizes SQL NULL, empty text, NaN floats and null bools
+  like the filter path, and the grouped output is still held to the cell
+  limit. Complex expressions and unsupported aggregates (including bool
   min/max and first/last) stay in Haskell. Flagship `just bench` grouped
   queries fell from 114/20/116/118 ms to **6/5/5/10 ms**; `explain` reports
   `group in DuckDB`. Text reads measured 58–83 ms per million rows in
@@ -85,7 +91,7 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   mm`); `ExactSpec` covers both the matrix side and the vector side.
 - **Checks.** Property tests compare store and evaluator grouped answers
   (nulls, empty tables, repeated keys included) and `just verify` is green
-  at **502 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
+  at **504 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
   example, 17 Euler; `just browser-test` 12 passed.
 
 ## Motion, touch controls, audit, Impeccable and Playwright (27 December)
@@ -152,7 +158,7 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   browser-added worksheet cells are htmx-processed.
 - **Checks.** WebSpec pins the new scrub/knob markup, motion tokens, swap,
   coalescing, focus, view-transition and audit hooks; ParseSpec pins source
-  spans; full suite is **502 tests** (3 pending without Fashion-MNIST),
+  spans; full suite is **504 tests** (3 pending without Fashion-MNIST),
   plus 243 conformance, 22 example and 17 Euler checks; `just browser-test`
   passes **12** browser tests. `fourmolu`/`hlint` clean.
 
@@ -1885,6 +1891,13 @@ same few rules wearing different hats.
     parser itself accepted. A script splitter has to track open `()`, `[]`,
     `{}` and quoted strings (with escapes) before deciding a line starts a
     new statement; keep the first line number for diagnostics.
+25. **Signals and returns need the same timestamp.** `1_` drops the first
+    element, which shifts a daily mask forward relative to returns; a
+    close-known rule must use the leading positions aligned with the next
+    day's return, or it quietly earns tomorrow's move from tomorrow's
+    close. Review caught same-day lookahead in both Gann Explore
+    experiments and the `gann.txt` backtest; WebSpec now pins the causal
+    default bars and the checked file uses the leading window.
 
 ## Current work
 
@@ -1919,7 +1932,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (502 examples, 243 conformance,
+  ~2 minutes with every book file in it (504 examples, 243 conformance,
   22 example, 17 Euler checks as of 27 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

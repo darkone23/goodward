@@ -122,8 +122,9 @@ supporting lane.
   `just verify` green.
 - **T2 — Gann-style trading exploration (landed).** The seeded Explore
   shelf now has `x-gann-trend` and `x-gann-retrace` with trend window,
-  retracement, position size and seed knobs, honest random-control bar
-  comparisons over twelve seeded walks, and worksheet-cell coverage.
+  retracement, position size and seed knobs, causal prior-day signals with
+  honest random-control bar comparisons over twelve seeded walks, and
+  worksheet-cell coverage.
   *Why:* target exploration should be hands-on, not only reading checked
   rules. *Checks:* every default/alternate runs; knobs rewrite the line;
   results chart outside the console session.

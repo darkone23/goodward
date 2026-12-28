@@ -74,11 +74,12 @@ walk: {[seed;n] 100+sums 0.5+sg[seed;n]}
 / Pick k of n positions by a seeded draw.
 pick: {[k;n;s] (til n) in k#idesc rand[s;n]}
 / The rule: in the market when the price is above its ten-day average;
-/ its total return is the sum of the daily returns on those days.
-ruleRet: {[seed] w: walk[seed;250]; ret: w%prev w; pos: w>10 mavg w; sum ret*pos}
+/ yesterday's close decides tomorrow's return, so the first 249 positions
+/ line up with the 249 daily returns and no lookahead is hidden.
+ruleRet: {[seed] w: walk[seed;250]; ret: 1_ (w%prev w); pos: 249# (w>10 mavg w); sum ret*pos}
 / The random control: the same number of days in the market and the same
 / walk, picked by seed+1000.
-randRet: {[seed] w: walk[seed;250]; ret: w%prev w; k: sum w>10 mavg w; rp: pick[k;count w;seed+1000]; sum ret*rp}
+randRet: {[seed] w: walk[seed;250]; ret: 1_ (w%prev w); pos: 249# (w>10 mavg w); k: sum pos; rp: pick[k;count ret;seed+1000]; sum ret*rp}
 seeds: 1 2 3 4 5
 count ruleRet'seeds => 5
 count randRet'seeds => 5
