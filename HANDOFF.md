@@ -15,7 +15,7 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **501 tests**, 0 failures (3 pending
+The tree is green: `just verify` is **502 tests**, 0 failures (3 pending
 Fashion-MNIST tests without the optional data), 243 conformance checks, 22
 example checks, 17 Euler checks; `just browser-test` adds **10 headless
 Playwright browser tests**. The one-screen state of what exists is
@@ -38,7 +38,7 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **501 tests**, 0 failures, 3
+- `just verify` is the core health command: **502 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
   imported), **243** conformance checks, **22** example checks, **17** Euler
   checks.
@@ -80,6 +80,8 @@ just browser-test     # Playwright browser tests against a temporary server
 
 Committed history (newest first):
 
+- `9fc57ff` — C4b group-aggregate pushdown and `MatVec × MatRows` gradient
+  fix (flagship grouped queries 5–10 ms).
 - `8268482` — motion, touch controls, audit fixes, Impeccable and Playwright
   coverage (including the review fix wave).
 - `724b0b1` — coworker pickup handoff.
@@ -132,10 +134,12 @@ Latest landed wave (motion, audit, tooling):
   the active subject (no pager), History, Glyphs and Words panels, example
   subjects as chips, quick start/Guidance links, room map, view-transition
   navigation.
-- **Explore:** ten knob experiments (descent, turtle, moving average,
+- **Explore:** twelve knob experiments (descent, turtle, moving average,
   dropout, auction what-if, fifths, Kayser Lambdoma, spiral, network,
-  Mandelbrot) with presets/reset/touch sliders, lazy per-card defaults and
-  a persistent worksheet whose cells target their own scoped results.
+  Mandelbrot, plus the Gann trend and retracement strategy shelf with
+  honest random-control bars) with presets/reset/touch sliders, lazy
+  per-card defaults and a persistent worksheet whose cells target their own
+  scoped results.
 - **Learn:** 51 puzzles in 7 chapters, hint ladder, recap, teacher mode,
   progress reset, and seeded `/learn/practice` variations (six concepts,
   visible deterministic seed, checked by value, no progress storage).
@@ -162,11 +166,12 @@ version:
    in `ExactSpec`. Text-read baseline is 58–83 ms per million rows in
    StoreSpec; wider chunked/statistics planner ideas stay documented in
    `docs/design.md`.
-2. **T2 — Gann-style trading exploration (now next).** The checked rules and seeded
-   backtest live in `examples/gann.txt`; add an interactive seeded Explore
-   shelf (trend window/rule, range/retracement, position size) with honest
-   random-control comparison and worksheet support.
-3. **C5 — Deep-learning fundamentals once C4 unlocks them.** Real-pixel d2l
+2. **T2 — Gann-style trading exploration (landed 27 December).** The checked
+   `examples/gann.txt` rules now have two seeded Explore experiments
+   (`x-gann-trend` and `x-gann-retrace`) with trend window, retracement,
+   position size and seed knobs, honest rule-vs-random bar comparisons over
+   twelve seeded walks, and worksheet-cell coverage.
+3. **C5 — Deep-learning fundamentals (next target pillar).** Real-pixel d2l
    runs are in `examples/softmax-fashion.txt` and `examples/mlp-fashion.txt`
    (need `just fetch-fashion`); Little Learner/Iris `examples/iris.txt` is
    the capstone. Widen measured chapters only after C4b; keep tolerances and
@@ -175,7 +180,8 @@ version:
    run Impeccable critique/document passes on Console and Explore now that
    `PRODUCT.md` exists (decide whether to add a root visual `DESIGN.md`;
    `docs/design.md` is language/product design), extend Playwright coverage
-   as UI changes, and re-run a project-wide Ponytail audit after T2.
+   as UI changes, and re-run a project-wide Ponytail audit after the next
+   pillar.
 5. **Parked with reasons:** complex value shape (wait for a second concrete
    demand after Fourier/Kayser pairs), accounts/multi-user, a new runtime
    build step/CDN/dependency, a full generated-practice machine, new chart

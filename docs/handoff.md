@@ -47,9 +47,26 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   fundamentals (C5 after C4). P14 seeded practice variations landed as
   supporting infrastructure; complex value shape/accounts/new build steps
   remain parked with reasons.
-- **Checks.** Full suite is green at **501 tests** (3 expected pending when
+- **Checks.** Full suite is green at **502 tests** (3 expected pending when
   Fashion-MNIST data is absent), 243 conformance checks, 22 example checks
   and 17 Euler checks, with `fourmolu` and `hlint` clean.
+
+## T2 Gann-style trading shelf on Explore (27 December)
+
+- **Two seeded strategy experiments.** `x-gann-trend` ("The trend rule,
+  honestly": start seed, trend window, position size) and `x-gann-retrace`
+  ("Buying the retracement": retracement fraction, range window, position
+  size) join `/explore`, now twelve knob experiments. Each builds a seeded
+  Box-Muller walk, computes a compounded return with position sizing, and
+  compares it against a same-day-count random control on the same seeded
+  walk, averaged over twelve walks, as a two-bar labelled chart.
+- **Honest comparison and worksheet use.** The strategy lines stay in
+  fresh experiment sessions, expose presets/reset through the existing
+  knob system, and run unchanged in worksheet cells (covered by WebSpec's
+  worksheet bar test). Defaults and alternates run for every experiment.
+- **Checks.** Full suite is green at **502 tests** (3 pending without
+  Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
+  passes 12.
 
 ## C4b group-aggregate pushdown and mm gradient (27 December)
 
@@ -68,7 +85,7 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   mm`); `ExactSpec` covers both the matrix side and the vector side.
 - **Checks.** Property tests compare store and evaluator grouped answers
   (nulls, empty tables, repeated keys included) and `just verify` is green
-  at **501 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
+  at **502 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
   example, 17 Euler; `just browser-test` 12 passed.
 
 ## Motion, touch controls, audit, Impeccable and Playwright (27 December)
@@ -135,7 +152,7 @@ view and parked items live in [docs/roadmap.md](roadmap.md) and
   browser-added worksheet cells are htmx-processed.
 - **Checks.** WebSpec pins the new scrub/knob markup, motion tokens, swap,
   coalescing, focus, view-transition and audit hooks; ParseSpec pins source
-  spans; full suite is **501 tests** (3 pending without Fashion-MNIST),
+  spans; full suite is **502 tests** (3 pending without Fashion-MNIST),
   plus 243 conformance, 22 example and 17 Euler checks; `just browser-test`
   passes **12** browser tests. `fourmolu`/`hlint` clean.
 
@@ -1902,7 +1919,7 @@ quotes values, and a quoted value is a claim.
   training run, whole check file 0.8 s wall before `grad` and 1.0 s
   after; accuracy 1.0, loss 15.2 → 0.00002. The tiny training files:
   linear 0.04 → 0.05 s, softmax 0.06 → 0.11 s. The test suite runs in
-  ~2 minutes with every book file in it (501 examples, 243 conformance,
+  ~2 minutes with every book file in it (502 examples, 243 conformance,
   22 example, 17 Euler checks as of 27 December). `gann.txt` is 24 checks
   and `boas.txt` is 39; both run in milliseconds.
 - Real-pixel Fashion-MNIST files (with `data/goodward.duckdb` imported):

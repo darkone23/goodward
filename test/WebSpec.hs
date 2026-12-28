@@ -31,7 +31,7 @@ import Test.Hspec.Wai
 import Web.Assets (Asset (..), alpine, echarts, htmx, litewind)
 import Web.Coach (Advice (..), coach)
 import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionHref, companionSectionFor, parseCompanionFile)
-import Web.Explore (Experiment (..), experiments, fillKnobs, fillWith, loadSheetCells, loadSheetSummaries)
+import Web.Explore (Experiment (..), experiments, fillKnobs, fillWith, findExperiment, loadSheetCells, loadSheetSummaries)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
 import Web.LessonFile (RawFrame (..), RawLesson (..), fileRaw, parseLessons)
@@ -1078,6 +1078,8 @@ spec = do
                         , ("x-spiral", [("legs", "7"), ("angle", "144")])
                         , ("x-net", [("alpha", "0.1"), ("steps", "40")])
                         , ("x-mandel", [("span", "0.8"), ("steps", "20")])
+                        , ("x-gann-trend", [("seed", "10"), ("window", "20"), ("size", "0.5")])
+                        , ("x-gann-retrace", [("retrace", "0.5"), ("window", "10"), ("size", "2")])
                         ]
                 liftIO $
                     forM_ experiments $ \x ->
@@ -1088,7 +1090,15 @@ spec = do
                                 Right _ -> pure ()
             it "shows its sliders at the documented defaults" $ do
                 r <- getHx "/explore"
-                mapM_ (`has` r) ["value=\"0.01\"", "value=\"89\"", "value=\"25\"", "data-knob=\"cut\""]
+                mapM_ (`has` r) ["value=\"0.01\"", "value=\"89\"", "value=\"25\"", "data-knob=\"cut\"", "data-knob=\"retrace\"", "data-knob=\"size\""]
+            it "runs the Gann strategy shelf in the worksheet with a bar comparison" $ do
+                sheet <- freshSheet
+                let trend = fromMaybe (error "x-gann-trend missing") (findExperiment "x-gann-trend")
+                    retrace = fromMaybe (error "x-gann-retrace missing") (findExperiment "x-gann-retrace")
+                postForm "/explore/cell" [("expr", fillKnobs trend), ("scope", "c1"), ("sheet", sheet)]
+                    >>= \r -> mapM_ (`has` r) ["data-scope=\"c1\"", "\"kind\":\"bar\"", "data-gw-result"]
+                postForm "/explore/cell" [("expr", fillKnobs retrace), ("scope", "c2"), ("sheet", sheet)]
+                    >>= \r -> mapM_ (`has` r) ["data-scope=\"c2\"", "\"kind\":\"bar\""]
             it "runs a cell in the sheet's session and keeps the console clean" $ do
                 sheet <- freshSheet
                 _ <- postForm "/explore/cell" [("expr", "n: 5"), ("scope", "c1"), ("sheet", sheet)]

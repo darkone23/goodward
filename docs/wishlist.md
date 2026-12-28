@@ -120,15 +120,16 @@ supporting lane.
   fix are in; text reads are measured (58–83 ms per million rows).
   *Checks:* recorded benchmark before/after numbers, unchanged semantics,
   `just verify` green.
-- **T2 — Gann-style trading exploration (now next).** Add a seeded Explore
-  shelf of working strategy experiments (trend window/rule, range/
-  retracement, position size) with honest random-control comparison and
-  worksheet support. *Why:* target exploration should be hands-on, not only
-  reading checked rules. *Checks:* every default/alternate runs; knobs
-  rewrite the line; results chart outside the console session.
-- **C5 — Deep-learning fundamentals after C4.** Widen real-pixel d2l runs
-  and add chapters once `mm`/group pushdown unlock them; keep
-  `examples/iris.txt` as the Little Learner capstone. *Checks:* companion/
+- **T2 — Gann-style trading exploration (landed).** The seeded Explore
+  shelf now has `x-gann-trend` and `x-gann-retrace` with trend window,
+  retracement, position size and seed knobs, honest random-control bar
+  comparisons over twelve seeded walks, and worksheet-cell coverage.
+  *Why:* target exploration should be hands-on, not only reading checked
+  rules. *Checks:* every default/alternate runs; knobs rewrite the line;
+  results chart outside the console session.
+- **C5 — Deep-learning fundamentals (next target pillar).** Widen
+  real-pixel d2l runs and add chapters once `mm`/group pushdown unlock them;
+  keep `examples/iris.txt` as the Little Learner capstone. *Checks:* companion/
   section runs under WebSpec and ScriptSpec within stated time, honest
   tolerances.
 
@@ -142,8 +143,9 @@ supporting lane.
   charts, scrubs, focus, previews, knobs, worksheet, mobile, reduced
   motion and view transitions; extend them as new UI lands and keep them
   green alongside `just verify`.
-- **Re-run the Ponytail audit** after C4b/T2 lands; preserve the quoted-
-  value, offline/no-build-step and honest-limits rules while doing so.
+- **Re-run the Ponytail audit** after the next pillar lands; preserve the
+  quoted-value, offline/no-build-step and honest-limits rules while doing
+  so.
 
 **Parked with reasons:** complex value shape (no second concrete demand
 after Fourier/Kayser pairs), accounts/multi-user, a new runtime build
@@ -159,12 +161,13 @@ churn large data. The wishes in that order:
 - **C4 — Performance foundation for the target stack (C4a and C4b landed).**
   C4a landed reproducible target workloads in `just bench` and sped up
   `mm`/`reshape` dramatically: 784×128×10 fell from ~214 ms to **3–5 ms**,
-  128×128 to ~1 ms, with differential/exact tests. C4b next: group-aggregate
-  pushdown for high-cardinality/repeated keys, text-read micro-optimizations
-  and the noted `MatVec × MatRows` dual-gradient follow-up. *Why:* every
-  target domain gets better when the array/store base gets faster; it is
-  the foundation, not a side quest. *Checks:* benchmark numbers recorded,
-  semantics unchanged, full `just verify` green.
+  128×128 to ~1 ms, with differential/exact tests. C4b landed group-aggregate
+  pushdown for high-cardinality/repeated keys and the noted
+  `MatVec × MatRows` dual-gradient fix; text reads are measured in
+  StoreSpec. *Why:* every target domain gets better when the array/store
+  base gets faster; it is the foundation, not a side quest. *Checks:*
+  benchmark numbers recorded, semantics unchanged, full `just verify`
+  green.
 - **Fourier companion by pairs (P16 — landed 27 December).**
   `examples/fourier.txt` develops the real DFT with cos/sin sums and the
   existing pair convention, checked end-to-end in `goodward check` and the
@@ -179,13 +182,13 @@ churn large data. The wishes in that order:
   Lambdoma with a size knob. *Checks:* every `=>` line holds in the real
   evaluator; every section lands in the companion reader; default and
   alternate experiment values run; no new value shape.
-- **Gann-style trading exploration (T2 — now next).** An Explore shelf of
-  seeded strategy experiments with knobs (trend window, entry rule, range /
-  retracement, position size) and an honest random-control comparison,
-  usable in the worksheet. *Why:* the target is exploring trading
-  algorithms, not only reading static checked rules. *Checks:* every
-  experiment default/alternate runs; knobs rewrite the line; results chart
-  and stay out of the console session.
+- **Gann-style trading exploration (T2 — landed 27 December).** The Explore
+  shelf has seeded trend and retracement strategy experiments with knobs
+  (trend window, retracement, position size, seed) and honest random-control
+  bar comparisons, usable in worksheet cells. *Why:* the target is
+  exploring trading algorithms, not only reading static checked rules.
+  *Checks:* every experiment default/alternate runs; knobs rewrite the
+  line; results chart and stay out of the console session.
 - **Deep-learning fundamentals (C5 — after C4).** Widen the real-pixel d2l
   runs and add the next chapters once `mm`/group pushdown unlock them;
   keep `iris.txt` as the Little Learner capstone. *Checks:* every new
@@ -832,8 +835,8 @@ rule, which is deliberate.
 - **Want my own next step after living in the code:** use **Latest
   wishlist (27 December, after the motion/audit/tooling wave)** and
   **Target stack: priorities (27 December)** in `docs/roadmap.md` —
-  **C4b** performance pushdown/dual-gradient fix landed, now **T2**
-  Gann-style trading exploration, then **C5** deep-learning chapters.
+  **C4b** performance pushdown/dual-gradient fix and **T2** Gann-style
+  trading shelf landed, now **C5** deep-learning chapters.
   The supporting lane is an Impeccable critique/document pass, keeping the
   12 Playwright tests in sync, and re-running the Ponytail audit after the
   next pillar.

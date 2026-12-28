@@ -9,7 +9,7 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest wave has left the tree at **501 tests** under
+Since then the latest wave has left the tree at **502 tests** under
 `just verify` (3 pending without optional Fashion-MNIST data), with 243
 conformance, 22 example and 17 Euler checks, plus 12 Playwright browser
 tests under `just browser-test`.
@@ -61,19 +61,20 @@ what remains is growth in that target stack. Order:
    tempering and beats, plus the `x-lambdoma` Explore experiment with a
    size knob. Both are demand tests for the pairs convention, not a new
    complex value shape.
-3. **Gann-style trading exploration (T2 — now next).** The checked `gann.txt`
-   rules are in place; add an interactive seeded trading shelf on Explore
-   (moving-average/trend rule versus random control, range/retracement and
-   position-size knobs) so a strategy can be varied by hand over a seeded
-   walk and saved in a worksheet. No new language syntax; honest comparison
-   against the random control stays the rule.
-4. **Deep-learning fundamentals (C5 after C4).** The Little Learner and d2l
-   chapters 1–4 and 9 are covered by checked files; once the performance
-   foundation lands, widen the real-pixel d2l runs and add the next
-   chapters that `mm`/group pushdown unlock (folding the measured limits
-   into each companion's stated scope). `examples/iris.txt` stays the TLL
-   capstone; exact AD and wider chapters follow measured bottlenecks, not
-   guesses.
+3. **Gann-style trading exploration (T2 — landed 27 December).** The checked
+   `gann.txt` rules now have two seeded Explore experiments:
+   `x-gann-trend` (trend window, start seed, position size) and
+   `x-gann-retrace` (retracement fraction, range window, position size).
+   Each averages over twelve seeded walks and charts the rule against the
+   same-day-count random control as two bars; defaults and alternates run
+   in WebSpec and the lines run in worksheet cells.
+4. **Deep-learning fundamentals (C5 — next target pillar).** The Little
+   Learner and d2l chapters 1–4 and 9 are covered by checked files; once the
+   performance foundation lands, widen the real-pixel d2l runs and add the
+   next chapters that `mm`/group pushdown unlock (folding the measured
+   limits into each companion's stated scope). `examples/iris.txt` stays the
+   TLL capstone; exact AD and wider chapters follow measured bottlenecks,
+   not guesses.
 
 **Supporting / cross-cutting (latest wave landed 27 December):**
 P14 seeded practice variations sits below the target pillars; UI,
@@ -81,12 +82,26 @@ motion/touch controls, view transitions, Impeccable product truth,
 Playwright browser tests and the first project-wide Ponytail audit fix
 wave are now landed supporting infrastructure. Remaining supporting work
 stays incremental: design passes with Impeccable, keeping the browser
-suite in sync, and re-running the audit after C4b/T2. **Parked with
+suite in sync, and re-running the audit after the next pillar. **Parked with
 reasons:** a complex value shape (only if P16/P17 demand survives the
 pairs test), accounts/multi-user (non-goal), new runtime build
 step/dependencies (non-goal), a full generated-practice machine beyond
 P14, new chart kinds, and C5's convolutional/wider-d2l frontier until C4
 measures the gate.
+
+## Latest landed wave: T2 Gann-style trading shelf (27 December)
+
+- **Two seeded strategy experiments on Explore.** `x-gann-trend` (trend
+  window, start seed, position size) and `x-gann-retrace` (retracement
+  fraction, range window, position size) turn the checked `gann.txt`
+  backtest into knobs. Each averages a compounded return over twelve seeded
+  walks and compares the rule with a same-day-count random control on the
+  same walk as a two-bar result; every line stays in the fresh experiment
+  session and runs unchanged in worksheet cells.
+- **Checks.** Every experiment default and the new alternates run in
+  WebSpec; the worksheet bar test checks both shelf lines; `just verify`
+  **502 tests** (3 pending without Fashion-MNIST), 243 conformance, 22
+  example, 17 Euler; `just browser-test` 12 passed.
 
 ## Latest landed wave: C4b group pushdown and mm gradient (27 December)
 
@@ -103,7 +118,7 @@ measures the gate.
   column; row-vector `mm` matrix exact gradients and both-side dual checks
   are in `ExactSpec` (previously the shape errored with `length mm`).
 - **Checks.** Text reads measured at 58–83 ms per million rows in
-  StoreSpec; `just verify` **501 tests** (3 pending without Fashion-MNIST),
+  StoreSpec; `just verify` **502 tests** (3 pending without Fashion-MNIST),
   243 conformance, 22 example, 17 Euler; `just browser-test` 12 passed.
 
 ## Latest landed wave: motion, audit and tooling (27 December)
@@ -134,7 +149,7 @@ interface, confidence and project hygiene around it:
   and `PLAYWRIGHT_BROWSERS_PATH` from nixpkgs' Playwright Chromium
   (`@playwright/test@1.65.2`), with `just browser-test` outside
   `just verify`.
-- **Checks.** `just verify` **501 tests** (3 pending without
+- **Checks.** `just verify` **502 tests** (3 pending without
   Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
   **12 passed**.
 
@@ -830,8 +845,8 @@ green at 470 tests.
 ## How to pick
 
 - **Want my own order after living in the tree:** use **Target stack:
-  priorities (27 December)** at the top — C4a/C4b landed, T2 Gann-style
-  trading exploration next, then C5 deep-learning chapters; the earlier
+  priorities (27 December)** at the top — C4a/C4b and T2 landed, then C5
+  deep-learning chapters; the earlier
   UI/teaching/offline/HUD/focus waves are landed, and the latest
   motion/audit/Impeccable/Playwright wave is recorded above. Supporting
   lane: Impeccable critique/document passes, Playwright upkeep, audit

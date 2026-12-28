@@ -8,7 +8,7 @@ One screen, brought current 27 December 2026. New coworker pickup:
 
 ## Green line
 
-- `just verify` is green: **501 test examples** (3 pending when the optional
+- `just verify` is green: **502 test examples** (3 pending when the optional
   Fashion-MNIST data is absent), **243** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
   under [checking the work](teaching.md#checking-the-work).
@@ -20,9 +20,10 @@ One screen, brought current 27 December 2026. New coworker pickup:
 
 - **The tool surfaces:** `/console` (a bounded result HUD with Focus and
   Compact controls, animated result swaps, and visible Examples, History,
-  Glyphs and Words panels), `/explore` (ten knob experiments with lazy
+  Glyphs and Words panels), `/explore` (twelve knob experiments with lazy
   defaults, touch-sized presets/reset controls and a worksheet, including
-  the Lambdoma and Fourier-linked harmonic experiments),
+  the Gann trend/retracement strategy shelf, the Lambdoma and the
+  Fourier-linked harmonic experiments),
   `/start` (Quick start), `/guide` (17 text-file lessons, 101 frames),
   `/learn` (51 puzzles in 7 chapters), `/books` (13 companion files),
   `/primer`, `/recursion`, `/tables` and `/teach`. The page chassis, shared
@@ -57,11 +58,12 @@ and [the latest wishlist](wishlist.md#latest-wishlist-27-december-after-the-moti
 Current stack: **C4a and C4b performance foundation landed** (`mm`/`reshape`
 784×128×10 ~214 ms → 3–5 ms; grouped queries 114–118 ms → 5–10 ms with
 group-aggregate pushdown and the `MatVec × MatRows` dual shape fixed;
-benchmark recipes in `just bench`); **T2 Gann-style trading exploration** is
-next; **P16 Fourier** and **P17 Kayser** harmonic companions landed (with the
-Lambdoma experiment); **C5 d2l/Little Learner chapters** once the performance
-gate is measured. **P14** seeded practice variations also landed as supporting
-infrastructure. The latest supporting wave — motion/touch controls, view
-transitions, project-audit fixes, Impeccable product truth and Playwright
-browser tests — is landed; supporting next is Impeccable review/document
-passes, Playwright upkeep and an audit re-run after the next pillar.
+benchmark recipes in `just bench`); **T2 Gann-style trading exploration**
+landed as the two seeded rule-vs-random Explore experiments; **P16 Fourier**
+and **P17 Kayser** harmonic companions landed (with the Lambdoma
+experiment); **C5 d2l/Little Learner chapters** are the next target pillar.
+**P14** seeded practice variations also landed as supporting infrastructure.
+The latest supporting wave — motion/touch controls, view transitions,
+project-audit fixes, Impeccable product truth and Playwright browser tests —
+is landed; supporting next is Impeccable review/document passes, Playwright
+upkeep and an audit re-run after the next pillar.

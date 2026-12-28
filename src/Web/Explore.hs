@@ -170,6 +170,24 @@ experiments =
         [ Knob "span" "span" "0.5" "2" "0.1" "1.5" [("1.5", "1.5"), ("2", "2")]
         , Knob "steps" "steps" "4" "24" "2" "12" [("12", "12"), ("24", "24")]
         ]
+    , Experiment
+        "x-gann-trend"
+        "The trend rule, honestly"
+        "Gann's simplest trend rule: be in the market while price is above its moving average. The banked return is compared with the same number of days picked at random on the same seeded walk, averaged over twelve walks from the start seed. Move the window and position size, and change seed, to see the rule is not magic."
+        "sg: {[seed;n] m: (n+1) div 2; r: rand[seed;2*m]; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; n#(((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v))}\nwalk: {[seed;n] 100+sums 0.5+sg[seed;n]}\npick: {[k;n;s] (til n) in k#idesc rand[s;n]}\nprule: {[seed] w: walk[seed;120]; ret: 1_ (w%prev w); pos: 1_ (w>{{window}} mavg w); -1+*/1+(ret-1)*pos*{{size}}}\npctrl: {[seed] w: walk[seed;120]; ret: 1_ (w%prev w); k: sum 1_ (w>{{window}} mavg w); rp: pick[k;count ret;seed+1000]; -1+*/1+(ret-1)*rp*{{size}}}\nsd: {{seed}}+til 12\n(\"rule\";\"random\")!(avg prule'sd;avg pctrl'sd)"
+        [ Knob "seed" "start seed" "1" "30" "1" "1" [("1", "1"), ("10", "10"), ("20", "20")]
+        , Knob "window" "trend window" "3" "30" "1" "10" [("5", "5"), ("10", "10"), ("20", "20")]
+        , Knob "size" "position size" "0.25" "2" "0.25" "1" [("half", "0.5"), ("full", "1"), ("double", "2")]
+        ]
+    , Experiment
+        "x-gann-retrace"
+        "Buying the retracement"
+        "Gann's range: wait until price has pulled back by a fraction of its recent high-low range, then be in the market that day. The random control takes the same number of days from the same seeded walks, averaged over twelve walks from seed 11. Move the retracement, range window and position size and watch the honest bar comparison."
+        "sg: {[seed;n] m: (n+1) div 2; r: rand[seed;2*m]; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; n#(((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v))}\nwalk: {[seed;n] 100+sums 0.5+sg[seed;n]}\npick: {[k;n;s] (til n) in k#idesc rand[s;n]}\nhi: {[w] {{window}} mmax w}\nlo: {[w] {{window}} mmin w}\npos: {[w] w<hi[w]-{{retrace}}*(hi[w]-lo[w])}\nprule: {[seed] w: walk[seed;120]; ret: 1_ (w%prev w); q: 1_ pos[w]; -1+*/1+(ret-1)*q*{{size}}}\npctrl: {[seed] w: walk[seed;120]; ret: 1_ (w%prev w); q: 1_ pos[w]; k: sum q; rp: pick[k;count ret;seed+1000]; -1+*/1+(ret-1)*rp*{{size}}}\nsd: 11+til 12\n(\"rule\";\"random\")!(avg prule'sd;avg pctrl'sd)"
+        [ Knob "retrace" "retracement" "0.1" "0.7" "0.002" "0.382" [("0.382", "0.382"), ("0.5", "0.5"), ("0.618", "0.618")]
+        , Knob "window" "range window" "5" "30" "1" "20" [("10", "10"), ("20", "20"), ("30", "30")]
+        , Knob "size" "position size" "0.25" "2" "0.25" "1" [("half", "0.5"), ("full", "1"), ("double", "2")]
+        ]
     ]
 
 -- | One experiment by its id, for the request that runs its default.
