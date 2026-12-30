@@ -68,6 +68,8 @@ page version path view =
             link_ [rel_ "stylesheet", href_ "/assets/app.css"]
             vendoredScript htmx []
             vendoredScript echarts []
+            script_ [type_ "text/javascript"] (toHtmlRaw mathjaxConfig)
+            vendoredScript mathjax []
             script_ [src_ "/assets/app.js"] ("" :: Text)
             vendoredScript alpine [defer_ ""]
         body_ [class_ "min-h-screen bg-gray-50 text-gray-900", attr "x-data" ""] $ do
@@ -88,6 +90,13 @@ page version path view =
   where
     teacherSuffixFromPath = if "?teacher=1" `T.isSuffixOf` path then "?teacher=1" else ""
     vendoredScript a extra = script_ ([src_ (assetPath a), integrity_ (assetIntegrity a)] <> extra) ("" :: Text)
+    mathjaxConfig :: Text
+    mathjaxConfig =
+        "window.MathJax = {"
+            <> "tex: { inlineMath: [['\\\\(', '\\\\)']], displayMath: [['\\\\[', '\\\\]']], processEscapes: false, packages: { '[+]': ['ams'] } },"
+            <> "svg: { fontCache: 'global', displayAlign: 'center', displayOverflow: 'scroll', linebreaks: { inline: false } },"
+            <> "options: { enableMenu: false, enableSpeech: false, enableBraille: false, a11y: { speech: false, braille: false }, menuOptions: { settings: { enrich: false, speech: false, braille: false, collapsible: false, assistiveMml: false } } }"
+            <> "};"
     navGroup :: Text -> [(Text, Text)] -> Html ()
     navGroup label links =
         div_ [class_ "nav-group"] $ do

@@ -14,6 +14,7 @@ module Web.Assets (
     htmx,
     alpine,
     echarts,
+    mathjax,
     themeCss,
     appCss,
     appJs,
@@ -30,7 +31,7 @@ data Asset = Asset
     , assetBytes :: ByteString
     }
 
-litewind, htmx, alpine, echarts :: Asset
+litewind, htmx, alpine, echarts, mathjax :: Asset
 litewind =
     Asset
         { assetPath = "/assets/vendor/litewind-2.0.1.css"
@@ -58,6 +59,13 @@ echarts =
         , assetVersion = "6.1.0"
         , assetIntegrity = "sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD"
         , assetBytes = $(embedFile "assets/vendor/echarts-6.1.0.min.js")
+        }
+mathjax =
+    Asset
+        { assetPath = "/assets/vendor/mathjax-4.1.3-tex-svg.js"
+        , assetVersion = "4.1.3"
+        , assetIntegrity = "sha384-my9P1jDckpHD+5LZsLQ0gaiCl/RMO32HaqwBtbo/25QIMVr6xXIUCg1jvdSRcvb4"
+        , assetBytes = $(embedFile "assets/vendor/mathjax-4.1.3-tex-svg.js")
         }
 
 -- | Local files, built into the program.

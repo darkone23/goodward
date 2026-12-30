@@ -49,7 +49,7 @@ import Paths_goodward (version)
 import Servant
 import System.Timeout (timeout)
 import Text.Read (readMaybe)
-import Web.Assets (alpine, appCss, appJs, assetBytes, echarts, htmx, litewind, themeCss)
+import Web.Assets (alpine, appCss, appJs, assetBytes, echarts, htmx, litewind, mathjax, themeCss)
 import Web.Companion
 import Web.Explore
 import Web.FormUrlEncoded (Form, lookupMaybe)
@@ -388,6 +388,7 @@ type API =
         :<|> "assets" :> "vendor" :> "htmx-2.0.4.min.js" :> Get '[JS] ByteString
         :<|> "assets" :> "vendor" :> "alpine-3.14.9.min.js" :> Get '[JS] ByteString
         :<|> "assets" :> "vendor" :> "echarts-6.1.0.min.js" :> Get '[JS] ByteString
+        :<|> "assets" :> "vendor" :> "mathjax-4.1.3-tex-svg.js" :> Get '[JS] ByteString
 
 -- | A whole page on a direct visit; only the view when htmx asks.
 viewOr :: Text -> Maybe Text -> Html () -> Html ()
@@ -396,7 +397,7 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> textbook :<|> textbookRun :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> experimentDefault :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> practicePage :<|> practiceCheck :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts)
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> textbook :<|> textbookRun :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> experimentDefault :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> practicePage :<|> practiceCheck :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts) :<|> pure (assetBytes mathjax)
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
@@ -817,7 +818,8 @@ securityHeaders = modifyResponse (mapResponseHeaders (<> extra))
         ]
     csp =
         "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; \
-        \style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; \
+        \style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; \
+        \worker-src 'self' blob:; connect-src 'self'; \
         \frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
 application :: Maybe Text -> App -> Application

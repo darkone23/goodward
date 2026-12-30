@@ -93,10 +93,11 @@ measures the gate.
 
 ## Latest landed wave: explanations, chart tooltips and textbook (29 December)
 
-- **Expression explainer.** Every result now carries a folded phrase-by-
-  phrase explanation and a server-rendered MathML reading with TeX source;
-  phrases carry meanings from the Glossary, evaluator rules, values and
-  source spans, and clicking marks the source. No CDN or new dependency.
+- **Expression explainer.** Every result now carries phrase cards and a
+  vendored offline MathJax TeX→SVG rendering; long statements and nested
+  expressions are formatted into aligned multi-line display blocks with a
+  folded TeX source, and clicking a phrase marks the source. The vendored
+  asset is pinned by SHA-384 with its licence; no CDN or runtime build step.
 - **Chart tooltips.** Line, bar and path tooltips use the chart's own axis
   names and show the index/order beside the value with escaped labels.
 - **The textbook.** `/textbook` arranges all checked console examples into

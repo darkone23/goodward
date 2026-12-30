@@ -37,13 +37,14 @@ test('keeps a living chart, clears stale marks and ignores stale resize listener
 
 test('explains every phrase in place and runs a textbook line in a scratch session', async ({ page }) => {
   await page.fill('#expr', '2*3+4');
+  await expect(page.locator('[data-explain-math] mjx-container svg')).toHaveCount(1);
+  await expect(page.locator('[data-explain-math] svg')).toBeVisible();
   await expect(page.locator('[data-explainer]')).toBeVisible();
   await page.locator('[data-explainer] > summary').click();
   await expect(page.locator('.explain-row')).toHaveCount(5);
   await page.locator('.explain-row').nth(1).click();
   await expect.poll(() => page.locator('.explain-source mark').textContent()).toBe('3+4');
   await expect(page.locator('.explain-row.explain-current')).toContainText('3+4');
-  await expect(page.locator('[data-explain-math] math')).toHaveCount(1);
 
   await page.fill('#expr', '1 2 4');
   await expect(page.locator('#chart canvas')).toBeVisible();
@@ -61,6 +62,7 @@ test('explains every phrase in place and runs a textbook line in a scratch sessi
   await page.locator('[data-textbook-example="0"] button[type=submit]').click();
   await expect(page.locator('#textbook-result-0 [data-gw-result]')).toBeVisible();
   await expect(page.locator('#textbook-result-0 [data-explainer]')).toHaveAttribute('open', '');
+  await expect(page.locator('#textbook-result-0 [data-explain-math] mjx-container svg')).toBeVisible();
   await expect(page.locator('#textbook-result-0')).toContainText('1 2 3 4 5 6 7 8 9 10');
 });
 

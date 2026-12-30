@@ -104,8 +104,10 @@ these are the learner-facing wishes it carries:
 
 ## Latest wishlist (29 December, after the explanation and textbook wave)
 
-Landed: the expression explainer under every result (phrase meanings,
-values, spans, MathML and TeX source, click-to-highlight), chart tooltips
+Landed: the expression explainer under every result (phrase cards with
+meanings, values and spans, vendored offline MathJax TeX→SVG with aligned
+journal-style multi-line layout and folded TeX source, click-to-highlight),
+chart tooltips
 that name their axes and show the index/point order, and `/textbook`, which
 turns the checked console examples into chapters with mathematics and a
 fresh-session *Run & explain*. `just verify` is green at **506 tests** (3

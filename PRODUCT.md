@@ -62,8 +62,8 @@ the reader.
   - **Quoted values are claims.** Every value or example a page shows is
     run and checked by the real evaluator before it ships.
   - **No build step, works offline.** Pages are server-rendered Lucid +
-    htmx + Alpine + ECharts, with browser assets vendored and embedded
-    locally; no CDN or new web dependency.
+    htmx + Alpine + ECharts + vendored MathJax (TeX→SVG), with browser
+    assets vendored and embedded locally; no CDN or network dependency.
   - **Accessible, gentle defaults.** Keyboard and focus paths, print
     styles, reduced-motion support, touch-sized controls and readable
     data-first presentation stay intact.

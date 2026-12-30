@@ -16,8 +16,9 @@ hashes, that no CDN host remains, and that each route serves the exact bytes.
 | `htmx-2.0.4.min.js` | htmx 2.0.4 | 50,917 | `sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+` | https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js | 0BSD (`htmx.LICENSE`) |
 | `alpine-3.14.9.min.js` | Alpine.js 3.14.9 | 44,758 | `sha384-9Ax3MmS9AClxJyd5/zafcXXjxmwFhZCdsT6HJoJjarvCaAkJlk5QDzjLJm+Wdx5F` | https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js | MIT (`alpine.LICENSE`) |
 | `echarts-6.1.0.min.js` | Apache ECharts 6.1.0 | 1,121,883 | `sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD` | https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js | Apache-2.0 (`echarts.LICENSE`, `echarts.NOTICE`) |
+| `mathjax-4.1.3-tex-svg.js` | MathJax 4.1.3 (TeX → SVG) | 1,849,625 | `sha384-my9P1jDckpHD+5LZsLQ0gaiCl/RMO32HaqwBtbo/25QIMVr6xXIUCg1jvdSRcvb4` | https://registry.npmjs.org/mathjax/-/mathjax-4.1.3.tgz (package `tex-svg.js`) | Apache-2.0 (`mathjax.LICENSE`) |
 
-Total embedded size: 2,451,904 bytes (about 2.34 MiB).
+Total embedded size: 4,301,529 bytes (about 4.10 MiB).
 
 ## Moving a pin
 

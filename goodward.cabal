@@ -13,6 +13,8 @@ extra-source-files: assets/theme.css
                     assets/vendor/htmx-2.0.4.min.js
                     assets/vendor/alpine-3.14.9.min.js
                     assets/vendor/echarts-6.1.0.min.js
+                    assets/vendor/mathjax-4.1.3-tex-svg.js
+                    assets/vendor/mathjax.LICENSE
                     assets/vendor/htmx.LICENSE
                     assets/vendor/alpine.LICENSE
                     assets/vendor/echarts.LICENSE

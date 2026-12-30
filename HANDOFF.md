@@ -67,7 +67,7 @@ just browser-test     # Playwright browser tests against a temporary server
 | CLI / sample data | `app/Main.hs`, `src/Array/Sample.hs` | CLI I/O/SQL errors are concise and non-zero; sample schema checks names + types |
 | Check / lesson authoring | `src/Array/Script.hs`, `src/Web/LessonFile.hs`, `src/Web/Companion.hs` | Multiline continuation via `Array.Script.logicalLines`; `=>` splitting is quote-aware |
 | Web server + routes | `src/Web/Server.hs`, `src/Web/Pages.hs` | Console, Learn, practice, Guide, Textbook, Explore, Books, Tables, Teach |
-| Explainer / textbooks | `src/Web/Explain.hs`, `src/Web/Textbook.hs` | Phrase-by-phrase meanings, values, spans, MathML + TeX; worked examples in chapters |
+| Explainer / textbooks | `src/Web/Explain.hs`, `src/Web/Textbook.hs` | Phrase-by-phrase meanings, values, spans, TeX→MathJax SVG; worked examples in chapters |
 | Explore experiments | `src/Web/Explore.hs` | Lazy per-card defaults; presets/reset/touch range knobs; persistent worksheet |
 | Shared UI system | `src/Web/UI.hs`, `assets/theme.css`, `assets/app.css`, `assets/app.js` | `gw-*` components, motion tokens, living-chart swap, scrub/knob controls, view transitions |
 | Result rendering / numeric metadata | `src/Web/Render.hs` | `scrubRow` source-span panel, `data-gw-num`/`data-gw-key` metadata, scoped chart ids |
@@ -99,16 +99,16 @@ Committed history (newest first):
 
 Latest wave (29 December — explanations, chart tooltips, textbook):
 
-- **Expression explainer under every result.** `Web.Explain` renders the
-  last statement as MathML with its TeX source in a folded disclosure,
-  showing the typeset formula in the summary before anything is clicked.
-  It walks the syntax tree right to left into phrase rows with a plain
-  meaning, the evaluator rule when a step fired, its value when known, and
-  a source span; clicking a row highlights the source. MathML is generated
-  on the server, so the offline/no-CDN rule is unchanged; `til` is shown as
-  a range and repeated folds/scans in mathematical form. Chrome tooling is
-  configured through the dev shell's Nix Playwright Chromium
-  (`IMPECCABLE_BROWSER`/`CHROME_PATH`).
+- **Expression explainer under every result.** `Web.Explain` emits TeX and
+  typesets it by default offline with vendored MathJax 4.1.3 `tex-svg.js`
+  (pinned SHA-384, no CDN or external fonts); long statements, lambdas,
+  calls and vectors become aligned multi-line display blocks so complex
+  expressions are readable like journal equations, with TeX source folded
+  inside **Explain this expression**. That disclosure walks the syntax tree
+  right to left into phrase cards with plain meanings, evaluator rules,
+  values, source spans and inline math; clicking a frame highlights the
+  source. Chrome tooling is configured through the dev shell's Nix Playwright
+  Chromium (`IMPECCABLE_BROWSER`/`CHROME_PATH`).
 - **Chart tooltips name the point.** Line/bar/path tooltips now use the
   chart's axis names and show the index/order explicitly (for example
   `index 0 · value 10`), with user text escaped, instead of ECharts' bare

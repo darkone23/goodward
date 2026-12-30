@@ -6,9 +6,10 @@ mathematical reading of the expression.
 
 The syntax tree is walked right to left, in the same order the evaluator
 works, and each phrase is matched to its source span and to the step that
-produced it. The mathematics is rendered to MathML on the server, so it
-works offline with no new web dependency; the TeX source is kept beside
-it for copying.
+produced it. The mathematics is emitted as TeX and typeset in the browser
+by a vendored, offline MathJax SVG renderer; multi-line statements, lambda
+bodies, calls and long expressions become aligned display blocks, and the
+TeX source is kept in a folded disclosure.
 -}
 module Web.Explain (
     explainHtml,
@@ -17,7 +18,7 @@ module Web.Explain (
     sourceTeX,
 ) where
 
-import Array.Parse (parseExpr)
+import Array.Parse (parseExpr, symbolVerbs)
 import Array.Script (statements)
 import Array.Syntax (Expr (..), Query (..), QueryKind (..), Step (..), matchSpans, renderExpr)
 import Array.Types (Adverb (..), Column (..))
@@ -46,6 +47,10 @@ data Math
     | MSub Math Math
     | MSqrt Math
     | MFn Text [Math]
+    | MScript Text Math [Math]
+    | MLog Math Math
+    | MChoose Math Math Math
+    | MList [Math]
     | MApply Math [Math]
     | MParen Math
     | MMatrix [[Math]]
@@ -83,13 +88,14 @@ sourceMathHtml :: Text -> Html ()
 sourceMathHtml src = case sourceTarget src of
     Nothing -> mempty
     Just (_, expr) ->
-        div_ [class_ "explain-math", attr "data-explain-math" ""] $ do
-            term "math" [attr "display" "block"] (mathML (toMath expr))
-            texSource (mathTeX (toMath expr))
+        let tex = displayTeX expr
+         in div_ [class_ "explain-math", attr "data-explain-math" ""] $ do
+                mathDisplay tex
+                texSource tex
 
 -- | The TeX source for the last statement, when it parses.
 sourceTeX :: Text -> Maybe Text
-sourceTeX src = mathTeX . toMath . snd <$> sourceTarget src
+sourceTeX src = displayTeX . snd <$> sourceTarget src
 
 sourceTarget :: Text -> Maybe (Text, Expr)
 sourceTarget src = case reverse (statements src) of
@@ -100,46 +106,46 @@ sourceTarget src = case reverse (statements src) of
 
 explainBlock :: Text -> Expr -> Maybe Value -> [Step] -> Html ()
 explainBlock stmt expr result steps =
-    details_
-        [class_ "mt-3 explainer", attr "data-explainer" ""]
-        $ do
-            summary_ [class_ "explain-summary text-sm text-gray-500 hover:text-gray-900"] $ do
-                span_ [class_ "explain-summary-label"] $
-                    toHtml ("Explain this expression · " <> T.pack (show (length phrases)) <> " " <> plural (length phrases) <> " · ")
-                span_ [class_ "explain-summary-math", attr "data-explain-math" ""] (mathElement (toMath expr))
-            texSource (mathTeX (toMath expr))
-            div_ [class_ "mt-2"] $ do
-                p_ [class_ "text-xs text-gray-500"] "Source"
-                pre_
-                    [ class_ "explain-source mono text-sm bg-muted-50 rounded p-2 mt-1 whitespace-pre-wrap"
-                    , attr "aria-label" "Source expression"
-                    ]
-                    (toHtml stmt)
-            div_ [class_ "result-scroll mt-2"] $
-                table_ [class_ "text-sm explain-table"] $
-                    tbody_ $
-                        forM_ (zip [0 :: Int ..] phrases) $ \(idx, ph) ->
-                            tr_
-                                [ class_ "border-b border-gray-100 explain-row"
-                                , attr "tabindex" "0"
-                                , attr "data-explain-row" (T.pack (show idx))
-                                , attr "data-explain-span" (spanAttr (phrSpan ph))
-                                ]
-                                $ do
-                                    td_ [class_ "pr-2 py-1 text-gray-500 tabular-nums align-top"] (toHtml (show (idx + 1)))
-                                    td_ [class_ "pr-3 py-1 align-top"] $
-                                        code_
-                                            [ class_ "explain-phrase mono text-gray-800"
-                                            , style_ ("padding-left: " <> T.pack (show (phrDepth ph * 10)) <> "px")
-                                            ]
-                                            (toHtml (phrText ph))
-                                    td_ [class_ "pr-3 py-1 text-xs text-gray-600 align-top"] $ do
+    div_ [class_ "explainer-wrap mt-3"] $ do
+        div_ [class_ "explain-math", attr "data-explain-math" ""] $ do
+            mathDisplay (displayTeX expr)
+            texSource (displayTeX expr)
+        details_
+            [class_ "explainer mt-2", attr "data-explainer" ""]
+            $ do
+                summary_ [class_ "explain-summary text-sm text-gray-500 hover:text-gray-900"] $
+                    toHtml ("Explain this expression · " <> T.pack (show (length phrases)) <> " " <> plural (length phrases))
+                div_ [class_ "mt-2"] $ do
+                    p_ [class_ "text-xs text-gray-500"] "Source"
+                    pre_
+                        [ class_ "explain-source mono text-sm bg-muted-50 rounded p-2 mt-1 whitespace-pre-wrap"
+                        , attr "aria-label" "Source expression"
+                        ]
+                        (toHtml stmt)
+                div_ [class_ "explain-list result-scroll mt-2"] $
+                    forM_ (zip [0 :: Int ..] phrases) $ \(idx, ph) ->
+                        div_
+                            [ class_ "explain-row"
+                            , attr "tabindex" "0"
+                            , attr "data-explain-row" (T.pack (show idx))
+                            , attr "data-explain-span" (spanAttr (phrSpan ph))
+                            ]
+                            $ do
+                                div_ [class_ "explain-row-head"] $ do
+                                    span_ [class_ "explain-num text-xs text-gray-500 tabular-nums"] (toHtml (show (idx + 1)))
+                                    code_
+                                        [ class_ "explain-phrase mono text-sm text-gray-800"
+                                        , style_ ("padding-left: " <> T.pack (show (phrDepth ph * 10)) <> "px")
+                                        ]
+                                        (toHtml (phrText ph))
+                                    span_ [class_ "explain-value mono text-xs text-gray-900"] $
+                                        toHtml (fromMaybe "—" (phrValue ph))
+                                div_ [class_ "explain-row-detail"] $ do
+                                    div_ [class_ "explain-meaning text-xs text-gray-600"] $ do
                                         richText (phrMeaning ph)
                                         forM_ (phrRule ph) $ \rule ->
                                             div_ [class_ "text-gray-400 mt-0.5"] (toHtml ("evaluator: " <> rule))
-                                    td_ [class_ "pr-3 py-1 align-top explain-inline-math"] (mathElement (phrMath ph))
-                                    td_ [class_ "py-1 mono text-xs text-gray-900 align-top max-w-xs whitespace-pre-wrap break-words"] $
-                                        toHtml (fromMaybe "—" (phrValue ph))
+                                    div_ [class_ "explain-inline-math"] (mathInline (mathTeX (phrMath ph)))
   where
     phrases = phrasesFor stmt expr result steps
 
@@ -151,6 +157,12 @@ texSource t =
     details_ [class_ "explain-tex mt-2"] $ do
         summary_ [class_ "text-xs text-gray-500"] "TeX source"
         code_ [class_ "mono"] (toHtml t)
+
+mathInline :: Text -> Html ()
+mathInline t = span_ [class_ "mathtex mathtex-inline"] (toHtml ("\\(" <> t <> "\\)"))
+
+mathDisplay :: Text -> Html ()
+mathDisplay t = div_ [class_ "mathtex mathtex-display"] (toHtml ("\\[" <> t <> "\\]"))
 
 spanAttr :: Maybe (Int, Int) -> Text
 spanAttr = \case
@@ -499,16 +511,24 @@ toMath :: Expr -> Math
 toMath = \case
     ELit v -> litMath v
     EVar v -> varMath v
-    EVecLit es -> MParen (MRow (intersperse (MOp ";") (map childMath es)))
+    EVecLit es -> MList (map childMath es)
     EMonad f x -> case (f, x) of
         (EVar "til", _) -> tilMath x
         (EVar "!", _) -> tilMath x
         _ -> monadMath f (toMath x)
-    EDyad x f y -> dyadMath (childMath x) f (childMath y)
+    EDyad x f y -> case f of
+        EVar "xlog" -> MLog (toMath x) (toMath y)
+        EVar "xexp" -> MSup (toMath x) (toMath y)
+        EVar "%" -> MFrac (toMath x) (toMath y)
+        _ -> dyadMath (childMath x) f (childMath y)
     EAdverb a f -> adverbMath a (toMath f)
     ELambda ps b -> MRow [MText "λ", MRow (intersperse (MOp ",") (map varMath ps)), MOp ".", toMath b]
-    ECall f as -> case f of
-        EAdverb adv g -> callAdverbMath adv g as
+    ECall f as -> case (f, as) of
+        (EVar "?", [c, t, e]) -> MChoose (childMath c) (childMath t) (childMath e)
+        (EVar "xlog", [b, x]) -> MLog (toMath b) (toMath x)
+        (EVar "xexp", [b, x]) -> MSup (toMath b) (toMath x)
+        (EVar v, _) | v `notElem` symbolVerbs -> MFn v (map childMath as)
+        (EAdverb adv g, _) -> callAdverbMath adv g as
         _ -> callMath f (map childMath as)
     EAssign n e -> MRow [MVar n, MOp ":=", toMath e]
     ESeq es -> MRow (intersperse (MOp ";") (map toMath es))
@@ -563,7 +583,7 @@ monadVerbMath v x = case v of
     "-" -> MRow [MOp "-", parenArg x]
     "%" -> MFrac (MNum "1") x
     "_" -> MFn "floor" [x]
-    "~" -> MFn "not" [x]
+    "~" -> MRow [MOp "¬", x]
     "sqrt" -> MSqrt x
     "abs" -> MFn "abs" [x]
     "exp" -> MSup (MVar "e") x
@@ -594,7 +614,7 @@ monadVerbMath v x = case v of
     "max" -> MFn "max" [x]
     "neg" -> MRow [MOp "-", parenArg x]
     "floor" -> MFn "floor" [x]
-    "not" -> MFn "not" [x]
+    "not" -> MRow [MOp "¬", x]
     "til" -> MFn "til" [x]
     "count" -> MFn "count" [x]
     "first" -> MFn "first" [x]
@@ -637,7 +657,15 @@ dyadVerbMath v x y = case v of
     "!" -> MFn "dict" [x, y]
     "?" -> MFn "find" [x, y]
     "xexp" -> MSup x y
-    "xlog" -> MFn "xlog" [x, y]
+    "xlog" -> MLog x y
+    "mavg" -> MScript "mavg" x [y]
+    "msum" -> MScript "msum" x [y]
+    "mmax" -> MScript "mmax" x [y]
+    "mmin" -> MScript "mmin" x [y]
+    "wavg" -> MScript "wavg" x [y]
+    "bin" -> MScript "bin" x [y]
+    "xasc" -> MScript "xasc" x [y]
+    "xdesc" -> MScript "xdesc" x [y]
     "div" -> MFn "div" [x, y]
     "mod" -> binMath "mod" x y
     "in" -> binMath "∈" x y
@@ -713,7 +741,7 @@ litMath v = case v of
         | Just ms <- mapM atomMath (colItems c)
         , length ms <= 12
         , not (null ms) ->
-            MParen (MRow (intersperse (MOp ",") ms))
+            MList ms
         | otherwise -> MText (shortText (renderValue v))
     VList xs
         | not (V.null xs)
@@ -723,7 +751,7 @@ litMath v = case v of
         , all ((== length r0) . length) rows ->
             MMatrix rows
         | V.length xs <= 12 ->
-            MParen (MRow (intersperse (MOp ";") (map litMath (V.toList xs))))
+            MList (map litMath (V.toList xs))
         | otherwise -> MText (shortText (renderValue v))
     _ -> MText (shortText (renderValue v))
   where
@@ -739,66 +767,209 @@ litMath v = case v of
 shortText :: Text -> Text
 shortText t = if T.length t > 42 then T.take 39 t <> "…" else t
 
-mathElement :: Math -> Html ()
-mathElement m = term "math" [] (mathML m)
+displayTeX :: Expr -> Text
+displayTeX = layoutTeX 76
 
-mathML :: Math -> Html ()
-mathML = \case
-    MNum t -> term "mn" [] (toHtml t)
-    MVar v
-        | isWord v -> term "mi" [attr "mathvariant" "normal"] (toHtml v)
-        | otherwise -> term "mi" [] (toHtml v)
-    MOp o -> term "mo" (fenceAttrs o) (toHtml o)
-    MText t -> term "mtext" [] (toHtml t)
-    MRow xs -> term "mrow" [] (mapM_ mathML xs)
-    MFrac a b -> term "mfrac" [] (mathML a <> mathML b)
-    MSup a b -> term "msup" [] (mathML a <> mathML b)
-    MSub a b -> term "msub" [] (mathML a <> mathML b)
-    MSqrt a -> term "msqrt" [] (mathML a)
-    MFn name [x]
-        | name == "sum" || name == "prod" ->
-            term "mrow" [] (moText (if name == "sum" then "∑" else "∏") <> mathML (parenArg x))
-    MFn name args ->
-        term "mrow" [] $ do
-            term "mi" [attr "mathvariant" "normal"] (toHtml name)
-            moText "("
-            sequence_ (intersperse (moText ",") (map mathML args))
-            moText ")"
-    MApply f args ->
-        term "mrow" [] $ do
-            mathML f
-            moText "("
-            sequence_ (intersperse (moText ",") (map mathML args))
-            moText ")"
-    MParen a -> term "mrow" [] (moText "(" <> mathML a <> moText ")")
-    MMatrix rows ->
-        term "mtable" [] $
-            sequence_
-                [ term "mtr" [] (sequence_ [term "mtd" [] (mathML x) | x <- row])
-                | row <- rows
+layoutTeX :: Int -> Expr -> Text
+layoutTeX budget e
+    | not (needsLayout budget e) = mathTeX (toMath e)
+    | otherwise = case e of
+        ESeq es -> alignedRows (map statementRow es)
+        ELambda ps b -> lambdaTeX ps b
+        EAssign n x -> varTeX n <> " \\mathrel{:=} " <> layoutTeX (max 24 (budget - 10)) x
+        ECall f as -> callTeX budget f as
+        EVecLit es -> vectorTeX budget es
+        EMonad f x -> monadTeX budget f x
+        EDyad x f y -> case f of
+            EVar "xlog" -> logTeX budget x y
+            EVar "xexp" -> supTeX budget x y
+            EVar v
+                | v `elem` ["mavg", "msum", "mmax", "mmin", "wavg", "bin", "xasc", "xdesc"] ->
+                    fnCallTeX budget ("\\operatorname{" <> v <> "}_{" <> layoutTeX (max 12 (budget - 12)) x <> "}") [y]
+            _ -> dyadTeX budget x f y
+        _ -> mathTeX (toMath e)
+
+needsLayout :: Int -> Expr -> Bool
+needsLayout budget e = T.length (mathTeX (toMath e)) > budget || hasStructure e
+
+hasStructure :: Expr -> Bool
+hasStructure = \case
+    ESeq es -> length es > 1
+    ELambda _ b -> hasStructure b
+    EAssign _ x -> hasStructure x
+    ECall _ as -> any hasStructure as
+    EMonad _ x -> hasStructure x
+    EVecLit es -> any hasStructure es
+    _ -> False
+
+alignedRows :: [Text] -> Text
+alignedRows rows =
+    "\\begin{aligned}\n"
+        <> T.intercalate " \\\\\n" rows
+        <> "\n\\end{aligned}"
+
+statementRow :: Expr -> Text
+statementRow = \case
+    EAssign n x -> "&" <> varTeX n <> " \\mathrel{:=} " <> layoutTeX 36 x
+    e -> "&" <> layoutTeX 36 e
+
+lambdaTeX :: [Text] -> Expr -> Text
+lambdaTeX ps body =
+    let prefix = "\\lambda " <> T.intercalate ",\\," (map varTeX ps) <> ".\\; "
+     in case body of
+            ESeq es -> prefix <> "\\left(\n" <> alignedRows (map statementRow es) <> "\n\\right)"
+            _ -> prefix <> layoutTeX 36 body
+
+varTeX :: Text -> Text
+varTeX v
+    | T.length v <= 2 = texEscape v
+    | otherwise = "\\mathrm{" <> texEscape v <> "}"
+
+callTeX :: Int -> Expr -> [Expr] -> Text
+callTeX budget f as = case (f, as) of
+    (EVar "xlog", [base, x]) -> logTeX budget base x
+    (EVar "xexp", [base, x]) -> supTeX budget base x
+    (EVar "?", [c, t, e]) -> chooseTeX budget c t e
+    (EAdverb adv g, _) -> case as of
+        [how, x]
+            | adv /= Each && unaryLike g ->
+                fnCallTeX budget (if adv == Over then "\\operatorname{repeat}" else "\\operatorname{trail}") [g, how, x]
+        _ ->
+            fnCallTeX
+                budget
+                (case adv of Over -> "\\operatorname{fold}"; Scan -> "\\operatorname{scan}"; Each -> "\\operatorname{map}")
+                (g : as)
+    _ -> fnCallTeX budget (callHeadTeX f) as
+
+callHeadTeX :: Expr -> Text
+callHeadTeX = \case
+    EAdverb adv g -> case adv of
+        Each -> "\\operatorname{map}"
+        Over
+            | unaryLike g -> "\\operatorname{repeat}"
+            | otherwise -> "\\operatorname{fold}"
+        Scan
+            | unaryLike g -> "\\operatorname{trail}"
+            | otherwise -> "\\operatorname{scan}"
+    EVar "?" -> "\\operatorname{choose}"
+    EVar v
+        | v `elem` ["+", "-"] -> opTeX v
+        | v `elem` ["sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "min", "max"] -> fnTeX v
+        | otherwise -> "\\operatorname{" <> texEscape v <> "}"
+    f -> mathTeX (toMath f)
+
+logTeX :: Int -> Expr -> Expr -> Text
+logTeX budget base x =
+    callWithArg
+        ("\\log_{" <> layoutTeX (max 12 (budget - 10)) base <> "}")
+        (layoutTeX (max 24 (budget - 8)) x)
+
+callWithArg :: Text -> Text -> Text
+callWithArg fn arg
+    | isDelimitedTeX arg = fn <> arg
+    | otherwise = fn <> "\\left(" <> arg <> "\\right)"
+
+isDelimitedTeX :: Text -> Bool
+isDelimitedTeX t = any (`T.isPrefixOf` t) ["\\left(", "\\left\\{", "\\left|", "\\left."]
+
+supTeX :: Int -> Expr -> Expr -> Text
+supTeX budget base x =
+    let b = case base of
+            ELit _ -> layoutTeX (max 12 (budget - 8)) base
+            EVar _ -> layoutTeX (max 12 (budget - 8)) base
+            _ -> "\\left(" <> layoutTeX (max 16 (budget - 8)) base <> "\\right)"
+     in b <> "^{" <> layoutTeX (max 24 (budget - 6)) x <> "}"
+
+chooseTeX :: Int -> Expr -> Expr -> Expr -> Text
+chooseTeX _budget c t e =
+    "\\begin{cases} "
+        <> layoutTeX 40 t
+        <> ", & \\text{if } "
+        <> layoutTeX 28 c
+        <> " \\\\ "
+        <> layoutTeX 40 e
+        <> ", & \\text{otherwise} \\end{cases}"
+
+fnCallTeX :: Int -> Text -> [Expr] -> Text
+fnCallTeX budget name args
+    | null args = name
+    | [x] <- args = callWithArg name (layoutTeX (max 20 (budget - 8)) x)
+    | otherwise =
+        name
+            <> "\\left(\n"
+            <> alignedRows (withCommas [layoutTeX (max 20 (budget - 8)) a | a <- args])
+            <> "\n\\right)"
+
+withCommas :: [Text] -> [Text]
+withCommas = go
+  where
+    go [] = []
+    go [x] = ["&" <> x]
+    go (x : xs) = ("&" <> x <> ",") : go xs
+
+vectorTeX :: Int -> [Expr] -> Text
+vectorTeX budget es
+    | T.length flat <= budget && not (any hasStructure es) = flat
+    | otherwise = "\\left(\n" <> alignedRows (withCommas [layoutTeX (max 20 (budget - 6)) e | e <- es]) <> "\n\\right)"
+  where
+    flat = mathTeX (toMath (EVecLit es))
+
+dyadTeX :: Int -> Expr -> Expr -> Expr -> Text
+dyadTeX budget x (EVar "%") y =
+    "\\frac{" <> layoutTeX (max 20 (budget - 10)) x <> "}{" <> layoutTeX (max 20 (budget - 10)) y <> "}"
+dyadTeX budget x f y
+    | not (needsLayout budget (EDyad x f y)) = mathTeX (toMath (EDyad x f y))
+    | otherwise =
+        "\\left(\n"
+            <> alignedRows
+                [ "&" <> layoutTeX (max 20 (budget - 8)) x
+                , "&\\quad " <> verbTeX f <> " " <> layoutTeX (max 20 (budget - 8)) y
                 ]
-    MRange n ->
-        term "mrow" [] $ do
-            fence "{"
-            mathML (MNum "0")
-            moText ","
-            mathML (MNum "1")
-            moText ","
-            moText "…"
-            moText ","
-            mathML n
-            fence "}"
+            <> "\n\\right)"
 
-moText :: Text -> Html ()
-moText t = term "mo" (fenceAttrs t) (toHtml t)
+verbTeX :: Expr -> Text
+verbTeX = \case
+    EVar "+" -> "+"
+    EVar "-" -> "-"
+    EVar "*" -> "\\times"
+    EVar "=" -> "="
+    EVar "<>" -> "\\ne"
+    EVar "<" -> "<"
+    EVar ">" -> ">"
+    EVar "<=" -> "\\le"
+    EVar ">=" -> "\\ge"
+    EVar "~" -> "\\sim"
+    EVar "&" -> "\\mathbin{\\&}"
+    EVar "|" -> "\\mid"
+    EVar "," -> ","
+    EVar v -> "\\operatorname{" <> texEscape v <> "}"
+    f -> callHeadTeX f
 
-fence :: Text -> Html ()
-fence = moText
-
-fenceAttrs :: Text -> [Attributes]
-fenceAttrs o
-    | o `elem` ["(", ")", "[", "]", "{", "}"] = [attr "stretchy" "false"]
-    | otherwise = []
+monadTeX :: Int -> Expr -> Expr -> Text
+monadTeX budget f x = case f of
+    EAdverb a g -> case a of
+        Each -> fnCallTeX budget "\\operatorname{map}" [g, x]
+        Over
+            | unaryLike g -> fnCallTeX budget "\\operatorname{repeat}" [g, x]
+            | otherwise -> fnCallTeX budget "\\operatorname{fold}" [g, x]
+        Scan
+            | unaryLike g -> fnCallTeX budget "\\operatorname{trail}" [g, x]
+            | otherwise -> fnCallTeX budget "\\operatorname{scan}" [g, x]
+    EVar v
+        | v `elem` ["-", "neg"] -> "-" <> layoutTeX (max 16 (budget - 4)) x
+        | v == "sqrt" -> "\\sqrt{" <> layoutTeX (max 20 (budget - 8)) x <> "}"
+        | v == "%" -> "\\frac{1}{" <> layoutTeX (max 20 (budget - 8)) x <> "}"
+        | v == "exp" -> "e^{" <> layoutTeX (max 20 (budget - 4)) x <> "}"
+        | v == "log" -> "\\ln\\left(" <> layoutTeX (max 20 (budget - 8)) x <> "\\right)"
+        | v == "abs" -> "\\left|" <> layoutTeX (max 20 (budget - 8)) x <> "\\right|"
+        | v == "floor" || v == "_" -> "\\lfloor " <> layoutTeX (max 20 (budget - 8)) x <> " \\rfloor"
+        | v == "~" || v == "not" -> "\\neg\\left(" <> layoutTeX (max 20 (budget - 8)) x <> "\\right)"
+        | v == "!" || v == "til" -> mathTeX (tilMath x)
+        | v == "sum" -> fnCallTeX budget "\\sum" [x]
+        | v `elem` ["sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "min", "max"] ->
+            fnCallTeX budget (fnTeX v) [x]
+        | otherwise -> fnCallTeX budget ("\\operatorname{" <> texEscape v <> "}") [x]
+    _ -> fnCallTeX budget ("\\operatorname{" <> texEscape (renderExpr f) <> "}") [x]
 
 isWord :: Text -> Bool
 isWord t = T.length t > 1 && T.all (\c -> isAlphaNum c || c == '_') t
@@ -813,7 +984,7 @@ mathTeX = \case
     MText t -> if t == "λ" then "\\lambda" else "\\text{" <> texEscape t <> "}"
     MRow xs -> T.intercalate " " (map mathTeX xs)
     MFrac a b -> "\\frac{" <> mathTeX a <> "}{" <> mathTeX b <> "}"
-    MSup a b -> "{" <> mathTeX a <> "}^{" <> mathTeX b <> "}"
+    MSup a b -> supBaseTeX a <> "^{" <> mathTeX b <> "}"
     MSub a b -> "{" <> mathTeX a <> "}_{" <> mathTeX b <> "}"
     MSqrt a -> "\\sqrt{" <> mathTeX a <> "}"
     MFn name args
@@ -821,11 +992,16 @@ mathTeX = \case
         | name == "prod", [x] <- args -> "\\prod " <> texArg x
         | name == "floor", [x] <- args -> "\\lfloor " <> mathTeX x <> " \\rfloor"
         | name == "abs", [x] <- args -> "\\left|" <> mathTeX x <> "\\right|"
-        | otherwise ->
-            let fn = fnTeX name
-             in fn <> "\\left(" <> T.intercalate ", " (map mathTeX args) <> "\\right)"
-    MApply f args ->
-        mathTeX f <> "\\left(" <> T.intercalate ", " (map mathTeX args) <> "\\right)"
+        | otherwise -> fnTeXApp (fnTeX name) args
+    MScript name sub args ->
+        fnTeXApp ("\\operatorname{" <> texEscape name <> "}_{" <> mathTeX sub <> "}") args
+    MLog base arg ->
+        "\\log_{" <> mathTeX (unwrapParen base) <> "}\\left(" <> mathTeX (unwrapParen arg) <> "\\right)"
+    MChoose c t e ->
+        "\\begin{cases} " <> mathTeX t <> ", & \\text{if } " <> mathTeX c <> " \\\\ " <> mathTeX e <> ", & \\text{otherwise} \\end{cases}"
+    MList xs ->
+        "\\left(" <> T.intercalate ",\\; " (map mathTeX xs) <> "\\right)"
+    MApply f args -> fnTeXApp (mathTeX f) args
     MParen a -> "(" <> mathTeX a <> ")"
     MMatrix rows ->
         "\\begin{pmatrix} "
@@ -842,17 +1018,46 @@ opTeX = \case
     "∈" -> "\\in"
     "∼" -> "\\sim"
     "λ" -> "\\lambda"
+    "¬" -> "\\neg"
     "mod" -> "\\bmod"
     ":" -> ":"
-    ":=" -> ":="
+    ":=" -> "\\mathrel{:=}"
     "." -> "."
-    "," -> ","
-    ";" -> ";"
+    "," -> ",\\;"
+    ";" -> ";\\;"
     o -> o
 
 texArg :: Math -> Text
 texArg m@(MRow _) = "\\left(" <> mathTeX m <> "\\right)"
 texArg m = mathTeX m
+
+isDelimited :: Math -> Bool
+isDelimited = \case
+    MParen _ -> True
+    MList _ -> True
+    MRange _ -> True
+    MMatrix _ -> True
+    _ -> False
+
+unwrapParen :: Math -> Math
+unwrapParen (MParen x) = x
+unwrapParen m = m
+
+fnTeXApp :: Text -> [Math] -> Text
+fnTeXApp fn args = case args of
+    [a] | isDelimited a -> fn <> mathTeX a
+    _ -> fn <> "\\left(" <> T.intercalate ", " (map mathTeX args) <> "\\right)"
+
+supBaseTeX :: Math -> Text
+supBaseTeX a = case a of
+    MNum _ -> mathTeX a
+    MVar _ -> mathTeX a
+    MApply _ _ -> mathTeX a
+    MParen _ -> mathTeX a
+    MList _ -> mathTeX a
+    MRange _ -> mathTeX a
+    MMatrix _ -> mathTeX a
+    _ -> "\\left(" <> mathTeX a <> "\\right)"
 
 fnTeX :: Text -> Text
 fnTeX = \case
@@ -865,7 +1070,13 @@ fnTeX = \case
     "arcsin" -> "\\arcsin"
     "arccos" -> "\\arccos"
     "arctan" -> "\\arctan"
+    "asin" -> "\\arcsin"
+    "acos" -> "\\arccos"
+    "atan" -> "\\arctan"
     "ln" -> "\\ln"
+    "exp" -> "\\exp"
+    "min" -> "\\min"
+    "max" -> "\\max"
     "floor" -> "\\lfloor"
     "abs" -> "\\left|"
     name -> "\\operatorname{" <> texEscape name <> "}"

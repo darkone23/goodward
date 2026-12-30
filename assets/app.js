@@ -11,6 +11,7 @@ document.addEventListener('alpine:init', () => {
 document.addEventListener('DOMContentLoaded', () => {
   syncNav();
   initControls(document);
+  renderMath(document);
   document.body.addEventListener('htmx:beforeTransition', (e) => {
     const target = e.detail && e.detail.target;
     const declared = e.target && e.target.getAttribute ? e.target.getAttribute('hx-target') : null;
@@ -21,11 +22,13 @@ document.addEventListener('DOMContentLoaded', () => {
     syncNav();
     initControls(document);
     syncFocusState();
+    renderMath(document);
   });
   document.body.addEventListener('htmx:historyRestore', () => {
     syncNav();
     initControls(document);
     syncFocusState();
+    renderMath(document);
   });
   document.body.addEventListener('htmx:beforeRequest', (e) => {
     const detail = e.detail || {};
@@ -58,10 +61,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (panel && panel.classList && panel.classList.contains('textbook-result')) {
       panel.querySelectorAll('details.explainer').forEach((d) => { d.open = true; });
     }
-    if (!panel || !panel._gwSwapState) return;
+    if (!panel || !panel._gwSwapState) {
+      if (panel) renderMath(panel);
+      return;
+    }
     restoreResultState(panel, panel._gwSwapState, true);
     delete panel._gwSwapState;
     initControls(panel);
+    renderMath(panel);
   });
   document.body.addEventListener('htmx:configRequest', (e) => {
     if (e.detail && e.detail.path === '/explore/cell') {
@@ -69,6 +76,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+function renderMath(root) {
+  if (!window.MathJax || typeof MathJax.typesetPromise !== 'function') return;
+  const run = () => {
+    const targets = root && root.nodeType === 1 ? [root] : null;
+    const job = targets ? MathJax.typesetPromise(targets) : MathJax.typesetPromise();
+    if (job && typeof job.catch === 'function') job.catch(() => {});
+  };
+  if (MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(run);
+  else run();
+}
+
 function syncNav() {
   const path = window.location.pathname;
   if (window.Alpine && Alpine.store('nav')) Alpine.store('nav').activePath = path;
@@ -623,6 +641,7 @@ function swapResult(panel, text, animate) {
   animateNumericChanges(panel, state.numbers, animate);
   enterResult(panel, animate);
   initControls(panel);
+  renderMath(panel);
 }
 
 // ---- Explore knobs: named controls, coalesced requests and animation ------

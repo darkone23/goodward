@@ -483,18 +483,28 @@ program seen as it runs, so each step carries more than a value:
 **The explainer and the textbook.** Every result carries a folded
 `Explain this expression` panel (`Web.Explain`), alongside the steps:
 
-- **Mathematics, offline.** The last statement's syntax tree is rendered to
-  MathML on the server, with the TeX source available in a folded copyable
-  source disclosure. There is no KaTeX, MathJax, CDN or new web dependency;
-  the offline rule still holds. Nested expressions are parenthesised in
-  both forms so the right-to-left grouping is unmistakable; `til n` renders
-  as the range `{0, 1, …, n-1}`, repeated folds/scans as `f^n(x)` or a
-  named trail, and operators are ordinary mathematical symbols.
-- **Visible math, folded detail.** The result's `Explain this expression`
-  summary carries the rendered mathematics inline, so the formula is
-  visible before anything is clicked; the disclosure opens the phrase
-  table, source and TeX source. This keeps the scrub row close to the
-  result in the HUD while making the math lead.
+- **Mathematics, offline.** The syntax tree is emitted as TeX and typeset
+  in the browser by the vendored MathJax 4.1.3 `tex-svg` bundle (Apache-2.0,
+  `assets/vendor/mathjax-4.1.3-tex-svg.js`, SHA-384 pinned): SVG output
+  with no external fonts, no CDN and no network access. CSP allows the
+  renderer's `data:` font fallback and blob worker locally; the script is
+  re-typeset after every htmx/result swap. The folded `TeX source`
+  disclosure keeps the raw source inspectable.
+- **Journal-style layout.** Server-side TeX formatting turns multi-line
+  statements, lambda bodies, call arguments, vectors and long binary
+  expressions into `aligned` display blocks with commas and assignment
+  alignment, rather than one unbroken line. Nested expressions are
+  parenthesised so right-to-left grouping is unmistakable; `til n` renders
+  as the range `{0, 1, …, n-1}`, `x xlog y` as `\log_x(y)`, `x xexp y` as
+  `x^y`, conditional choice as `cases`, window verbs with subscripts, and
+  operators are ordinary mathematical symbols (`\times`, `\bmod`, `\in`,
+  `\le`, `\operatorname{...}` for non-standard words). Long formulas scroll
+  rather than clip; the TeX is stable across page swaps.
+- **Visible math by default.** The aligned mathematics block sits under
+  the result and is always visible, before anything is clicked; the
+  `Explain this expression` disclosure opens the phrase cards, source line
+  and TeX source. Phrase rows are a stacked list (phrase and value on top,
+  meaning and inline math below) rather than a cramped five-column table.
 - **Every phrase.** The tree is walked in evaluation order (right to left)
   and each expression phrase gets a plain-language meaning, the evaluator's
   rule when a step fired for it, its value when known, its depth, and its

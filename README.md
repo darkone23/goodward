@@ -299,10 +299,12 @@ newlines are whitespace inside an expression, and a script statement,
 check-file line or lesson expression field (`open:`, `want:`, `answer:`)
 continues across lines while its parentheses, brackets or braces are open
 (or when the next line is indented).
-Under each result, **Explain this expression** shows the line typeset as
-mathematics (native MathML rendered offline, with TeX source in a folded
-disclosure) right in the summary, and opening it lists every phrase with
-what it does, its value when one was computed, and its source span;
+Under each result, the line is typeset by default as mathematics
+(vendored MathJax TeX→SVG, offline, with long statements laid out in
+aligned multi-line display blocks, standard notation such as `\log_b x`,
+`x^y`, `cases` and `\operatorname{...}`, and TeX source in a folded
+disclosure); **Explain this expression** opens the phrase cards, each with what the
+phrase does, its value when one was computed, and its source span;
 clicking a phrase marks the matching part of the source. **Steps**
 lists every application the expression made, right to left, with its value
 and the rule that fired; clicking a step marks the matching part of the

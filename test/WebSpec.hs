@@ -28,7 +28,7 @@ import Network.HTTP.Types (methodGet, methodPost)
 import Network.Wai (Application)
 import Test.Hspec
 import Test.Hspec.Wai
-import Web.Assets (Asset (..), alpine, echarts, htmx, litewind)
+import Web.Assets (Asset (..), alpine, echarts, htmx, litewind, mathjax)
 import Web.Coach (Advice (..), coach)
 import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionHref, companionSectionFor, parseCompanionFile)
 import Web.Explain (phraseCount, sourceTeX)
@@ -254,12 +254,14 @@ spec = do
                 , "/assets/vendor/htmx-2.0.4.min.js"
                 , "/assets/vendor/alpine-3.14.9.min.js"
                 , "/assets/vendor/echarts-6.1.0.min.js"
+                , "/assets/vendor/mathjax-4.1.3-tex-svg.js"
                 , "integrity=\"sha384-vp/idfxhSZ9KDmnggIse3TSdm5J+HyE56Bwe2AG0+v1E4c/gdtZYXBHKxSJwMLha\""
                 , "integrity=\"sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+\""
                 , "integrity=\"sha384-9Ax3MmS9AClxJyd5/zafcXXjxmwFhZCdsT6HJoJjarvCaAkJlk5QDzjLJm+Wdx5F\""
                 , "integrity=\"sha384-C2iskrW/uPW46KzOjrvJIQo4YkV8lkD+QS0CrDN18IIPIpT/g2USu8bTP3nvmIAD\""
+                , "integrity=\"sha384-my9P1jDckpHD+5LZsLQ0gaiCl/RMO32HaqwBtbo/25QIMVr6xXIUCg1jvdSRcvb4\""
                 ]
-            liftIO (T.count "integrity=\"sha384-" (bodyOf r) `shouldBe` 4)
+            liftIO (T.count "integrity=\"sha384-" (bodyOf r) `shouldBe` 5)
             mapM_ (`lacks` r) ["cdn.jsdelivr.net", "cdn.html-first.com", "https://cdn.", "crossorigin="]
 
         it "serves only the view when htmx asks" $ getHx "/console" >>= lacks "<html"
@@ -277,6 +279,8 @@ spec = do
                 let csp = TE.decodeUtf8 (fromMaybe "" (lookup "Content-Security-Policy" (simpleHeaders r)))
                 csp `shouldSatisfy` (not . T.isInfixOf "cdn.")
                 csp `shouldSatisfy` T.isInfixOf "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+                csp `shouldSatisfy` T.isInfixOf "font-src 'self' data:"
+                csp `shouldSatisfy` T.isInfixOf "worker-src 'self' blob:"
 
         it "serves its own assets" $ do
             get "/assets/app.js" `shouldRespondWith` 200
@@ -289,6 +293,7 @@ spec = do
                   , (htmx, 50917, "text/javascript", "htmx")
                   , (alpine, 44758, "text/javascript", "Alpine")
                   , (echarts, 1121883, "text/javascript", "Apache")
+                  , (mathjax, 1849625, "text/javascript", "MathJax")
                   ] ::
                     [(Asset, Int, String, Text)]
                 )
@@ -572,36 +577,41 @@ spec = do
                 (`has` r)
                 [ "data-explainer"
                 , "Explain this expression"
-                , "<math>"
-                , "explain-summary-math"
-                , "stretchy=\"false\""
+                , "mathtex-display"
+                , "explainer-wrap"
                 , "explain-row"
                 , "data-explain-span=\"[0,5]\""
                 , "data-explain-span=\"[2,5]\""
                 , "multiply. The right side is worked out first"
                 , ">14<"
                 , ">7<"
-                , "2 \\times (3 + 4)"
+                , "\\[2 \\times (3 + 4)\\]"
                 , "evaluator: dyad * on two atoms, right side first"
                 ]
             -- a single value still has mathematics and a phrase
             scalar <- eval' "5"
-            mapM_ (`has` scalar) ["data-explainer", "<mn>5</mn>", "The whole number 5"]
+            mapM_ (`has` scalar) ["data-explainer", "\\[5\\]", "The whole number 5"]
             -- the repeat example reads as repetition, not as a mystery call
             rep <- eval' "{x*2}\\[5;1]"
-            mapM_ (`has` rep) ["Repeat", "5 times", "starting from", "<math>", "trail", "1 2 4 8 16 32"]
+            mapM_ (`has` rep) ["Repeat", "5 times", "starting from", "mathtex", "\\operatorname{trail}", "1 2 4 8 16 32"]
             -- til is the mathematical range, not an opaque function call
             til <- eval' "1+til 10"
-            mapM_ (`has` til) ["<mo stretchy=\"false\">{</mo>", "\\ldots", "explain-tex", ">TeX source<"]
-            -- MathML is generated offline; the source never needs a CDN
+            mapM_ (`has` til) ["\\left\\{0, 1, \\ldots, 9\\right\\}", "explain-tex", ">TeX source<"]
+            -- MathJax is vendored offline; the source never needs a CDN
             css <- get "/assets/app.css"
-            has ".explain-math math" css
+            mapM_ (`has` css) [".mathtex-display", ".explain-list", ".explain-row-detail"]
             js <- get "/assets/app.js"
-            mapM_ (`has` js) ["highlightSourceSpan", "chooseExplain", "dataset.explainSpan", ".explain-row"]
+            mapM_ (`has` js) ["highlightSourceSpan", "chooseExplain", "dataset.explainSpan", ".explain-row", "MathJax.typesetPromise"]
             -- the explainer's pure helpers agree with the rendered page
             liftIO $ do
                 phraseCount "2*3+4" `shouldBe` 5
                 sourceTeX "2*3+4" `shouldBe` Just "2 \\times (3 + 4)"
+                sourceTeX "1+til 10" `shouldBe` Just "1 + \\left\\{0, 1, \\ldots, 9\\right\\}"
+                sourceTeX "2 xlog 8" `shouldBe` Just "\\log_{2}\\left(8\\right)"
+                sourceTeX "2 xexp 10" `shouldBe` Just "2^{10}"
+                sourceTeX "?[3<5;10;20]" `shouldBe` Just "\\begin{cases} 10, & \\text{if } (3 < 5) \\\\ 20, & \\text{otherwise} \\end{cases}"
+                sourceTeX "3 mavg 10 20 30" `shouldBe` Just "\\operatorname{mavg}_{3}\\left(10,\\; 20,\\; 30\\right)"
+                fmap (T.isInfixOf "\\begin{aligned}") (sourceTeX "a: 1; a+1") `shouldBe` Just True
                 sourceTeX "2 +* " `shouldBe` Nothing
 
         it "runs a textbook page of worked examples, with mathematics and fresh-session explanations" $ do
@@ -612,7 +622,8 @@ spec = do
                 , "Examples, explained"
                 , "data-textbook-example=\"0\""
                 , "hx-post=\"/textbook/run\""
-                , "<math display=\"block\">"
+                , "mathtex-display"
+                , "\\left\\{0, 1, \\ldots, 9\\right\\}"
                 , "chapter-0"
                 , "The books"
                 , "Harmony"

@@ -21,10 +21,12 @@ One screen, brought current 29 December 2026. New coworker pickup:
 
 - **The tool surfaces:** `/console` (a bounded result HUD with Focus and
   Compact controls, animated result swaps, visible Examples, History,
-  Glyphs and Words panels, and under each result an **Explain this
-  expression** summary carrying MathML with its TeX source, phrase
-  meanings, values and source spans on expansion; chart tooltips name axes
-  and show the point's index),
+  Glyphs and Words panels; under each result the mathematics block is
+  visible by default with vendored MathJax TeX→SVG, aligned multi-line
+  layout and standard notation (`\log`, powers, `cases`, operators), and
+  **Explain this expression** opens TeX source and phrase cards
+  with meanings, values and source spans; chart tooltips name axes and show
+  the point's index),
   `/textbook` (every console example in chapters, with mathematics and a
   scratch-session *Run & explain*),
   `/explore` (twelve knob experiments with lazy defaults, touch-sized
@@ -70,8 +72,9 @@ landed as the two seeded rule-vs-random Explore experiments; **P16 Fourier**
 and **P17 Kayser** harmonic companions landed (with the Lambdoma
 experiment); **C5 d2l/Little Learner chapters** are the next target pillar.
 **P14** seeded practice variations also landed as supporting infrastructure.
-The latest supporting wave — expression explainer with MathML/TeX,
-chart tooltip names and indices, `/textbook`, plus the earlier motion/touch
+The latest supporting wave — expression explainer with vendored MathJax
+TeX→SVG, aligned journal-style layout, chart tooltip names and indices,
+`/textbook`, plus the earlier motion/touch
 controls, view transitions, project-audit fixes, Impeccable product truth
 and Playwright browser tests — is landed; supporting next is Impeccable
 review/document passes, Playwright upkeep and an audit re-run after the next
