@@ -83,6 +83,15 @@ star, and `turtle 200#89` draws the spiral that made a generation of
 children look at geometry differently. The path appears in the order it
 was walked.
 
+**Every phrase, and the mathematics.** Under every result, **Explain this
+expression** shows the line typeset as MathML (with TeX source beside it)
+and walks the syntax tree right to left into phrase rows: what the phrase
+does, the evaluator's rule when it fired, the value when known, and the
+span in the source; clicking a phrase marks the source. The **Textbook**
+page (`/textbook`) lays every console example out in chapters with its
+mathematics and a *Run & explain* button that evaluates in a fresh session
+and opens the explanation beside the chart.
+
 **The steps play and explain themselves.** Under a result with more than
 one step, the Steps panel shows the source line and every application in
 the order it happened, right to left. Each row names the rule that fired

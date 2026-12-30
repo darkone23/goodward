@@ -37,6 +37,7 @@ import Lucid.Base (makeAttributes)
 import Numeric (showEFloat, showFFloat)
 import Text.Read (readMaybe)
 import Web.Coach (Advice (..), coach)
+import Web.Explain (explainHtml)
 
 -- | An HTML attribute, the way the pages write them.
 attr :: Text -> Text -> Attributes
@@ -126,11 +127,11 @@ chartAria c =
 {- | A finished evaluation: the value, a chart when it suits one, and how
 long it took.
 -}
-renderResult :: Value -> Double -> [Step] -> Html ()
+renderResult :: Text -> Value -> Double -> [Step] -> Html ()
 renderResult = renderResultScoped ""
 
 -- | The same, and also the quiet teaching notes the evaluation left.
-renderResultWithNotes :: Value -> Double -> [Step] -> [Text] -> Html ()
+renderResultWithNotes :: Text -> Value -> Double -> [Step] -> [Text] -> Html ()
 renderResultWithNotes = renderResultScopedWithNotes ""
 
 {- | The same, in a scope: every element id the fragment carries is
@@ -138,11 +139,11 @@ suffixed, so a page can hold several results — a worksheet's cells, the
 experiments' cards — each with its own chart and its own steps that play.
 The empty scope is the console's own.
 -}
-renderResultScoped :: Text -> Value -> Double -> [Step] -> Html ()
-renderResultScoped scope v ms steps = renderResultScopedWithNotes scope v ms steps []
+renderResultScoped :: Text -> Text -> Value -> Double -> [Step] -> Html ()
+renderResultScoped scope src v ms steps = renderResultScopedWithNotes scope src v ms steps []
 
-renderResultScopedWithNotes :: Text -> Value -> Double -> [Step] -> [Text] -> Html ()
-renderResultScopedWithNotes scope v ms steps notes =
+renderResultScopedWithNotes :: Text -> Text -> Value -> Double -> [Step] -> [Text] -> Html ()
+renderResultScopedWithNotes scope src v ms steps notes =
     div_ ([class_ "bg-white rounded-lg shadow p-4", attr "data-scope" scope, attr "data-gw-result" ""] <> [id_ ("result" <> scope) | not (T.null scope)]) $ do
         let chart = chartFor v
         -- The picture leads when a value has one: the data sits below it
@@ -163,6 +164,7 @@ renderResultScopedWithNotes scope v ms steps notes =
         p_ [class_ "text-xs text-gray-500 mt-3"] (toHtml (shapeLine v <> " · " <> T.pack (show (round ms :: Int)) <> " ms"))
         forM_ notes $ \n ->
             div_ [class_ "coach-note mt-3 border-t border-gray-100 pt-3 text-sm text-gray-700"] (p_ (codeSpans n))
+        explainHtml src (Just v) steps
         stepsHtml scope steps
 
 {- | An element id inside a scope: @chart@ and scope @c3@ give

@@ -31,6 +31,7 @@ import Test.Hspec.Wai
 import Web.Assets (Asset (..), alpine, echarts, htmx, litewind)
 import Web.Coach (Advice (..), coach)
 import Web.Companion (CompanionCell (..), CompanionFile (..), CompanionItem (..), CompanionSection (..), companionDocs, companionHref, companionSectionFor, parseCompanionFile)
+import Web.Explain (phraseCount, sourceTeX)
 import Web.Explore (Experiment (..), experiments, fillKnobs, fillWith, findExperiment, loadSheetCells, loadSheetSummaries)
 import Web.Glossary (WordEntry (..), adverbs, glossary, queryWords)
 import Web.Guide (Frame (..), Lesson (..), lessons, loadGuideProgress)
@@ -565,6 +566,72 @@ spec = do
             css <- get "/assets/app.css"
             has ".step-mark" css
 
+        it "explains every phrase with its meaning, value, source span and mathematics" $ do
+            r <- eval' "2*3+4"
+            mapM_
+                (`has` r)
+                [ "data-explainer"
+                , "Explain this expression"
+                , "<math>"
+                , "explain-summary-math"
+                , "stretchy=\"false\""
+                , "explain-row"
+                , "data-explain-span=\"[0,5]\""
+                , "data-explain-span=\"[2,5]\""
+                , "multiply. The right side is worked out first"
+                , ">14<"
+                , ">7<"
+                , "2 \\times (3 + 4)"
+                , "evaluator: dyad * on two atoms, right side first"
+                ]
+            -- a single value still has mathematics and a phrase
+            scalar <- eval' "5"
+            mapM_ (`has` scalar) ["data-explainer", "<mn>5</mn>", "The whole number 5"]
+            -- the repeat example reads as repetition, not as a mystery call
+            rep <- eval' "{x*2}\\[5;1]"
+            mapM_ (`has` rep) ["Repeat", "5 times", "starting from", "<math>", "trail", "1 2 4 8 16 32"]
+            -- til is the mathematical range, not an opaque function call
+            til <- eval' "1+til 10"
+            mapM_ (`has` til) ["<mo stretchy=\"false\">{</mo>", "\\ldots", "explain-tex", ">TeX source<"]
+            -- MathML is generated offline; the source never needs a CDN
+            css <- get "/assets/app.css"
+            has ".explain-math math" css
+            js <- get "/assets/app.js"
+            mapM_ (`has` js) ["highlightSourceSpan", "chooseExplain", "dataset.explainSpan", ".explain-row"]
+            -- the explainer's pure helpers agree with the rendered page
+            liftIO $ do
+                phraseCount "2*3+4" `shouldBe` 5
+                sourceTeX "2*3+4" `shouldBe` Just "2 \\times (3 + 4)"
+                sourceTeX "2 +* " `shouldBe` Nothing
+
+        it "runs a textbook page of worked examples, with mathematics and fresh-session explanations" $ do
+            page <- getHx "/textbook"
+            mapM_
+                (`has` page)
+                [ "class=\"textbook-page\""
+                , "Examples, explained"
+                , "data-textbook-example=\"0\""
+                , "hx-post=\"/textbook/run\""
+                , "<math display=\"block\">"
+                , "chapter-0"
+                , "The books"
+                , "Harmony"
+                ]
+            get "/textbook" >>= has "<html"
+            nav <- get "/console"
+            has "href=\"/textbook\"" nav
+            -- a textbook line runs in a scratch session, keeping its scope
+            _ <- eval' "keepme: 4321"
+            result <- postForm "/textbook/run" [("expr", "{x*2}\\[5;1]"), ("scope", "tb-0")]
+            mapM_ (`has` result) ["id=\"resulttb-0\"", "data-explainer", "Repeat", "1 2 4 8 16 32", "chart-tb-0"]
+            eval' "keepme" >>= has "4321"
+            -- a wrong scope is reduced to a plain word, never arbitrary markup
+            scoped <- postForm "/textbook/run" [("expr", "1+1"), ("scope", "tb <script>")]
+            has "id=\"resulttbscript\"" scoped
+            -- blank input answers nothing
+            blank <- postForm "/textbook/run" [("expr", "   ")]
+            liftIO (bodyOf blank `shouldBe` "")
+
         it "draws a value the way it was asked to be looked at" $ do
             eval' "grid ((1 2);(3 4))" >>= has "\"kind\":\"heat\""
             eval' "waves ((1 2 3);(3 2 1))" >>= has "\"kind\":\"waves\""
@@ -684,6 +751,9 @@ spec = do
                 , "visualMap: { show: true"
                 , "axisLabel: axisText"
                 , "type: 'dashed'"
+                , "spec.xName || 'index'"
+                , "spec.yName || 'value'"
+                , "point ' + p.dataIndex"
                 ]
             lacks "'row ' + (p.value[1] + 1)" js
 

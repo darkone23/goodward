@@ -1,7 +1,7 @@
 # Goodward — coworker pickup handoff
 
-Written 27 December 2026; updated after the motion/controls, project-audit,
-Impeccable and Playwright wave. Start here if you are picking the project up.
+Written 27 December 2026; updated 29 December after the explanation,
+chart-tooltip and textbook wave. Start here if you are picking the project up.
 
 ## What this is
 
@@ -15,9 +15,9 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **504 tests**, 0 failures (3 pending
+The tree is green: `just verify` is **506 tests**, 0 failures (3 pending
 Fashion-MNIST tests without the optional data), 243 conformance checks, 22
-example checks, 17 Euler checks; `just browser-test` adds **10 headless
+example checks, 17 Euler checks; `just browser-test` adds **13 headless
 Playwright browser tests**. The one-screen state of what exists is
 [`docs/state.md`](docs/state.md); the detailed history and learnables are
 [`docs/handoff.md`](docs/handoff.md); the prioritized forward view is
@@ -38,11 +38,11 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **504 tests**, 0 failures, 3
+- `just verify` is the core health command: **506 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
   imported), **243** conformance checks, **22** example checks, **17** Euler
   checks.
-- `just browser-test` runs the **12** Playwright tests in `test/browser/`
+- `just browser-test` runs the **13** Playwright tests in `test/browser/`
   against a dedicated temporary server/database (port 8092 by default), so
   it does not touch `data/goodward.duckdb`. Inside devenv,
   `PLAYWRIGHT_BROWSERS_PATH` points at nixpkgs'
@@ -66,7 +66,8 @@ just browser-test     # Playwright browser tests against a temporary server
 | Query planner + DuckDB store | `src/Array/Query.hs`, `src/Array/Store/*` | Store scans/pushes where clauses; grouping currently runs in Haskell |
 | CLI / sample data | `app/Main.hs`, `src/Array/Sample.hs` | CLI I/O/SQL errors are concise and non-zero; sample schema checks names + types |
 | Check / lesson authoring | `src/Array/Script.hs`, `src/Web/LessonFile.hs`, `src/Web/Companion.hs` | Multiline continuation via `Array.Script.logicalLines`; `=>` splitting is quote-aware |
-| Web server + routes | `src/Web/Server.hs`, `src/Web/Pages.hs` | Console, Learn, practice, Guide, Explore, Books, Tables, Teach |
+| Web server + routes | `src/Web/Server.hs`, `src/Web/Pages.hs` | Console, Learn, practice, Guide, Textbook, Explore, Books, Tables, Teach |
+| Explainer / textbooks | `src/Web/Explain.hs`, `src/Web/Textbook.hs` | Phrase-by-phrase meanings, values, spans, MathML + TeX; worked examples in chapters |
 | Explore experiments | `src/Web/Explore.hs` | Lazy per-card defaults; presets/reset/touch range knobs; persistent worksheet |
 | Shared UI system | `src/Web/UI.hs`, `assets/theme.css`, `assets/app.css`, `assets/app.js` | `gw-*` components, motion tokens, living-chart swap, scrub/knob controls, view transitions |
 | Result rendering / numeric metadata | `src/Web/Render.hs` | `scrubRow` source-span panel, `data-gw-num`/`data-gw-key` metadata, scoped chart ids |
@@ -95,6 +96,32 @@ Committed history (newest first):
   one-page state and handoff cleanup.
 - `0682977` — shared `Web.UI` design system, visible console side tools,
   Explore makeover, charts before data.
+
+Latest wave (29 December — explanations, chart tooltips, textbook):
+
+- **Expression explainer under every result.** `Web.Explain` renders the
+  last statement as MathML with its TeX source in a folded disclosure,
+  showing the typeset formula in the summary before anything is clicked.
+  It walks the syntax tree right to left into phrase rows with a plain
+  meaning, the evaluator rule when a step fired, its value when known, and
+  a source span; clicking a row highlights the source. MathML is generated
+  on the server, so the offline/no-CDN rule is unchanged; `til` is shown as
+  a range and repeated folds/scans in mathematical form. Chrome tooling is
+  configured through the dev shell's Nix Playwright Chromium
+  (`IMPECCABLE_BROWSER`/`CHROME_PATH`).
+- **Chart tooltips name the point.** Line/bar/path tooltips now use the
+  chart's axis names and show the index/order explicitly (for example
+  `index 0 · value 10`), with user text escaped, instead of ECharts' bare
+  series default.
+- **`/textbook` worked-example shelf.** `Web.Textbook` turns the console's
+  checked example catalogue into chapters with each line's mathematics;
+  *Run & explain* posts to `/textbook/run`, evaluates in a fresh session
+  under a plain-word scope, never touches the console session, and opens
+  the result, chart, explanation and steps in place.
+- **Checks.** `just verify` is green at **506 tests** (3 pending without
+  Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
+  is **13 passed** including phrase highlighting, chart tooltip formatting
+  and a scratch textbook run.
 
 Latest landed wave (motion, audit, tooling):
 

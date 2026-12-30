@@ -483,7 +483,7 @@ guideResultScoped scope src frame next outcome target =
         Left e -> div_ [attr "data-guide-verdict" "error"] (renderErrorCard src e)
         Right (v, ms, steps, notes) ->
             div_ [attr "data-guide-verdict" verdict] $ do
-                renderResultScopedWithNotes scope v ms steps notes
+                renderResultScopedWithNotes scope src v ms steps notes
                 case (frExpected frame, target) of
                     (Just _, Just t)
                         | matchValue v t -> success

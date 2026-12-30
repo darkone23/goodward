@@ -53,6 +53,18 @@ npx impeccable doctor --json
   assets/theme.css assets/app.js` returned `[]` after the motion/control
   pass; `impeccable doctor --json` returned no findings.
 
+## Chrome and screenshots
+
+`devenv.nix` exports `IMPECCABLE_BROWSER`, `CHROME_PATH` and
+`PUPPETEER_EXECUTABLE_PATH` pointing at the Nix-built Chromium from
+`playwright-driver.browsers-chromium` (resolved through its `passthru.entries`
+so nixpkgs updates keep the path right). `impeccable shot <page>` therefore
+works inside the dev shell with no extra `PUPPETEER_EXECUTABLE_PATH`, CDN
+download or system browser; outside `devenv shell`, the fallback in
+`~/.cache/ms-playwright` may be an unpatched download lacking NixOS
+libraries. `just browser-test` keeps using the same Chromium through
+`PLAYWRIGHT_BROWSERS_PATH`.
+
 ## How to use it
 
 - `/impeccable init` records product context in `PRODUCT.md`.

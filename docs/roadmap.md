@@ -9,9 +9,9 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest wave has left the tree at **504 tests** under
+Since then the latest wave has left the tree at **506 tests** under
 `just verify` (3 pending without optional Fashion-MNIST data), with 243
-conformance, 22 example and 17 Euler checks, plus 12 Playwright browser
+conformance, 22 example and 17 Euler checks, plus 13 Playwright browser
 tests under `just browser-test`.
 
 This note is the next forward view, not a promise. The two halves are
@@ -90,6 +90,20 @@ pairs test), accounts/multi-user (non-goal), new runtime build
 step/dependencies (non-goal), a full generated-practice machine beyond
 P14, new chart kinds, and C5's convolutional/wider-d2l frontier until C4
 measures the gate.
+
+## Latest landed wave: explanations, chart tooltips and textbook (29 December)
+
+- **Expression explainer.** Every result now carries a folded phrase-by-
+  phrase explanation and a server-rendered MathML reading with TeX source;
+  phrases carry meanings from the Glossary, evaluator rules, values and
+  source spans, and clicking marks the source. No CDN or new dependency.
+- **Chart tooltips.** Line, bar and path tooltips use the chart's own axis
+  names and show the index/order beside the value with escaped labels.
+- **The textbook.** `/textbook` arranges all checked console examples into
+  chapters with mathematics and a scratch-session *Run & explain* that opens
+  the result, chart, explanation and steps in place.
+- **Checks.** `just verify` **506 tests** (3 pending without Fashion-MNIST),
+  243 conformance, 22 example, 17 Euler; `just browser-test` **13 passed**.
 
 ## Latest landed wave: T2 Gann-style trading shelf (27 December)
 

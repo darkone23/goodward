@@ -60,6 +60,7 @@ import Web.Print (printCompanionView, printGuideView, printReferenceView)
 import Web.Recursion (recursionView)
 import Web.Render
 import Web.Teach (teachView)
+import Web.Textbook (textbookView)
 
 data Session = Session
     { sEnv :: Env
@@ -342,6 +343,8 @@ type API =
         :<|> "eval" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "preview" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "start" :> View
+        :<|> "textbook" :> View
+        :<|> "textbook" :> "run" :> ReqBody '[FormUrlEncoded] Form :> Post '[HTML] (Html ())
         :<|> "primer" :> View
         :<|> "recursion" :> View
         :<|> "companion" :> Capture "file" Text :> View
@@ -393,7 +396,7 @@ viewOr path fromHtmx view
     | otherwise = page (T.pack (showVersion version)) path view
 
 server :: App -> Server API
-server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> experimentDefault :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> practicePage :<|> practiceCheck :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts)
+server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> textbook :<|> textbookRun :<|> primer :<|> recursion :<|> companionIndex :<|> companionSection :<|> companionCheck :<|> explore :<|> experimentDefault :<|> exploreRun :<|> exploreCell :<|> exploreSheet :<|> exploreReset :<|> guide :<|> guidePreview :<|> guideCheck :<|> guideReset :<|> guideFrame :<|> teach :<|> teachResetPuzzles :<|> teachResetGuide :<|> teachResetSheets :<|> printGuide :<|> printGuideKey :<|> printCompanion :<|> printCompanionKey :<|> printPrimer :<|> printRecursion :<|> books :<|> tables :<|> practicePage :<|> practiceCheck :<|> learn :<|> learnReset :<|> puzzlePage :<|> check :<|> hint :<|> reveal :<|> pure themeCss :<|> pure appCss :<|> pure appJs :<|> pure (assetBytes litewind) :<|> pure (assetBytes htmx) :<|> pure (assetBytes alpine) :<|> pure (assetBytes echarts)
   where
     home = throwError err302{errHeaders = [("Location", "/console")]}
     console prefill fromHtmx = do
@@ -412,6 +415,17 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
         pure (viewOr "/start" fromHtmx (quickStartView guideProgress progress stored))
     primer fromHtmx = pure (viewOr "/primer" fromHtmx primerView)
     recursion fromHtmx = pure (viewOr "/recursion" fromHtmx recursionView)
+    textbook fromHtmx = pure (viewOr "/textbook" fromHtmx textbookView)
+    textbookRun form = do
+        let src = fieldOf form "expr"
+            scope = plainWord (fieldOf form "scope")
+        if T.null (T.strip src)
+            then pure mempty
+            else do
+                r <- locked (freshRun app src)
+                pure $ case r of
+                    Left e -> renderErrorCard src e
+                    Right (v, ms, steps, notes) -> renderResultScopedWithNotes scope src v ms steps notes
     companionReady cf = case cfNeedsTable cf of
         Nothing -> pure True
         Just tbl -> locked ((tbl `elem`) <$> storeTables store)
@@ -469,7 +483,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
             r <- locked (freshRun app src)
             pure $ case r of
                 Left e -> renderErrorCard src e
-                Right (v, ms, steps, notes) -> renderResultScopedWithNotes (xId x) v ms steps notes
+                Right (v, ms, steps, notes) -> renderResultScopedWithNotes (xId x) src v ms steps notes
     -- one experiment knob move: run in a fresh session, keep nothing,
     -- answer only the asking card. The scope is a word the client made up
     -- for its own element ids, and only a plain word is believed.
@@ -482,7 +496,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                 r <- locked (freshRun app src)
                 pure $ case r of
                     Left e -> renderErrorCard src e
-                    Right (v, ms, steps, notes) -> renderResultScopedWithNotes scope v ms steps notes
+                    Right (v, ms, steps, notes) -> renderResultScopedWithNotes scope src v ms steps notes
     -- one worksheet cell: it runs in the sheet's own session — the page's
     -- one shared session, so a name one cell defines, a later cell can use,
     -- and a cell that fails leaves the sheet as it was. The sheet id is the
@@ -499,7 +513,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                 outcome <- liftIO (evalSheet app sheet src cells)
                 pure $ case oResult outcome of
                     Left (stmt, e) -> renderErrorCard stmt e
-                    Right v -> renderResultScopedWithNotes scope v (oMillis outcome) (oSteps outcome) (oNotes outcome)
+                    Right v -> renderResultScopedWithNotes scope src v (oMillis outcome) (oSteps outcome) (oNotes outcome)
     -- the sheet's edits: the worksheet saves its cells and order, under the
     -- one lock; a reload resumes them.
     exploreSheet form = do
@@ -545,7 +559,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                             pure $ case outcome of
                                 Left e | errKind e == ParseErr -> mempty
                                 Left e -> renderPreviewCard src e
-                                Right (v, ms, steps, notes) -> div_ [attr "data-guide-verdict" "preview"] (previewNote <> renderResultWithNotes v ms steps notes)
+                                Right (v, ms, steps, notes) -> div_ [attr "data-guide-verdict" "preview"] (previewNote <> renderResultWithNotes src v ms steps notes)
             Nothing -> throwError err404
     -- a frame is evaluated in a fresh session: its Given lines, then the
     -- expression the learner wrote. Nothing here changes the console session.
@@ -624,7 +638,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                 session <- liftIO (readMVar (appSession app))
                 let shown = case oResult o of
                         Left (stmt, e) -> renderErrorCard stmt e
-                        Right v -> renderResultWithNotes v (oMillis o) (oSteps o) (oNotes o)
+                        Right v -> renderResultWithNotes src v (oMillis o) (oSteps o) (oNotes o)
                     scrubs = case oResult o of
                         Left (_, e) | errKind e == ParseErr -> mempty
                         _ -> scrubRow src
@@ -642,7 +656,7 @@ server app = home :<|> console :<|> evalRoute :<|> previewRoute :<|> start :<|> 
                     Left (_, e)
                         | errKind e == ParseErr -> mempty
                         | otherwise -> renderPreviewCard src e
-                    Right v -> previewNote <> renderResultWithNotes v (oMillis o) (oSteps o) (oNotes o) <> scrubRow src
+                    Right v -> previewNote <> renderResultWithNotes src v (oMillis o) (oSteps o) (oNotes o) <> scrubRow src
 
     -- the store has one connection, so every use of it holds the session
     locked :: IO a -> Handler a

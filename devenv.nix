@@ -10,6 +10,13 @@ let
     directory filepath
     hspec hspec-wai wai-extra hedgehog hspec-hedgehog temporary
   ]);
+  playwrightBrowsers = pkgs.playwright-driver.browsers-chromium;
+  playwrightChromium =
+    let
+      entries = playwrightBrowsers.passthru.entries;
+      key = builtins.head (builtins.filter (n: builtins.match "chromium-[0-9]+" n != null) (builtins.attrNames entries));
+    in
+    "${entries.${key}}/chrome-linux64/chrome";
 in
 {
   packages = [
@@ -22,7 +29,13 @@ in
     pkgs.duckdb
     pkgs.curl
     pkgs.nodejs
-    pkgs.playwright-driver.browsers-chromium
+    playwrightBrowsers
   ];
-  env.PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
+  env.PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
+  # Impeccable's screenshot tool finds a browser on its own, but the
+  # unpatched download in ~/.cache lacks NixOS libraries; point it at the
+  # same Nix-built Chromium the browser suite uses.
+  env.IMPECCABLE_BROWSER = playwrightChromium;
+  env.CHROME_PATH = playwrightChromium;
+  env.PUPPETEER_EXECUTABLE_PATH = playwrightChromium;
 }

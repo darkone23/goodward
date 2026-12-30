@@ -27,10 +27,11 @@ whole arrays in Fortran will recognise the first of them.
   who understands the mathematics can read the code, and a colleague can
   review it in a sitting.
 - **Ask, and see.** You type a line and the answer comes back, with a chart
-  when one fits and the steps it took if you want them — and while you type,
-  a preview follows along; the numbers in the line sit under the result as
-  chips a hand can drag or the keyboard can step; the steps will play
-  themselves one at a time.
+  when one fits, the line as typeset mathematics, and every phrase explained
+  with its meaning, value and source span; the steps it took are there too
+  if you want them — and while you type, a preview follows along; the numbers
+  in the line sit under the result as chips a hand can drag or the keyboard
+  can step; the steps will play themselves one at a time.
   Working this way is a conversation with the data.
 - **Data and calculation side by side.** Tables are part of the language. A
   query is an expression like any other, and a result is a value you can
@@ -298,10 +299,19 @@ newlines are whitespace inside an expression, and a script statement,
 check-file line or lesson expression field (`open:`, `want:`, `answer:`)
 continues across lines while its parentheses, brackets or braces are open
 (or when the next line is indented).
-Under each result, **Steps** lists every application the expression made,
-right to left, with its value and the rule that fired; clicking a step
-marks the matching part of the source and playing walks the highlights and
-values; at the prompt, `\s expr` lists the steps.
+Under each result, **Explain this expression** shows the line typeset as
+mathematics (native MathML rendered offline, with TeX source in a folded
+disclosure) right in the summary, and opening it lists every phrase with
+what it does, its value when one was computed, and its source span;
+clicking a phrase marks the matching part of the source. **Steps**
+lists every application the expression made, right to left, with its value
+and the rule that fired; clicking a step marks the matching part of the
+source and playing walks the highlights and values; at the prompt,
+`\s expr` lists the steps. Chart tooltips name the axes and show the index
+beside the value, for example `index 0 · value 10`, instead of a bare
+series value. The **Textbook** page (`/textbook`) gathers every example
+from the console into chapters, shows each line's mathematics, and runs a
+line in a scratch session with its explanation open.
 Beside the result, a compact dock keeps **Examples**, **History**,
 **Glyphs** and **Words** visible as four stacked panels with bounded scrolls.
 Examples show every subject as a visible chip and every example in the
@@ -312,8 +322,8 @@ with a runnable example, filtered as you type. A fresh console offers its
 first steps one click away, then a calm room's map with four ways in —
 learn the language (Guide), practise (Learn), explore with knobs (Explore)
 and use it on a book (Books) — each with its promise, current progress and
-next step, plus visible tiles for Primer, Recursion and Tables; Quick start
-opens with the same map. A line worth keeping can be copied as a link or
+next step, plus visible tiles for Textbook, Primer, Recursion and Tables;
+Quick start opens with the same map. A line worth keeping can be copied as a link or
 downloaded as a script. When a line fails, a short line under the error
 says the rule behind it, and offers a line to try. The
 **Quick start** page in the console takes one program apart a line at a
@@ -333,7 +343,9 @@ Learner* as frames — **The loss, beside The Little Learner**, with a link to
 the long companion section — teach **Reading a chart** (axes, zero guides,
 start/end paths, square cells, colour scales and stacked waves) and
 **Groups and joins** (`group`, `select ... by` and `lj` on the sample
-tables). The **Books** page is the map of the
+tables). The **Textbook** page (`/textbook`) gathers all of the console's
+worked examples into chapters with their mathematics and a *Run & explain*
+button. The **Books** page is the map of the
 two books this language is being worked through — *The Little Learner* and
 *Dive into Deep Learning* — with every piece of code on it one click from
 the console; each map row also opens the companion file's section in the

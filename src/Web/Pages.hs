@@ -79,7 +79,7 @@ page version path view =
                         UI.badgeMuted "local"
                     nav_ [class_ "site-nav ml-auto", attr "aria-label" "Main navigation"] $ do
                         navGroup "Work" [("/console", "Console"), ("/explore", "Explore")]
-                        navGroup "Learn" [("/start", "Quick start"), ("/guide", "Guide"), ("/learn", "Learn"), ("/books", "Books")]
+                        navGroup "Learn" [("/start", "Quick start"), ("/guide", "Guide"), ("/textbook", "Textbook"), ("/learn", "Learn"), ("/books", "Books")]
                         navGroup "Reference" [("/primer", "Primer"), ("/recursion", "Recursion"), ("/tables", "Tables")]
             main_ [id_ "view", class_ "max-w-7xl mx-auto px-6 py-6"] view
             footer_ [class_ "max-w-7xl mx-auto px-6 py-6 text-xs text-gray-500"] $ do
@@ -560,6 +560,7 @@ waysIn guideSolved puzzleProgress stored =
                     "Open the chapter map →"
             p_ [class_ "mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500"] "More in the room"
             div_ [class_ "mt-2 gw-tool-grid"] $ do
+                UI.toolCard "Learn" "Textbook" "Every worked example, with its mathematics and a phrase-by-phrase explanation." "/textbook"
                 UI.toolCard "Reference" "Primer" "Every rule of the language on one screen, with runnable examples." "/primer"
                 UI.toolCard "Reference" "Recursion" "Recursion habits from SICP and The Little Schemer, side by side." "/recursion"
                 UI.toolCard "Data" "Tables" "What is stored, its columns, and a query to start from." "/tables"

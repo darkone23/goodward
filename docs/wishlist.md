@@ -102,6 +102,15 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
+## Latest wishlist (29 December, after the explanation and textbook wave)
+
+Landed: the expression explainer under every result (phrase meanings,
+values, spans, MathML and TeX source, click-to-highlight), chart tooltips
+that name their axes and show the index/point order, and `/textbook`, which
+turns the checked console examples into chapters with mathematics and a
+fresh-session *Run & explain*. `just verify` is green at **506 tests** (3
+pending without Fashion-MNIST) and `just browser-test` at **13 passed**.
+
 ## Latest wishlist (27 December, after C4b and the motion/audit/tooling wave)
 
 The interface/audit/tooling lane landed: result swaps with living charts

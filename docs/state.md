@@ -1,6 +1,6 @@
 # Goodward — current state
 
-One screen, brought current 27 December 2026. New coworker pickup:
+One screen, brought current 29 December 2026. New coworker pickup:
 [../HANDOFF.md](../HANDOFF.md). Detailed records:
 [design](design.md), [teaching](teaching.md), [microworld](microworld.md),
 [handoff](handoff.md) (history and learnables), and the forward view in
@@ -8,10 +8,11 @@ One screen, brought current 27 December 2026. New coworker pickup:
 
 ## Green line
 
-- `just verify` is green: **504 test examples** (3 pending when the optional
+- `just verify` is green: **506 test examples** (3 pending when the optional
   Fashion-MNIST data is absent), **243** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
-  under [checking the work](teaching.md#checking-the-work).
+  under [checking the work](teaching.md#checking-the-work). `just
+  browser-test` is **13 passed**.
 - The evaluator is exact where it says exact, with the per-verb audit in
   [the exact-chain audit](design.md#the-exact-chain-audit), and honest about
   the finite-difference fallback recorded in [the language](design.md#the-language).
@@ -19,17 +20,23 @@ One screen, brought current 27 December 2026. New coworker pickup:
 ## What exists
 
 - **The tool surfaces:** `/console` (a bounded result HUD with Focus and
-  Compact controls, animated result swaps, and visible Examples, History,
-  Glyphs and Words panels), `/explore` (twelve knob experiments with lazy
-  defaults, touch-sized presets/reset controls and a worksheet, including
-  the Gann trend/retracement strategy shelf, the Lambdoma and the
-  Fourier-linked harmonic experiments),
-  `/start` (Quick start), `/guide` (17 text-file lessons, 101 frames),
-  `/learn` (51 puzzles in 7 chapters), `/books` (13 companion files),
-  `/primer`, `/recursion`, `/tables` and `/teach`. The page chassis, shared
-  `Web.UI` components and chart rules are in [the page](design.md#the-page);
-  the microworld is in [microworld](microworld.md#as-built-26-december) and
-  the teaching path in [the teaching notes](teaching.md).
+  Compact controls, animated result swaps, visible Examples, History,
+  Glyphs and Words panels, and under each result an **Explain this
+  expression** summary carrying MathML with its TeX source, phrase
+  meanings, values and source spans on expansion; chart tooltips name axes
+  and show the point's index),
+  `/textbook` (every console example in chapters, with mathematics and a
+  scratch-session *Run & explain*),
+  `/explore` (twelve knob experiments with lazy defaults, touch-sized
+  presets/reset controls and a worksheet, including the Gann
+  trend/retracement strategy shelf, the Lambdoma and the Fourier-linked
+  harmonic experiments), `/start` (Quick start), `/guide` (17 text-file
+  lessons, 101 frames), `/learn` (51 puzzles in 7 chapters), `/books`
+  (13 companion files), `/primer`, `/recursion`, `/tables` and `/teach`.
+  The page chassis, shared `Web.UI` components and chart rules are in
+  [the page](design.md#the-page); the microworld is in
+  [microworld](microworld.md#as-built-26-december) and the teaching path in
+  [the teaching notes](teaching.md).
 - **The evaluator and sample data:** a k/q-shaped array language over
   DuckDB with seeded `trades`, `syms`, `auctions` and `sequences` tables,
   described in [the language](design.md#the-language) and [sample data](design.md#sample-data).
@@ -63,7 +70,9 @@ landed as the two seeded rule-vs-random Explore experiments; **P16 Fourier**
 and **P17 Kayser** harmonic companions landed (with the Lambdoma
 experiment); **C5 d2l/Little Learner chapters** are the next target pillar.
 **P14** seeded practice variations also landed as supporting infrastructure.
-The latest supporting wave — motion/touch controls, view transitions,
-project-audit fixes, Impeccable product truth and Playwright browser tests —
-is landed; supporting next is Impeccable review/document passes, Playwright
-upkeep and an audit re-run after the next pillar.
+The latest supporting wave — expression explainer with MathML/TeX,
+chart tooltip names and indices, `/textbook`, plus the earlier motion/touch
+controls, view transitions, project-audit fixes, Impeccable product truth
+and Playwright browser tests — is landed; supporting next is Impeccable
+review/document passes, Playwright upkeep and an audit re-run after the next
+pillar.

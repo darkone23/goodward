@@ -55,6 +55,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.body.addEventListener('htmx:afterSwap', (e) => {
     const panel = e.detail && e.detail.target;
+    if (panel && panel.classList && panel.classList.contains('textbook-result')) {
+      panel.querySelectorAll('details.explainer').forEach((d) => { d.open = true; });
+    }
     if (!panel || !panel._gwSwapState) return;
     restoreResultState(panel, panel._gwSwapState, true);
     delete panel._gwSwapState;
@@ -1228,6 +1231,7 @@ function drawSpec(elId, spec, animate) {
   const boxH = el.clientHeight || 300;
   const finite = (v) => typeof v === 'number' && Number.isFinite(v);
   const number = (v) => (finite(v) ? +v.toFixed(4) : v);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const extent = (vals) => {
     let lo = Infinity, hi = -Infinity;
     vals.forEach((v) => { if (finite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
@@ -1372,7 +1376,9 @@ function drawSpec(elId, spec, animate) {
     chart.setOption({
       animation: animate, animationDuration: 200,
       grid: plot.grid,
-      tooltip: { formatter: (p) => 'step ' + p.dataIndex + ' · x ' + number(p.value[0]) + ', y ' + number(p.value[1]) },
+      tooltip: {
+        formatter: (p) => (spec.xName || 'x') + ' ' + number(p.value[0]) + ' · ' + (spec.yName || 'y') + ' ' + number(p.value[1]) + ' · point ' + p.dataIndex,
+      },
       xAxis: {
         type: 'value', min: plot.x0, max: plot.x1, name: spec.xName || 'x', nameLocation: 'middle', nameGap: 26, nameTextStyle: axisText,
         axisLabel: axisText, axisLine, axisTick: { show: true, lineStyle: { color: '#d1d5db' } }, splitLine: axisSplit,
@@ -1406,7 +1412,16 @@ function drawSpec(elId, spec, animate) {
     chart.setOption({
       animation: animate, animationDuration: 200,
       grid: { left: 12, right: 20, top: 34, bottom: 44, containLabel: true },
-      tooltip: { trigger: 'axis' },
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params) => {
+          const p = Array.isArray(params) ? params[0] : params;
+          if (!p) return '';
+          const x = p.name !== undefined && p.name !== '' ? p.name : p.dataIndex;
+          const y = Array.isArray(p.value) ? p.value[1] : p.value;
+          return esc(spec.xName || 'index') + ' ' + esc(x) + ' · ' + esc(spec.yName || 'value') + ' ' + esc(number(y));
+        },
+      },
       xAxis: {
         type: 'category', data: spec.labels,
         name: spec.xName || '', nameLocation: 'middle', nameGap: 28, nameTextStyle: axisText,
@@ -1544,16 +1559,11 @@ function activateScripts(container) {
 // the matching subexpression in the source, and redraw the chart from that
 // step's value when it has one. The console, a Guide frame, a worksheet
 // cell and an experiment each have their own scope box.
-function showStep(box, idx, steps) {
-  const rows = box.querySelectorAll('.step-row');
-  rows.forEach((r, n) => r.classList.toggle('step-current', n === idx));
-  const step = steps[idx];
-  const pre = box.querySelector('.steps-source');
-  if (!pre || !step) return;
+function highlightSourceSpan(pre, span) {
   const src = pre.textContent;
-  if (!Array.isArray(step.span) || step.span.length !== 2) return;
-  const a = Math.max(0, Math.min(src.length, step.span[0]));
-  const b = Math.max(a, Math.min(src.length, step.span[1]));
+  if (!Array.isArray(span) || span.length !== 2) return;
+  const a = Math.max(0, Math.min(src.length, span[0]));
+  const b = Math.max(a, Math.min(src.length, span[1]));
   pre.textContent = '';
   pre.appendChild(document.createTextNode(src.slice(0, a)));
   if (b > a) {
@@ -1563,6 +1573,26 @@ function showStep(box, idx, steps) {
     pre.appendChild(mark);
   }
   pre.appendChild(document.createTextNode(src.slice(b)));
+}
+
+function showStep(box, idx, steps) {
+  const rows = box.querySelectorAll('.step-row');
+  rows.forEach((r, n) => r.classList.toggle('step-current', n === idx));
+  const step = steps[idx];
+  const pre = box.querySelector('.steps-source');
+  if (!pre || !step) return;
+  if (!Array.isArray(step.span) || step.span.length !== 2) return;
+  highlightSourceSpan(pre, step.span);
+}
+
+function chooseExplain(target) {
+  const box = target.closest('[data-scope]');
+  if (!box) return;
+  const pre = box.querySelector('.explain-source');
+  let span = null;
+  try { span = JSON.parse(target.dataset.explainSpan || 'null'); } catch (err) { /* no span */ }
+  box.querySelectorAll('.explain-row').forEach((r) => r.classList.toggle('explain-current', r === target && Boolean(pre)));
+  if (pre && span) highlightSourceSpan(pre, span);
 }
 
 function stepContext(target) {
@@ -1591,6 +1621,11 @@ function chooseStep(target) {
 }
 
 document.addEventListener('click', (e) => {
+  const explainRow = e.target.closest('.explain-row');
+  if (explainRow) {
+    chooseExplain(explainRow);
+    return;
+  }
   const row = e.target.closest('.step-row');
   if (row) {
     chooseStep(row);
@@ -1614,7 +1649,13 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('.step-row')) return;
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (e.target.matches('.explain-row')) {
+    e.preventDefault();
+    chooseExplain(e.target);
+    return;
+  }
+  if (!e.target.matches('.step-row')) return;
   e.preventDefault();
   chooseStep(e.target);
 });

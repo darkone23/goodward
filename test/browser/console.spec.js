@@ -35,6 +35,35 @@ test('keeps a living chart, clears stale marks and ignores stale resize listener
   })).toEqual([4, 5]);
 });
 
+test('explains every phrase in place and runs a textbook line in a scratch session', async ({ page }) => {
+  await page.fill('#expr', '2*3+4');
+  await expect(page.locator('[data-explainer]')).toBeVisible();
+  await page.locator('[data-explainer] > summary').click();
+  await expect(page.locator('.explain-row')).toHaveCount(5);
+  await page.locator('.explain-row').nth(1).click();
+  await expect.poll(() => page.locator('.explain-source mark').textContent()).toBe('3+4');
+  await expect(page.locator('.explain-row.explain-current')).toContainText('3+4');
+  await expect(page.locator('[data-explain-math] math')).toHaveCount(1);
+
+  await page.fill('#expr', '1 2 4');
+  await expect(page.locator('#chart canvas')).toBeVisible();
+  const tip = await page.evaluate(() => {
+    const inst = window.echarts && echarts.getInstanceByDom(document.querySelector('#chart'));
+    const tooltip = inst && inst.getOption().tooltip;
+    const opt = Array.isArray(tooltip) ? tooltip[0] : tooltip;
+    return opt && opt.formatter ? opt.formatter({ name: '0', dataIndex: 0, value: 1 }) : null;
+  });
+  expect(tip).toContain('index 0');
+  expect(tip).toContain('value 1');
+
+  await page.goto('/textbook');
+  await expect(page.locator('[data-textbook-example="0"]')).toContainText('Count to ten');
+  await page.locator('[data-textbook-example="0"] button[type=submit]').click();
+  await expect(page.locator('#textbook-result-0 [data-gw-result]')).toBeVisible();
+  await expect(page.locator('#textbook-result-0 [data-explainer]')).toHaveAttribute('open', '');
+  await expect(page.locator('#textbook-result-0')).toContainText('1 2 3 4 5 6 7 8 9 10');
+});
+
 test('scrubs repeated literals, keeps the panel open, and resets literals verbatim', async ({ page }) => {
   await page.fill('#expr', '0.5+0.5');
   await waitForScrubValues(page, ['0.5', '0.5']);

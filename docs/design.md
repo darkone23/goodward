@@ -447,6 +447,11 @@ the end of a line can promise more than the data):
 - **Say what is not shown.** Thinning is stated in a note under the chart,
   each chart carries an `aria-label` describing its kind, counts and axes,
   and reduced motion removes animation.
+- **Hover names the point.** Series and bar tooltips use the chart's own
+  axis names (`day 1 · sales 10`; for a bare vector `index 0 · value 10`),
+  path tooltips name the x and y axes and the point's order, and user text
+  in a tooltip is escaped. The index is shown beside the value rather than
+  as an unlabelled series default.
 
 **Steps that explain themselves.** The Steps table under a result is the
 program seen as it runs, so each step carries more than a value:
@@ -474,6 +479,40 @@ program seen as it runs, so each step carries more than a value:
   the old object in hand and blanks the canvas); pending render timers are
   cancelled per chart, and a chart waits for ECharts and a non-zero box
   size before drawing, retrying if the embedded script arrives late.
+
+**The explainer and the textbook.** Every result carries a folded
+`Explain this expression` panel (`Web.Explain`), alongside the steps:
+
+- **Mathematics, offline.** The last statement's syntax tree is rendered to
+  MathML on the server, with the TeX source available in a folded copyable
+  source disclosure. There is no KaTeX, MathJax, CDN or new web dependency;
+  the offline rule still holds. Nested expressions are parenthesised in
+  both forms so the right-to-left grouping is unmistakable; `til n` renders
+  as the range `{0, 1, …, n-1}`, repeated folds/scans as `f^n(x)` or a
+  named trail, and operators are ordinary mathematical symbols.
+- **Visible math, folded detail.** The result's `Explain this expression`
+  summary carries the rendered mathematics inline, so the formula is
+  visible before anything is clicked; the disclosure opens the phrase
+  table, source and TeX source. This keeps the scrub row close to the
+  result in the HUD while making the math lead.
+- **Every phrase.** The tree is walked in evaluation order (right to left)
+  and each expression phrase gets a plain-language meaning, the evaluator's
+  rule when a step fired for it, its value when known, its depth, and its
+  source span matched by `matchSpans`. Literals, names, lambdas, adverbs,
+  calls, repeat/fold/scan/while forms, queries and assignments are all
+  described; functions and queries still do not expose inner execution
+  steps.
+- **Interaction.** Clicking or activating a phrase row marks its span in
+  the source line and lights the row, using the same source highlighter as
+  steps. The panel starts folded like Steps so the scrub row stays close to
+  the result in the HUD; the textbook opens it automatically after
+  *Run & explain*.
+- **The textbook.** `/textbook` (`Web.Textbook`) turns the console's checked
+  example catalogue into chapters, each card showing the title, source and
+  mathematics; *Run & explain* evaluates the line in a fresh session through
+  `/textbook/run`, scoped to the card, never touching the console session,
+  and opens the result, chart, explanation and steps in place. Every example
+  is still the same checked line as the console's Examples panel.
 
 **Numeric controls and motion.** Controls share one motion vocabulary
 (`--motion-fast`, `--motion-base`, `--motion-chart`, `--motion-flash` and
