@@ -1,7 +1,7 @@
 # Goodward — coworker pickup handoff
 
-Written 27 December 2026; updated 29 December after the explanation,
-chart-tooltip and textbook wave. Start here if you are picking the project up.
+Written 27 December 2026; updated 31 December after the BQN/APL audit and
+parity design round. Start here if you are picking the project up.
 
 ## What this is
 
@@ -15,8 +15,8 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **506 tests**, 0 failures (3 pending
-Fashion-MNIST tests without the optional data), 243 conformance checks, 22
+The tree is green: `just verify` is **518 tests**, 0 failures (3 pending
+Fashion-MNIST tests without the optional data), 309 conformance checks, 22
 example checks, 17 Euler checks; `just browser-test` adds **13 headless
 Playwright browser tests**. The one-screen state of what exists is
 [`docs/state.md`](docs/state.md); the detailed history and learnables are
@@ -38,9 +38,9 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **506 tests**, 0 failures, 3
+- `just verify` is the core health command: **518 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
-  imported), **243** conformance checks, **22** example checks, **17** Euler
+  imported), **309** conformance checks, **22** example checks, **17** Euler
   checks.
 - `just browser-test` runs the **13** Playwright tests in `test/browser/`
   against a dedicated temporary server/database (port 8092 by default), so
@@ -76,6 +76,57 @@ just browser-test     # Playwright browser tests against a temporary server
 | Browser tests | `playwright.config.js`, `package.json`, `test/browser/*` | `server.js` owns temp server/db; fixtures fail on page/console errors |
 | Design tooling | `.opencode/`, `PRODUCT.md`, `.impeccable/config.json`, `docs/impeccable.md` | Impeccable skill/command; `doctor` clean; OpenCode hook is manual detector |
 | Operations / docs | `README.md`, `docs/state.md`, `docs/design.md`, `docs/teaching.md` | Keep `state.md`, `handoff.md` and roadmap/wishlist current when landing |
+
+## BQN/APL heritage audit (31 December)
+
+- **Audit document.** `docs/audit-bqn-apl.md` compares Goodward with the
+  scraped BQN documentation (syntax, types, primitives, leading axis, fills,
+  trains) and the Computer History Museum's APL source article: notation,
+  whole-array arithmetic, structural primitives, folds/each, high-rank
+  arrays and fills, trains/tacit, scope/namespaces, error handling, store,
+  interactive teaching and literate contact. The verdict is a strong k/q
+  array-and-table language with a strong teaching/data layer, deliberately
+  behind BQN on rank/fills/trains/namespaces; the gaps and next order are
+  explicit.
+- **Literate companion.** `examples/heritage.txt` is a checked, prose-first
+  comparison of APL/BQN ideas with Goodward's answers (36 checks), including
+  the APL prime sieve by each-closure, structure words, cycling versus
+  fills, closures, tables, and the post-audit parity words; ScriptSpec runs
+  it. It names the remaining gaps instead of pretending they are solved.
+- **Three small structure words.** `rotate` (turns lists, vectors and table
+  rows both ways), `windows` (overlapping runs with length/type/limit
+  checks), and `ceiling` (prelude `{-_ -x}`, rounding up beside `floor`) are
+  in the evaluator, Primer, Words panel and `spec/conformance.txt`. The
+  duplicate `cor` row in the Words panel was removed. EvalSpec pins the new
+  words, including empty rotation/windows and table rows.
+- **Checks.** `just verify` is green at **511 tests** (3 pending without
+  Fashion-MNIST), 264 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed. (Superseded by the parity slice counts below.)
+
+## Parity design round (31 December)
+
+- **Design and slice.** `docs/parity-design.md` records the design decisions
+  and deferrals for the first post-audit slice toward BQN/APL expressive
+  power, kept k/q-shaped and checked. The slice landed indices and
+  replicate, outer product, and assert/catch.
+- **Indices and replicate.** `&` on non-negative counts returns repeated
+  indices (`&2 0 1` is `0 0 2`, q `where`/BQN Indices); `counts replicate x`
+  repeats items by a single count or one per item (`2 0 1 replicate 10 20 30`
+  is `10 10 30`), rebuilding through `gatherValue` so table rows repeat,
+  with one item budget and clear length/type errors.
+- **Outer product.** `outer[f;x;y]` applies a function value between every
+  pair (APL `∘.f` / BQN Table), keeping atom rank on either side, refusing
+  tables/dictionaries, checking the item budget and severing duals loudly.
+- **Assert and catch.** `assert x` / `assert[msg;x]` returns `x` when truthy
+  and raises a new `assert` error kind otherwise (`=> !assert` works in
+  check files). `catch[f;x;fallback]` applies `f` to `x`, restores session
+  bindings on failure, and returns fallback or calls it with the error text;
+  parse errors and committed store writes stay outside rollback. Primer,
+  Words panel, conformance, EvalSpec and the heritage companion all cover
+  the rules.
+- **Checks.** `just verify` is green at **518 tests** (3 pending without
+  Fashion-MNIST), 309 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed.
 
 ## Recent commits and latest wave
 
@@ -121,7 +172,7 @@ Latest wave (29 December — explanations, chart tooltips, textbook):
 - **Checks.** `just verify` is green at **506 tests** (3 pending without
   Fashion-MNIST), 243 conformance, 22 example, 17 Euler; `just browser-test`
   is **13 passed** including phrase highlighting, chart tooltip formatting
-  and a scratch textbook run.
+  and a scratch textbook run. (Superseded by the 31 December counts above.)
 
 Latest landed wave (motion, audit, tooling):
 
@@ -175,7 +226,9 @@ Latest landed wave (motion, audit, tooling):
   Kayser; **Primer, Recursion, Quick start, Tables, Teach**.
 - **Language:** exact `grad` where the chain holds with audited fallback;
   seeded sample tables (`trades`, `syms`, `auctions`, `sequences`);
-  check/companion/lesson files support wrapped expressions and quoted `=>`.
+  check/companion/lesson files support wrapped expressions and quoted `=>`;
+  `rotate`, `windows` and `ceiling` round out the structure words, and
+  `examples/heritage.txt` holds the literate BQN/APL comparison.
 - **Offline:** litewind, htmx, Alpine and ECharts are vendored and embedded
   with SRI pins; no CDN in the CSP.
 

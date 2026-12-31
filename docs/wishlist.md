@@ -102,6 +102,19 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
+## Latest wishlist (31 December, after the parity design round)
+
+Landed: `docs/audit-bqn-apl.md` (BQN/APL comparison and gap order),
+`docs/parity-design.md` (the first post-audit design round),
+`examples/heritage.txt` (36-check literate companion), and the words
+`rotate`, `windows`, `ceiling`, `&` on counts, `replicate`, `outer`,
+`assert` and `catch` with Primer/Words/conformance and EvalSpec coverage.
+`just verify` is green at **518 tests** (3 pending without Fashion-MNIST)
+and `just browser-test` at **13 passed**. Near next: a short literate
+reading map of the source, then small consumer-driven slices such as
+undo/under or compose; high-rank arrays/fills and trains remain a
+deliberate design step, not a wishlist impulse.
+
 ## Latest wishlist (29 December, after the explanation and textbook wave)
 
 Landed: the expression explainer under every result (phrase cards with

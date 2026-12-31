@@ -218,6 +218,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 43
+        it "the heritage companion checks APL/BQN ideas and names the remaining gaps" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/heritage.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 36
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"

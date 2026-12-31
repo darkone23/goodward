@@ -29,7 +29,7 @@ import Array.Store.Api
 import Array.Syntax (exprNames)
 import Array.Value
 import Control.Exception (try)
-import Control.Monad (foldM, forM_, when)
+import Control.Monad (foldM, forM, forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT, throwE)
@@ -122,6 +122,7 @@ prelude =
     , ("desc", "{|^x}")
     , ("enlist", "{,x}")
     , ("floor", "{_x}")
+    , ("ceiling", "{-_ -x}")
     , ("neg", "{-x}")
     , -- standard normals, from the same seed: pairs of rand run through Box-Muller
       ("gauss", "{m: (x+1) div 2; r: rand 2*m; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; w: ((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v); x#w}")
@@ -286,6 +287,18 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim "@", [VFun f, x]) -> applyFun ctx f [x]
     (FPrim "grad", [VFun f, at]) -> gradient ctx f at
     (FPrim "grad", _) -> liftR (bad TypeErr "grad" "needs a function and the point to take its slope at")
+    (FPrim "assert", [VText msg, x])
+        | hasDual x -> liftR (severR "assert") >> liftR (assertValue msg (stripDuals x))
+    (FPrim "assert", [VText msg, x]) -> liftR (assertValue msg x)
+    (FPrim "assert", [_, _]) -> liftR (bad TypeErr "assert" "the message must be text on the left and the condition on the right")
+    (FPrim "catch", [f, x, fallback]) -> case f of
+        VFun callee -> catchApply ctx callee x fallback
+        _ -> liftR (bad TypeErr "catch" ("the first argument must be a function, not a " <> typeName f))
+    (FPrim "catch", _) -> liftR (bad RankErr "catch" "needs a function, its argument, and a fallback")
+    (FPrim "outer", [f, x, y]) -> case f of
+        VFun callee -> outerApply ctx callee x y
+        _ -> liftR (bad TypeErr "outer" ("the first argument must be a function, not a " <> typeName f))
+    (FPrim "outer", _) -> liftR (bad RankErr "outer" "needs a function and two lists")
     (FPrim "?", [c, a, b]) -> liftR (chooseValue c a b)
     (FPrim name, [x])
         | hasDual x
@@ -347,6 +360,60 @@ applyFun ctx fn args = case (fn, args) of
     run2 name x y = case M.lookup name prims >>= dyad of
         Just f -> liftR (f x y)
         Nothing -> liftR (bad NyiErr name "no meaning with two arguments")
+
+{- | @catch[f;x;fallback]@: apply f to x; when it fails restore the session
+as it was and return fallback, or call fallback with the error text when it
+is a function. A syntax error never reaches here, and a store write already
+done is outside the session's rollback — the same limits as a failed script.
+-}
+catchApply :: Ctx -> Fun -> Value -> Value -> Eval Value
+catchApply ctx f x fallback
+    | hasDual x = liftR (severR "catch") >> catchApply ctx f (stripDuals x) fallback
+    | otherwise = do
+        saved <- get
+        r <- liftIO (runExceptT (runStateT (applyFun ctx f [x]) saved))
+        case r of
+            Right (v, env') -> put env' >> pure v
+            Left e -> do
+                put saved
+                tick ctx
+                case fallback of
+                    VFun g -> applyFun ctx g [VText (renderError e)]
+                    v -> pure v
+
+{- | @outer[f;x;y]@: f applied between every item of x and every item of y,
+the APL outer product and BQN Table as an explicit word call. Atoms keep
+their rank: a scalar on one side gives a single row or column, not a
+one-row matrix. The item budget keeps a careless outer table bounded.
+-}
+outerApply :: Ctx -> Fun -> Value -> Value -> Eval Value
+outerApply ctx f x y
+    | hasDual x || hasDual y = liftR (severR "outer") >> outerApply ctx f (stripDuals x) (stripDuals y)
+    | otherwise = do
+        tick ctx
+        xs <- liftR (outerItems x)
+        ys <- liftR (outerItems y)
+        when (toInteger (length xs) * toInteger (length ys) > toInteger vectorLimit) $
+            liftR (bad LimitErr "outer" "more than 50,000,000 items")
+        let applyAt i j xi yj = do
+                when (i `mod` 1024 == 0 && j == 0) (tick ctx)
+                when (j `mod` 1024 == 0) (tick ctx)
+                applyFun ctx f [xi, yj]
+        case (isAtom x, isAtom y) of
+            (True, True) -> applyFun ctx f [x, y]
+            (True, False) ->
+                mkList <$> mapM (\(j, yj) -> applyAt (0 :: Int) j x yj) (zip [0 :: Int ..] ys)
+            (False, True) ->
+                mkList <$> mapM (\(i, xi) -> applyAt i (0 :: Int) xi y) (zip [0 :: Int ..] xs)
+            (False, False) -> do
+                rows <- forM (zip [0 :: Int ..] xs) $ \(i, xi) ->
+                    mkList <$> mapM (\(j, yj) -> applyAt i j xi yj) (zip [0 :: Int ..] ys)
+                pure (mkList rows)
+  where
+    outerItems = \case
+        VTable _ -> bad TypeErr "outer" "works on lists, vectors or atoms, not a table"
+        VDict _ _ -> bad TypeErr "outer" "works on lists, vectors or atoms, not a dictionary"
+        v -> Right (items v)
 
 -- The columnar fast path for each: bind the whole column, run the body once,
 -- and keep the answer when the body works on a column exactly as on each of

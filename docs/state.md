@@ -1,18 +1,25 @@
 # Goodward — current state
 
-One screen, brought current 29 December 2026. New coworker pickup:
+One screen, brought current 31 December 2026. New coworker pickup:
 [../HANDOFF.md](../HANDOFF.md). Detailed records:
 [design](design.md), [teaching](teaching.md), [microworld](microworld.md),
-[handoff](handoff.md) (history and learnables), and the forward view in
-[roadmap](roadmap.md) and [wishlist](wishlist.md).
+[handoff](handoff.md) (history and learnables), [the BQN/APL heritage
+audit](audit-bqn-apl.md), [the parity design](parity-design.md), and the
+forward view in [roadmap](roadmap.md) and [wishlist](wishlist.md).
 
 ## Green line
 
-- `just verify` is green: **506 test examples** (3 pending when the optional
-  Fashion-MNIST data is absent), **243** conformance checks, **22** example
+- `just verify` is green: **518 test examples** (3 pending when the optional
+  Fashion-MNIST data is absent), **309** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
   under [checking the work](teaching.md#checking-the-work). `just
   browser-test` is **13 passed**.
+- The BQN/APL audit and parity slice landed: `docs/audit-bqn-apl.md` names
+  where Goodward matches the open array state of the art and where it is
+  deliberately behind; `docs/parity-design.md` records the first post-audit
+  design round. `examples/heritage.txt` is the checked literate companion
+  (36 checks); `rotate`, `windows`, `ceiling`, `&` on counts, `replicate`,
+  `outer`, `assert` and `catch` joined the vocabulary.
 - The evaluator is exact where it says exact, with the per-verb audit in
   [the exact-chain audit](design.md#the-exact-chain-audit), and honest about
   the finite-difference fallback recorded in [the language](design.md#the-language).
@@ -41,7 +48,10 @@ One screen, brought current 29 December 2026. New coworker pickup:
   [the teaching notes](teaching.md).
 - **The evaluator and sample data:** a k/q-shaped array language over
   DuckDB with seeded `trades`, `syms`, `auctions` and `sequences` tables,
-  described in [the language](design.md#the-language) and [sample data](design.md#sample-data).
+  described in [the language](design.md#the-language) and [sample data](design.md#sample-data);
+  `rotate`, `windows`, `ceiling`, `replicate`, `outer`, `assert` and
+  `catch` (plus `&` on counts) sit beside the other words, and the heritage
+  audit keeps the BQN/APL comparison explicit.
 - **Authoring formats:** scripts, check files (`expr => want`, including
   companion files), and lesson files (`open:`, `want:`, `answer:`) all
   accept wrapped expressions under the continuation rules in

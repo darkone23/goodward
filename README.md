@@ -57,7 +57,10 @@ calculation in the middle.
 
 Coworker pickup: `HANDOFF.md`. Current state in one screen: `docs/state.md`. Design: `docs/design.md`.
 Teaching with it: `docs/teaching.md`. Working through the books after the
-puzzles: `docs/learning-path.md`. History and learnables: `docs/handoff.md`.
+puzzles: `docs/learning-path.md`. BQN/APL heritage audit and parity design:
+`docs/audit-bqn-apl.md`, `docs/parity-design.md` (with the checked companion
+`examples/heritage.txt`).
+History and learnables: `docs/handoff.md`.
 Forward view: `docs/roadmap.md`. Ideas for the next teaching pieces:
 `docs/wishlist.md`.
 
@@ -369,7 +372,7 @@ each. Guide lessons and companion sections have printable student copies
 print as reference booklets.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
-`div mod in like null`, `flip cols meta xasc xdesc lj value trans`, `tables`, `load`,
+`div mod in like null`, `flip cols meta xasc xdesc lj value trans rotate windows replicate`, `outer` (outer product), `assert` (fail unless true), `catch` (apply, else fallback), `tables`, `load`,
 `sin cos tan asin acos atan sinh cosh tanh sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
 `mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed),
 `dropout` (zero each item with probability p, the rest scaled to keep the average, from a

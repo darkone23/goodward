@@ -32,6 +32,7 @@ module Array.Prim (
     sortIndices,
     vectorLimit,
     chooseValue,
+    assertValue,
 ) where
 
 import Array.Error
@@ -519,6 +520,45 @@ joinValue x y = case (x, y) of
 reverseValue :: Value -> R Value
 reverseValue v = let n = countValue v in Right (if isAtom v then v else gatherValue v (build n (\i -> n - 1 - i)))
 
+{- | @k rotate x@: move the first k items to the end (right when k is
+negative), wrapping round the length. The count reads as BQN's dyadic
+Rotate and q's rotate; rebuilding through 'gatherValue' makes tables rotate
+rows the same way take, drop and reverse do.
+-}
+rotateValue :: Value -> Value -> R Value
+rotateValue n x = case n of
+    VInt k
+        | isAtom x || countValue x == 0 -> Right x
+        | otherwise ->
+            let len = countValue x
+                shift = fromIntegral (k `mod` fromIntegral len) :: Int
+             in Right (gatherValue x (build len (\i -> (i + shift) `mod` len)))
+    _ -> bad TypeErr "rotate" "the left side is how many places to rotate"
+
+{- | @n windows x@: every overlapping run of n adjacent items, one window per
+starting place, as BQN's dyadic Range/Windows. Fewer than n items gives no
+windows rather than an error, so a sliding calculation on a short series is
+simply empty.
+-}
+windowsValue :: Value -> Value -> R Value
+windowsValue n x = case n of
+    VInt k
+        | k < 1 -> bad LengthErr "windows" "a window must hold at least one item"
+        | k > fromIntegral len -> Right (mkList [])
+        | toInteger (len - width + 1) * toInteger width > toInteger vectorLimit ->
+            bad LimitErr "windows" "more than 50,000,000 items"
+        | otherwise ->
+            Right
+                ( mkList
+                    [ gatherValue x (build width (i +))
+                    | i <- [0 .. len - width]
+                    ]
+                )
+      where
+        len = countValue x
+        width = fromIntegral k
+    _ -> bad TypeErr "windows" "the left side is how many items each window holds"
+
 firstValue :: Value -> R Value
 firstValue v = case v of
     VDual _ -> indexValue v (VInt 0)
@@ -546,7 +586,48 @@ vectorOnly verb f = \case
 whereValue :: Value -> R Value
 whereValue = vectorOnly "&" $ \case
     CBool v -> Right (VVec (CInt (U.map fromIntegral (U.findIndices id v))))
-    c -> bad TypeErr "&" ("needs booleans, not " <> typeName (VVec c))
+    CInt v -> VVec . CInt . U.map fromIntegral <$> countIndices "&" v
+    c -> bad TypeErr "&" ("needs booleans or counts, not " <> typeName (VVec c))
+
+{- | The indices a vector of non-negative counts expands to: @2 0 1@ gives
+@0 0 2@, the q @where@ and BQN Indices idea. One guard keeps every caller
+under the vector limit.
+-}
+countIndices :: Text -> U.Vector Int64 -> R (U.Vector Int)
+countIndices verb v = do
+    when (U.any (< 0) v) (bad LengthErr verb "counts must be zero or more")
+    let total = U.foldl' (\acc n -> acc + toInteger n) (0 :: Integer) v
+    when (total > toInteger vectorLimit) (bad LimitErr verb "more than 50,000,000 items")
+    let totalInt = fromIntegral total :: Int
+    pure $ runST $ do
+        out <- UM.new totalInt
+        let go i off
+                | i >= U.length v = pure ()
+                | otherwise = do
+                    let c = fromIntegral (v U.! i) :: Int
+                    when (c > 0) (UM.set (UM.slice off c out) i)
+                    go (i + 1) (off + c)
+        go 0 0
+        U.unsafeFreeze out
+
+{- | @counts replicate x@: BQN's dyadic Replicate and APL's compress: keep
+item i of x count i times. A single count repeats every item. Rebuilding
+through 'gatherValue' makes tables repeat rows like the other gather words.
+-}
+replicateValue :: Value -> Value -> R Value
+replicateValue counts x = do
+    cs <- case counts of
+        VInt k
+            | k < 0 -> bad LengthErr "replicate" "counts must be zero or more"
+            | toInteger (countValue x) * toInteger k > toInteger vectorLimit ->
+                bad LimitErr "replicate" "more than 50,000,000 items"
+            | otherwise -> Right (U.replicate (countValue x) k)
+        VVec (CInt v)
+            | U.length v == countValue x -> Right v
+            | otherwise -> bad LengthErr "replicate" (T.pack (show (U.length v)) <> " counts against " <> T.pack (show (countValue x)))
+        _ -> bad TypeErr "replicate" "the left side is a count, or one whole count per item"
+    inds <- countIndices "replicate" cs
+    Right (gatherValue x inds)
 
 groupValue :: Value -> R Value
 groupValue = vectorOnly "=" $ \c ->
@@ -1268,6 +1349,28 @@ joinText sep v = case (sep, v) of
     (VText _, VText t) -> Right (VText t)
     _ -> bad TypeErr "sv" "needs a separator on the left and texts on the right"
 
+{- | @assert x@ (or @assert[message;x]@): return x when it is a true
+Boolean, a non-zero non-null number, or a list whose items are all true;
+otherwise fail with kind @assert@. It returns its argument so it can sit
+inside an expression, the way BQN's Assert and APL's guarded checks do.
+-}
+assertValue :: Text -> Value -> R Value
+assertValue msg x = do
+    ok <- truthy x
+    if ok then Right x else bad AssertErr "assert" msg
+  where
+    truthy = \case
+        VBool b -> Right b
+        VInt n -> Right (n /= 0 && n /= nullInt)
+        VFloat d -> Right (not (isNaN d) && d /= 0)
+        VVec c -> case c of
+            CBool v -> Right (U.and v)
+            CInt v -> Right (U.all (\n -> n /= 0 && n /= nullInt) v)
+            CFloat v -> Right (U.all (\d -> not (isNaN d) && d /= 0) v)
+            _ -> bad TypeErr "assert" ("needs booleans or numbers, not " <> typeName (VVec c))
+        VList xs -> Right . and =<< mapM truthy (V.toList xs)
+        _ -> bad TypeErr "assert" ("needs a truth value, not a " <> typeName x)
+
 -- | The code of each text's first character; null for an empty text.
 ordCol :: Column -> R Column
 ordCol = \case
@@ -1357,6 +1460,12 @@ prims =
         , ("lj", Prim Nothing (d2 leftJoin))
         , ("mm", Prim Nothing (d2 matrixProduct))
         , ("reshape", Prim Nothing (d2 reshapeValue))
+        , ("rotate", Prim Nothing (d2 rotateValue))
+        , ("windows", Prim Nothing (d2 windowsValue))
+        , ("replicate", Prim Nothing (d2 replicateValue))
+        , ("assert", Prim (m1 (assertValue "condition is false")) Nothing)
+        , ("catch", Prim Nothing Nothing)
+        , ("outer", Prim Nothing Nothing)
         , -- numbers from a seed, and the usual maths
           ("rand", Prim (m1 (randValue 1)) (d2 seeded))
         , ("sin", maths "sin" sin)

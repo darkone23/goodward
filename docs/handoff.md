@@ -1,10 +1,36 @@
 # Handoff
 
-Written 23 December 2026; brought current 27 December 2026. **The current
+Written 23 December 2026; brought current 31 December 2026. **The current
 state in one screen is [docs/state.md](state.md).** This file keeps the
 detailed record and learnables for whoever picks the work up; the forward
 view and parked items live in [docs/roadmap.md](roadmap.md) and
 [docs/wishlist.md](wishlist.md).
+
+## BQN/APL heritage audit (31 December)
+
+- **Audit.** `docs/audit-bqn-apl.md` compares Goodward against BQN's
+  documentation and the Computer History Museum's APL source article across
+  notation, arrays, structure, folds, rank/fills, trains/combinators,
+  scope/namespaces, errors, the store and teaching/literacy. The verdict:
+  strong k/q array-and-table language and teaching/data layer; deliberately
+  behind BQN on high-rank arrays/fills, trains/tacit, namespaces and
+  catch/undo/under. Those gaps are named rather than implied.
+- **Literate companion.** `examples/heritage.txt` (36 checks, run by
+  ScriptSpec) puts prose around checked lines for the APL sieve, structure
+  words, cycling versus fills, closures, folds/each, tables and the parity
+  slice, and names the gaps in prose.
+- **Structure words.** `rotate` and `windows` join `Array.Prim` (with
+  length/type/limit checks and table-aware gather), and `ceiling` is a
+  prelude `{-_ -x}`. They are in the Primer, Glossary (duplicate `cor` row
+  removed), `README.md`, `docs/design.md`, `spec/conformance.txt` and
+  EvalSpec.
+- **Parity design round (31 December).** `docs/parity-design.md` records
+  the design; the slice adds `&` on non-negative counts, `replicate`,
+  `outer[f;x;y]`, `assert` (new `assert` error kind) and
+  `catch[f;x;fallback]` with session rollback. All are in the Primer,
+  Glossary, conformance and EvalSpec. `just verify` is green at **518
+  tests** (3 pending without Fashion-MNIST), 309 conformance, 22 example,
+  17 Euler; `just browser-test` stays 13 passed.
 
 ## Harmonic companions, performance, visible examples, and target-stack priorities (27 December)
 

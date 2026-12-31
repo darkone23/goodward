@@ -21,6 +21,7 @@ data ErrKind
     | NameErr
     | NyiErr
     | LimitErr
+    | AssertErr
     | StoreErr
     | SysErr
     deriving (Eq, Show)
@@ -42,6 +43,7 @@ kindName = \case
     NameErr -> "name"
     NyiErr -> "nyi"
     LimitErr -> "limit"
+    AssertErr -> "assert"
     StoreErr -> "store"
     SysErr -> "unexpected"
 

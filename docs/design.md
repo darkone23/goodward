@@ -174,7 +174,9 @@ Words in this table that the kernel covers are names for the kernel form:
 | Kind | Names |
 |---|---|
 | Arithmetic and comparison, applied element-wise with scalar extension | `+ - * %` (divide) `= <> < > <= >=` `&` (min/and) `\|` (max/or) |
-| Structure | `,` join, `#` take, `_` drop, `@` index, `!` make dictionary, `til`, `count`, `first`, `last`, `reverse`, `distinct`, `where`, `group`, `asc`, `desc`, `iasc`, `idesc` |
+| Structure | `,` join, `#` take, `_` drop, `@` index, `!` make dictionary, `reshape`, `rotate`, `windows`, `replicate`, `til`, `count`, `first`, `last`, `reverse`, `distinct`, `where` (Booleans or counts), `group`, `asc`, `desc`, `iasc`, `idesc` |
+| Combining | `outer[f;x;y]` (APL outer product / BQN Table) |
+| Error handling | `assert x` / `assert[msg;x]` (returns x or fails with kind `assert`), `catch[f;x;fallback]` (session-rolling recovery) |
 | Aggregates | `sum`, `avg`, `min`, `max`, `med`, `dev` |
 | Running | `sums`, `maxs`, `mins`, `deltas`, `prev`, `next` |
 | Modifiers | `f/` reduce, `f\` scan, `f'` each |
@@ -253,8 +255,12 @@ Haskell).
   directory. URLs and glob patterns are refused, and DuckDB's remote-file
   extension is never loaded.
 
-**Errors** name the kind (`parse`, `type`, `length`, `rank`, `name`) and, for
-parse errors, point at the position. An error never takes the server down.
+**Errors** name the kind (`parse`, `type`, `length`, `rank`, `name`,
+`assert`) and, for parse errors, point at the position. An error never takes
+the server down. `assert` raises the `assert` kind on a false condition;
+`catch[f;x;fallback]` restores the session bindings on a runtime failure
+and returns or calls the fallback, while parse errors and already-committed
+store writes stay outside its rollback (see `docs/parity-design.md`).
 
 **One evaluation at a time.** The session sits behind a lock; a second
 request waits its turn. A failed or cancelled evaluation leaves the session's
@@ -823,12 +829,13 @@ The rest of the language's verbs either work only on tables, text, views
 or queries (`tables`, `load`, `save`, `drop`, `select`, `update`,
 `explain`, `flip`, `cols`, `meta`, `xasc`, `xdesc`, `lj`, `value`, `vs`,
 `sv`, `ord`, `chr`, `upper`, `lower`, `grid`, `circle`, `waves`,
-`ruler`, `turtle`) or are the remaining shape/statistic words (`last`,
-`sums`, `mins`, `maxs`, `deltas`, `prev`, `next`, `med`, `dev`, `wavg`,
-`cor`, `bin`, `mavg`, `msum`, `mmax`, `mmin`, `^`, `!`, `_` dyad, `?`
-and the rest not named above). None is in the slope-word sets: if a
-dual ever reaches one, the evaluator's guard calls `severR` with its
-name and `grad` falls back to nudging with the same coaching note.
+`ruler`, `turtle`) or are the remaining shape/statistic, control and
+combining words (`last`, `sums`, `mins`, `maxs`, `deltas`, `prev`, `next`,
+`med`, `dev`, `wavg`, `cor`, `bin`, `mavg`, `msum`, `mmax`, `mmin`,
+`rotate`, `windows`, `replicate`, `outer`, `assert`, `catch`, `^`, `!`,
+`_` dyad, `?` and the rest not named above). None is in the slope-word
+sets: if a dual ever reaches one, the evaluator's guard calls `severR` with
+its name and `grad` falls back to nudging with the same coaching note.
 Every severing verb's fallback line says which word broke the chain and
 that the number shown is the nudge's finite-difference estimate; it is
 one sentence under the value, never a warning banner. Example:

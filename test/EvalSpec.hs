@@ -171,6 +171,61 @@ spec = do
             "((2 3) reshape 1+til 6)@1" `shouldEvalTo` "4 5 6"
         it "reshape refuses a shape that does not fit" $
             "(2 3) reshape til 7" `shouldFailWith` LengthErr
+        it "rotate turns lists, vectors and rows, wrapping both ways" $ do
+            "2 rotate 1 2 3 4" `shouldEvalTo` "3 4 1 2"
+            "-1 rotate 1 2 3" `shouldEvalTo` "3 1 2"
+            "3 rotate 1 2 3" `shouldEvalTo` "1 2 3"
+            "4 rotate 1 2 3" `shouldEvalTo` "2 3 1"
+            "2 rotate 7" `shouldEvalTo` "7"
+            "2 rotate ()" `shouldEvalTo` "()"
+        it "windows gives every overlapping run, and none when it cannot fit" $ do
+            "3 windows 1 2 3 4" `shouldEvalTo` "((1 2 3);(2 3 4))"
+            "2 windows 1 2 3" `shouldEvalTo` "((1 2);(2 3))"
+            "count 5 windows 1 2 3" `shouldEvalTo` "0"
+            "0 windows 1 2 3" `shouldFailWith` LengthErr
+            "2.5 windows 1 2 3" `shouldFailWith` TypeErr
+        it "ceiling rounds up, as floor rounds down" $ do
+            "ceiling 2.1" `shouldEvalTo` "3"
+            "ceiling -2.1" `shouldEvalTo` "-2"
+            "ceiling 2.1 3.9" `shouldEvalTo` "3 4"
+        it "where expands non-negative counts into repeated indices" $ do
+            "&2 0 1" `shouldEvalTo` "0 0 2"
+            "&1 0 2 0" `shouldEvalTo` "0 2 2"
+            "&0 0" `shouldEvalTo` "()"
+            "&2 -1" `shouldFailWith` LengthErr
+            "&1.5 2" `shouldFailWith` TypeErr
+        it "replicate repeats each item by its count" $ do
+            "2 0 1 replicate 10 20 30" `shouldEvalTo` "10 10 30"
+            "2 replicate 1 2 3" `shouldEvalTo` "1 1 2 2 3 3"
+            "1 2 replicate 10 20 30" `shouldFailWith` LengthErr
+            "-1 replicate 1 2" `shouldFailWith` LengthErr
+            "100000000 replicate 1" `shouldFailWith` LimitErr
+            "1.5 replicate 1 2 3" `shouldFailWith` TypeErr
+        it "outer applies a function across every pair, keeping atom rank" $ do
+            "outer[*;1 2 3;4 5]" `shouldEvalTo` "(4 5;8 10;12 15)"
+            "outer[+;1;2 3]" `shouldEvalTo` "3 4"
+            "outer[+;1 2;3]" `shouldEvalTo` "4 5"
+            "outer[+;1;2]" `shouldEvalTo` "3"
+            "outer[+;1 2;3 4;5]" `shouldFailWith` RankErr
+            "outer[1;2;3]" `shouldFailWith` TypeErr
+        it "assert returns its argument or fails with assert" $ do
+            "assert 1b" `shouldEvalTo` "1b"
+            "assert 1 2 3" `shouldEvalTo` "1 2 3"
+            "assert[\"all positive\"; 1 2 3]" `shouldEvalTo` "1 2 3"
+            "assert 0" `shouldFailWith` AssertErr
+            "assert 101b" `shouldFailWith` AssertErr
+            "assert[\"bad\"; 0>1]" `shouldFailWith` AssertErr
+        it "catch returns the fallback and restores the session on failure" $ do
+            "catch[{x+1};2;0]" `shouldEvalTo` "3"
+            "catch[{x+\"a\"};1;0]" `shouldEvalTo` "0"
+            "catch[{assert 0};1;{\"caught\"}]" `shouldEvalTo` "\"caught\""
+            "catch[{x+\"a\"};1;{(lower x) like \"type*\"}]" `shouldEvalTo` "1b"
+            "catch[+;1;0]" `shouldEvalTo` "0"
+            store <- sampleStore
+            r <- runWith store ["catch[{inside: 5; assert 0};1;0]", "inside"]
+            case r of
+                Left e -> errKind e `shouldBe` NameErr
+                Right v -> expectationFailure (T.unpack ("the caught assignment leaked: " <> renderValue v))
         it "dates and times" $ do
             "2026.01.05+1" `shouldEvalTo` "2026.01.06"
             "2026.01.09-2026.01.05" `shouldEvalTo` "4"
@@ -214,6 +269,12 @@ spec = do
             store <- sampleStore
             r <- runText store (Deadline (UTCTime (fromGregorian 2000 1 1) 0)) baseEnv "{1}'1 2 3"
             void r `shouldSatisfy` either ((== LimitErr) . errKind) (const False)
+        it "outer honours the deadline in every branch" $ do
+            store <- sampleStore
+            let past = Deadline (UTCTime (fromGregorian 2000 1 1) 0)
+            forM_ ["outer[{x+y};1;1 2 3]", "outer[{x+y};1 2;1]", "outer[{x+y};1 2;3 4]"] $ \src -> do
+                r <- runText store past baseEnv src
+                void r `shouldSatisfy` either ((== LimitErr) . errKind) (const False)
 
     describe "random numbers and maths" $ do
         it "rand gives that many numbers from zero up to one" $ do
@@ -434,6 +495,9 @@ spec = do
         it "a column by name" $ givenThat t "t2@\"v\"" "3 1 2"
         it "xdesc sorts by a column" $ givenThat t "(\"v\" xdesc t2)@\"k\"" "(\"a\";\"c\";\"b\")"
         it "take keeps the first rows" $ givenThat t "(2#t2)@\"v\"" "3 1"
+        it "rotate turns a table's rows" $ givenThat t "(1 rotate t2)@\"v\"" "1 2 3"
+        it "replicate repeats a table's rows by the same counts" $
+            givenThat t "(2 0 1 replicate t2)@\"v\"" "3 3 2"
         it "lj fills nulls where there is no match" $
             givenThat (t <> ["r: flip (\"k\";\"w\")!(\"a\" \"c\";10 30)"]) "null (t2 lj r)@\"w\"" "010b"
         it "lj refuses a repeated key on the right" $ do

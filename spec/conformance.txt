@@ -270,6 +270,80 @@ line: {[x] {[th] (x*th@0)+th@1}}
 counter: {[start] step: 2; {start+step*x}}
 (counter 10) 3 => 16
 
+# Rotation, windows, ceiling: small BQN/APL-shaped structure words
+2 rotate 1 2 3 4 => 3 4 1 2
+-1 rotate 1 2 3 => 3 1 2
+0 rotate 1 2 3 => 1 2 3
+3 rotate 1 2 3 => 1 2 3
+4 rotate 1 2 3 => 2 3 1
+rotate[2;1 2 3] => 3 1 2
+2 rotate () => ()
+2 rotate 7 => 7
+count 2 rotate (2 2) reshape til 4 => 2
+3 windows 1 2 3 4 => ((1 2 3);(2 3 4))
+2 windows 1 2 3 => ((1 2);(2 3))
+count 1 windows 1 2 3 => 3
+count 5 windows 1 2 3 => 0
+0 windows 1 2 3 => !length
+windows[-1;1 2] => !length
+2.5 windows 1 2 3 => !type
+ceiling 2.1 => 3
+ceiling -2.1 => -2
+ceiling 2.0 => 2
+ceiling 5 => 5
+ceiling 2.1 3.9 => 3 4
+
+# Indices and replicate: BQN's / and q's where
+&2 0 1 => 0 0 2
+&1 0 2 0 => 0 2 2
+&0 0 => ()
+&1 2 3 => 0 1 1 2 2 2
+2 0 1 replicate 10 20 30 => 10 10 30
+1 0 1 replicate 10 20 30 => 10 30
+2 replicate 1 2 3 => 1 1 2 2 3 3
+0 0 replicate 10 20 => ()
+replicate[2;1 2] => 1 1 2 2
+&2 -1 => !length
+&1.5 2 => !type
+1 2 replicate 10 20 30 => !length
+replicate[2 0 1;10 20] => !length
+1.5 replicate 1 2 3 => !type
+-1 replicate 1 2 => !length
+100000000 replicate 1 => !limit
+
+# Outer product: APL's circle-dot and BQN's Table
+outer[*;1 2 3;4 5] => (4 5;8 10;12 15)
+outer[+;1;2 3] => 3 4
+outer[+;1 2;3] => 4 5
+outer[+;1;2] => 3
+outer[{x+y};1 2;3 4] => (4 5;5 6)
+outer[+;1 2;3 4 5] => (4 5 6;5 6 7)
+outer[+;1 2;3 4;5] => !rank
+outer[+;1 2;flip (,"a")!,1 2] => !type
+
+# Assert and catch: BQN's ! and catch
+assert 1b => 1b
+assert 1<2 => 1b
+assert 2 => 2
+assert 1 2 3 => 1 2 3
+assert () => ()
+assert["all positive"; 1 2 3] => 1 2 3
+assert 101b => !assert
+assert 0 => !assert
+assert["must be positive"; 0>1] => !assert
+assert[5;1b] => !type
+assert "ok" => !type
+catch[{x+"a"};1;0] => 0
+catch[{x+1};2;0] => 3
+catch[{x+"a"};1;{(lower x) like "type*"}] => 1b
+catch[{assert 0};1;{"caught"}] => "caught"
+catch[{assert["bad";0]};1;{"caught"}] => "caught"
+catch[{inside: 5; assert 0};1;0] => 0
+inside => !name
+catch[+;1;0] => 0
+catch[+;1] => !rank
+outer[1;2;3] => !type
+
 # Shapes of nested lists
 shape 5 => 0#0
 shape 1 2 3 => ,3

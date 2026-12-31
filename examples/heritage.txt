@@ -1,0 +1,134 @@
+# Array heritage: APL and BQN tested in Goodward
+#
+# A literate comparison: each paragraph says what the older languages
+# taught, and each checked line writes the same idea in this language's
+# k/q-shaped words. Run it with
+#     goodward check examples/heritage.txt
+# This file is the second source for docs/audit-bqn-apl.md: where a line
+# holds, the idea has a working equivalent; where prose names a gap, no
+# checked line pretends otherwise.
+
+# 1. Notation first, then a machine
+#
+# Iverson's notation was a way to describe algorithms before it was a
+# programming language: the APL article recalls that the System/360
+# instruction set was described in it, with the prose as a line-by-line aid
+# to study. That is the literate ambition here too - the explanation and
+# the executable line should be readable against each other.
+2*4+3 => 14
+(2*4)+3 => 11
+2*(4+3) => 14
+
+# 2. Whole arrays at a time
+#
+# APL created vectors automatically and let a scalar meet a whole vector.
+# A name held whatever shape its expression made; nothing was declared.
+A: 2+1 2 3
+A => 3 4 5
+(+/A)%count A => 4
++/A>3 => 2
+
+# 3. The prime sieve
+#
+# The article's famous one-liner is (~T in T outer-product T) / T: drop
+# the first of the range, form the multiplication table, mark which numbers
+# appear in it, and select the ones that do not. Goodward writes the table
+# with outer now, and the older each-adverb closure still says the same
+# thing because x*T broadcasts the scalar over the whole right side. The
+# table is raveled with ,/ so membership asks about every entry.
+R: 12
+T: 1_1+!R
+T => 2 3 4 5 6 7 8 9 10 11 12
+P: {x*T}'T
+P@0 => 4 6 8 10 12 14 16 18 20 22 24
+T in ,/P => 00101011101b
+T@&~T in ,/P => 2 3 5 7 11
+T@&~T in ,/outer[*;T;T] => 2 3 5 7 11
+
+# 4. Structure along an axis
+#
+# BQN's leading-axis model made structure words work on the first axis and
+# let rank and cells move them to another. Goodward has the q-shaped subset:
+# reshape builds a list of rows, transpose swaps rows and columns, rotate
+# turns the leading axis, and windows gives overlapping runs of it. It has
+# no rank or cells modifier, and no true high-rank arrays below the nested
+# lists (the audit keeps that gap explicit).
+2 rotate til 5 => 2 3 4 0 1
+3 windows 1 2 3 4 5 => ((1 2 3);(2 3 4);(3 4 5))
+(2 3) reshape til 6 => ((0 1 2);(3 4 5))
+shape (2 3) reshape til 6 => 2 3
+trans ((1 2 3);(4 5 6)) => ((1 4);(2 5);(3 6))
+
+# 5. Fills, cycling, and empty shapes
+#
+# BQN gives every array a fill element (0 for numbers, space for text) and
+# uses it when take or reshape has to pad. Goodward follows k and q instead:
+# take past a list's end repeats the list, and a window wider than the
+# series simply gives no windows. Both are coherent choices; the difference
+# matters when a program is ported from BQN.
+7#1 2 => 1 2 1 2 1 2 1
+count 3 windows 1 2 => 0
+shape () => ,0
+
+# 6. Tacit trains versus written arguments
+#
+# BQN's (identity + reverse) applied to the range gives a constant row for
+# an odd-length range. Goodward has lambdas and adverbs but no trains or
+# tacit composition, so the same idea names its argument x. The explicit
+# line is the whole answer, not a placeholder.
+{x+|x} til 5 => 4 4 4 4 4
+
+# 7. Folds, scans, and item by item
+#
+# APL's operators that take a function - reduction, scan, each - are the
+# same three adverbs Goodward uses. The habit transfers without translation.
++/1+til 10 => 55
++\1 4 9 => 1 5 14
+{x*x}'1+til 5 => 1 4 9 16 25
+
+# 8. Closures and the name a function remembers
+#
+# BQN's lexical scope makes a closure remember the names where it was made;
+# Goodward's closures do too, even though a called function can also see
+# the caller's names (the dynamic-scope corner the Primer documents).
+adder: {[n] {x+n}}
+(adder 5) 10 => 15
+n: 100
+(adder 5) 10 => 15
+
+# 9. Tables and the store: Goodward's own country
+#
+# APL's arrays and q's tables meet here as columns in a local DuckDB store.
+# This is the part that goes beyond either reference document: a query is
+# an expression, its result is a value, and a script can name it.
+t: flip ("sym";"price")!(("A";"B";"A");10 20 30)
+count select from t where price>10 => 2
+sum (select from t where price>10)@"price" => 50
+cols select total: sum price by sym from t => ("sym";"total")
+
+# 10. Parity words: indices, replicate, outer products, assert and catch
+#
+# This is the slice landed after the audit. BQN's monadic / and q's where
+# on counts both become & on non-negative counts; BQN's dyadic / and APL's
+# compress become replicate. The APL outer product has no new glyph here:
+# outer[f;x;y] takes the function as a value in brackets, the way grad does,
+# and keeps atom rank on either side. assert returns its argument or raises
+# an assert error; catch rolls back the session and returns a fallback (or
+# calls a fallback function with the error text). Trains, rank/fills,
+# namespaces and undo/under are still named in the next section.
+&2 0 1 => 0 0 2
+&1 2 3 => 0 1 1 2 2 2
+2 0 1 replicate 10 20 30 => 10 10 30
+2 replicate 1 2 3 => 1 1 2 2 3 3
+outer[*;1 2 3;4 5] => (4 5;8 10;12 15)
+assert 3=2+1 => 1b
+catch[{x+1};2;0] => 3
+catch[{x+"a"};1;{"caught"}] => "caught"
+
+# 11. What the audit still sees ahead
+#
+# These have checked lines above only where Goodward can write them: a true
+# high-rank array model with fills, rank/cells/depth modifiers, trains and
+# tacit combinators, namespaces and lexical-only scope, and error handling
+# such as undo/under or compose. Naming them here keeps them from looking
+# finished just because the prose sounds complete.

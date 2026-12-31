@@ -192,7 +192,7 @@ primerSections =
     , PrimerSection
         "6. Indexes, Booleans, choices, and shapes"
         [ PProse "Positions count from zero. `x@i` picks one position. Comparisons (`=`, `<`, `>`, `<=`, `>=`, `<>`) work item by item and give Booleans; `where` turns a Boolean list into the positions that are true, so `x@where x>3` picks every item that passes. `?[test;a;b]` chooses `a` where the test is true and `b` where it is false, item by item."
-        , PProse "`#` takes a count on the left, `_` drops that many on the left, `^` sorts ascending, `|` reverses, and `shape` reports the lengths of a list's dimensions. `trans` turns rows into columns and `reshape` folds a flat list into a given shape."
+        , PProse "`#` takes a count on the left, `_` drops that many on the left, `^` sorts ascending, `|` reverses, and `shape` reports the lengths of a list's dimensions. `trans` turns rows into columns, `reshape` folds a flat list into a given shape, `n rotate x` turns a list round by n places, and `n windows x` gives every overlapping run of n items. `ceiling` rounds up where `floor` (`_`) rounds down."
         , PExamples
             [ exWith ["x: 5 1 4 2 9 3"] "x@where x>3" "5 4 9"
             , ex "1 2 3>2" "0b 0b 1b"
@@ -201,11 +201,32 @@ primerSections =
             , ex "shape (1 2 3;4 5 6)" "2 3"
             , ex "trans (1 2 3;4 5 6)" "(1 4;2 5;3 6)"
             , ex "(2 3) reshape 1+til 6" "(1 2 3;4 5 6)"
+            , ex "2 rotate 1 2 3 4" "3 4 1 2"
+            , ex "-1 rotate 1 2 3" "3 1 2"
+            , ex "3 windows 1 2 3 4" "((1 2 3);(2 3 4))"
+            , ex "ceiling 2.1" "3"
             ]
         , PNote "`~` matches whole values, shape included; `=` compares item by item. And `<` takes its whole right side: `(100 200 300)@0<150` asks `@` to index by a Boolean rather than comparing the first item. Write `((100 200 300)@0)<150`."
         ]
     , PrimerSection
-        "7. How shapes meet"
+        "7. Replicating, outer products, and failing safely"
+        [ PProse "`&` (`where`) on Booleans gives the positions of the yeses. On non-negative counts it gives the indices repeated that many times: `&2 0 1` is `0 0 2`, the same idea as q's `where` and BQN's Indices. `counts replicate x` keeps each item of `x` the number of times its count says; a single count repeats every item. `outer[f;x;y]` applies a function between every item of `x` and every item of `y`, the APL outer product (and BQN's Table): `outer[*;1 2 3;4 5]` is a three-row multiplication table. An atom on one side keeps its rank, so `outer[+;1;2 3]` is `3 4`, not a one-row matrix."
+        , PProse "`assert x` returns `x` when it is true (or non-zero, or a list whose items are all true) and fails with an `assert` error otherwise; `assert[message;x]` adds your message. `catch[f;x;fallback]` applies `f` to `x`; if it fails, the session is put back as it was and `fallback` is returned, or called with the error text when `fallback` is a function. A syntax error never reaches `catch`, because parsing happens before evaluation."
+        , PExamples
+            [ ex "&2 0 1" "0 0 2"
+            , ex "2 0 1 replicate 10 20 30" "10 10 30"
+            , ex "2 replicate 1 2 3" "1 1 2 2 3 3"
+            , ex "outer[*;1 2 3;4 5]" "(4 5;8 10;12 15)"
+            , ex "outer[+;1;2 3]" "3 4"
+            , ex "assert 2>1" "1b"
+            , ex "assert[\"positive\"; 3>0]" "1b"
+            , ex "catch[{x+1};2;0]" "3"
+            , ex "catch[{x+\"a\"};1;0]" "0"
+            ]
+        , PNote "The new words share the existing shape and error rules: `replicate` rebuilds through the same gather path as take and rotate, so tables repeat rows; `assert` adds an `assert` error kind for check files (`=> !assert`); and `catch` rolls back session names, though a store write already done is not rolled back."
+        ]
+    , PrimerSection
+        "8. How shapes meet"
         [ PProse "A single number extends across a whole vector, item by item: `1 2 3+10` is `11 12 13`. Two vectors pair item by item and must be the same length: `1 2+2 3` gives `3 5`, while two vectors of different lengths give a length error."
         , PProse "A list of rows (a matrix) can also meet a vector. If the vector is as wide as a row, it reaches every row; if the vector's length is the number of rows, one item reaches each row. When the shape you meant is not obvious, make it explicit with `reshape` or parentheses."
         , PExamples
@@ -218,7 +239,7 @@ primerSections =
         , PNote "A shape error names both lengths: `length +: 3 against 2`. Check both sides' `shape` before rewriting the line; usually one side needs an atom or a `reshape`."
         ]
     , PrimerSection
-        "8. Corner cases worth knowing"
+        "9. Corner cases worth knowing"
         [ PProse "These are the lines that most often surprise a new reader. The middle column says the same intention plainly; the right column is the rule behind the difference. The Guide's lesson Wrong turns, met on purpose walks some of the same traps as frames you can try."
         , PTraps
             [ trap "2*3,4" "(2*3),4" "`,` is a verb: it takes its whole right side, so `2*3,4` is `2*(3,4)`. Parenthesize what the comma should not swallow."
@@ -234,7 +255,7 @@ primerSections =
             ]
         ]
     , PrimerSection
-        "9. Where a line runs makes a difference"
+        "10. Where a line runs makes a difference"
         [ PProse "A name survives only as far as its session. In the console, several lines run as one script, all or nothing, and names you define stay in the session. In the Guide, every frame runs in a fresh session: its Given lines are set up, but a name from the console or from another frame is not visible. On Explore, the worksheet's cells share one sheet session in order, while an experiment's knobs keep nothing."
         , PProse "In a script file, one statement a line; a line starting with `/ ` is a note, and a line starting with white space continues the line above. In a check file, each line is a claim `expression => expected`, and a `#` line starts a new section — definitions do not cross it. In a lesson file, definitions do not travel between frames either: write what a frame needs as a `given:` line."
         ]

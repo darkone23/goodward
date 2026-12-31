@@ -9,8 +9,8 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest wave has left the tree at **506 tests** under
-`just verify` (3 pending without optional Fashion-MNIST data), with 243
+Since then the latest wave has left the tree at **518 tests** under
+`just verify` (3 pending without optional Fashion-MNIST data), with 309
 conformance, 22 example and 17 Euler checks, plus 13 Playwright browser
 tests under `just browser-test`.
 
@@ -91,6 +91,42 @@ step/dependencies (non-goal), a full generated-practice machine beyond
 P14, new chart kinds, and C5's convolutional/wider-d2l frontier until C4
 measures the gate.
 
+## Parity design round (31 December)
+
+- **Design.** `docs/parity-design.md` chooses the first post-audit slice:
+  indices/replicate, outer product, and assert/catch, kept k/q-shaped and
+  checked; high-rank arrays/fills, trains, namespaces, undo/under remain
+  deferred with stated reasons.
+- **Landed words.** `&` on non-negative counts gives repeated indices;
+  `counts replicate x` repeats items/rows (`gatherValue` path, shared
+  budget, length/type errors); `outer[f;x;y]` is the APL/BQN table keeping
+  atom rank and refusing tables/dicts; `assert` raises a new `assert` error
+  kind (returns its argument when truthy); `catch[f;x;fallback]` restores
+  session bindings on failure and returns/calls the fallback with error
+  text. Primer, Words panel, `spec/conformance.txt`, EvalSpec and the
+  heritage companion cover the rules.
+- **Checks.** `just verify` is green at **518 tests** (3 pending without
+  Fashion-MNIST), 309 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed.
+
+## BQN/APL heritage audit (31 December)
+
+- **Audit and literate companion.** `docs/audit-bqn-apl.md` compares
+  Goodward with BQN's syntax/types/primitives/leading-axis/fill/train
+  documentation and the Computer History Museum's APL source article, and
+  ranks the gaps: high-rank arrays/fills and trains/namespaces are the
+  large deferred ones; small structural words and error handling are the
+  near ones. `examples/heritage.txt` (36 checks) is the checked literate
+  comparison and names the gaps in prose; ScriptSpec runs it.
+- **Structure words.** `rotate` turns vectors/lists/table rows both ways,
+  `windows` gives overlapping runs (empty when too wide), and `ceiling`
+  rounds up as the prelude `{-_ -x}`. They are taught in the Primer and
+  Words panel, defined in `spec/conformance.txt`, and pinned by EvalSpec;
+  the duplicate `cor` glossary row is gone.
+- **Checks.** `just verify` is green at **511 tests** (3 pending without
+  Fashion-MNIST), 264 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed. (Superseded by the parity design round counts above.)
+
 ## Latest landed wave: explanations, chart tooltips and textbook (29 December)
 
 - **Expression explainer.** Every result now carries phrase cards and a
@@ -105,6 +141,7 @@ measures the gate.
   the result, chart, explanation and steps in place.
 - **Checks.** `just verify` **506 tests** (3 pending without Fashion-MNIST),
   243 conformance, 22 example, 17 Euler; `just browser-test` **13 passed**.
+  (Superseded by the 31 December heritage audit counts above.)
 
 ## Latest landed wave: T2 Gann-style trading shelf (27 December)
 
