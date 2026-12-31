@@ -59,7 +59,8 @@ Coworker pickup: `HANDOFF.md`. Current state in one screen: `docs/state.md`. Des
 Teaching with it: `docs/teaching.md`. Working through the books after the
 puzzles: `docs/learning-path.md`. BQN/APL heritage audit and parity design:
 `docs/audit-bqn-apl.md`, `docs/parity-design.md` (with the checked companion
-`examples/heritage.txt`).
+`examples/heritage.txt`). Combinator pickup order:
+`docs/combinator-wishlist.md`.
 History and learnables: `docs/handoff.md`.
 Forward view: `docs/roadmap.md`. Ideas for the next teaching pieces:
 `docs/wishlist.md`.

@@ -91,6 +91,16 @@ step/dependencies (non-goal), a full generated-practice machine beyond
 P14, new chart kinds, and C5's convolutional/wider-d2l frontier until C4
 measures the gate.
 
+## Combinator pickup order (31 December)
+
+- `docs/combinator-wishlist.md` records the ordered combinator wishlist for
+  whoever picks it up: **K1** first-class combinator values with both
+  valences (`atop`, `over`, `before`, `after`, `constant`, `swap`,
+  `valences`), then **K2** user-written valences (design first), **K3**
+  prelude/companion, **K4** `choose`, and the larger design steps **K5**
+  cells/rank/depth, **K6** trains/tacit, **K7** undo/under, **K8**
+  lexical-only scope and namespaces. No code changed in this note.
+
 ## Parity design round (31 December)
 
 - **Design.** `docs/parity-design.md` chooses the first post-audit slice:

@@ -110,10 +110,12 @@ Landed: `docs/audit-bqn-apl.md` (BQN/APL comparison and gap order),
 `rotate`, `windows`, `ceiling`, `&` on counts, `replicate`, `outer`,
 `assert` and `catch` with Primer/Words/conformance and EvalSpec coverage.
 `just verify` is green at **518 tests** (3 pending without Fashion-MNIST)
-and `just browser-test` at **13 passed**. Near next: a short literate
-reading map of the source, then small consumer-driven slices such as
-undo/under or compose; high-rank arrays/fills and trains remain a
-deliberate design step, not a wishlist impulse.
+and `just browser-test` at **13 passed**. The combinator pickup list and
+its order are now in
+[`combinator-wishlist.md`](combinator-wishlist.md): first-class combinator
+values with both valences (K1), then user valences, a checked prelude,
+`choose`, and the larger rank/trains/undo/scope design steps. Near next
+also: a short literate reading map of the source.
 
 ## Latest wishlist (29 December, after the explanation and textbook wave)
 
