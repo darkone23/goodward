@@ -130,6 +130,8 @@ data Fun
     | FValences Fun Fun
     | FConstant Value
     | FChoose Fun [Fun]
+    | -- | cells[f]: apply f to each major cell of one value
+      FCells Fun
     deriving (Eq, Show)
 
 data Adverb = Over | Scan | Each

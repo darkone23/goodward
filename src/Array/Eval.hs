@@ -318,6 +318,8 @@ applyFun ctx fn args = case (fn, args) of
             liftR (bad RankErr name (combinatorShape name))
     (FPrim "undo", [f, x]) -> undoApply ctx f x
     (FPrim "undo", _) -> liftR (bad RankErr "undo" "needs a function and a value: undo[f;x]")
+    (FPrim "cells", [f]) -> buildCells f
+    (FPrim "cells", _) -> liftR (bad RankErr "cells" "needs one operand in brackets: cells[f]")
     (FPrim "under", [f, g, x]) -> underApply ctx f g [x]
     (FPrim "under", [f, g, w, x]) -> underApply ctx f g [w, x]
     (FPrim "under", _) -> liftR (bad RankErr "under" "needs two functions and one or two values: under[f;g;x] or under[f;g;w;x]")
@@ -397,6 +399,11 @@ applyFun ctx fn args = case (fn, args) of
             choice <- applyFun ctx f as
             k <- liftR (optionIndex choice (length options))
             applyFun ctx (options !! k) as
+    (FCells f, av) -> do
+        av' <- combinatorArgs "cells" av
+        case av' of
+            [x] -> cellsApply ctx f x
+            _ -> liftR (bad RankErr "cells" "takes one argument")
     (FLambda ps body kept, _)
         | length ps /= length args ->
             liftR (bad RankErr "{}" ("takes " <> T.pack (show (length ps)) <> " arguments, given " <> T.pack (show (length args))))
@@ -463,6 +470,7 @@ funHasDual = \case
     FValences f g -> funHasDual f || funHasDual g
     FConstant v -> valueHasDual v
     FChoose f gs -> funHasDual f || any funHasDual gs
+    FCells f -> funHasDual f
 
 funStripDuals :: Fun -> Fun
 funStripDuals = \case
@@ -477,6 +485,7 @@ funStripDuals = \case
     FValences f g -> FValences (funStripDuals f) (funStripDuals g)
     FConstant v -> FConstant (valueStripDuals v)
     FChoose f gs -> FChoose (funStripDuals f) (map funStripDuals gs)
+    FCells f -> FCells (funStripDuals f)
 
 valueHasDual :: Value -> Bool
 valueHasDual = \case
@@ -618,6 +627,36 @@ applyInverse verb ctx fn x = case fn of
         EMonad (EVar "|") (EVar "x") -> applyFun ctx (FPrim "|") [x]
         EDyad (EVar "x") (EVar "*") (EVar "x") -> applyFun ctx (FPrim "sqrt") [x]
         _ -> noInverse
+
+buildCells :: Value -> Eval Value
+buildCells f = do
+    when (valueHasDual f) (liftR (severR "cells"))
+    pure (VFun (FCells (asFun (valueStripDuals f))))
+
+{- | @cells[f]@ applies f to each major cell: each atom of a vector, each
+top-level item of a list (ragged lists included), or each row dictionary of
+a table. An atom has no major cell and is a type error.
+-}
+cellsApply :: Ctx -> Fun -> Value -> Eval Value
+cellsApply ctx f x = do
+    cells <- liftR (majorCells x)
+    mkList
+        <$> forM
+            (zip [0 :: Int ..] cells)
+            ( \(i, cell) -> do
+                when (i `mod` 1024 == 0) (tick ctx)
+                applyFun ctx f [cell]
+            )
+
+majorCells :: Value -> R [Value]
+majorCells = \case
+    VVec c -> Right (colItems c)
+    VList xs -> Right (V.toList xs)
+    VTable t@(Table cs) ->
+        let keys = VVec (CText (V.fromList (map fst cs)))
+            row i = VDict keys (mkList [colIndex c i | (_, c) <- cs])
+         in Right [row i | i <- [0 .. tableRows t - 1]]
+    v -> bad TypeErr "cells" ("needs a vector, list or table, not a " <> typeName v)
 
 {- | @catch[f;x;fallback]@: apply f to x; when it fails restore the session
 as it was and return fallback, or call fallback with the error text when it
@@ -1095,6 +1134,7 @@ takesOne = \case
     FValences{} -> False
     FConstant{} -> False
     FChoose{} -> False
+    FCells{} -> True
 
 -- | The most rounds a repetition may take before it is called off.
 roundLimit :: Int

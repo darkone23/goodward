@@ -15,11 +15,13 @@ Status at pickup (31 December 2026): **K1**, **K3** and **K4** are landed
 and checked in `examples/combinators.txt`, Primer, Words panel,
 `spec/conformance.txt` and EvalSpec. **K7** landed as explicit unary
 inverses and computational Under (`docs/undo-under-design.md`,
-`examples/undo-under.txt`). **K2** stays design-first; the near-term
-decision is option 2 below (fixed-arity lambdas, `valences` covers
-ambivalent functions, no parser change). **K5**, **K6** and **K8** remain
-the larger deferred design steps; structural Under stays deferred inside
-K7.
+`examples/undo-under.txt`). **K5** landed its cells slice
+(`docs/cells-design.md`, `examples/cells.txt`), while general
+rank/depth/fills and high-rank arrays remain deferred. **K2** stays
+design-first; the near-term decision is option 2 below (fixed-arity
+lambdas, `valences` covers ambivalent functions, no parser change). **K6**
+trains/tacit and **K8** lexical-only scope/namespaces remain the larger
+deferred design steps; structural Under stays deferred inside K7.
 
 - Functions are values: `plus: +; plus[1;2]` is `3`.
 - Closures and higher-order functions work:

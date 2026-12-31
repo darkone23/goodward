@@ -368,6 +368,30 @@ spec = do
                         let said = T.concat notes
                         said `shouldSatisfy` T.isInfixOf ("`" <> name <> "`")
                         said `shouldSatisfy` T.isInfixOf "nudging"
+        it "cells applies a function to each major cell of vectors, lists and tables" $ do
+            "cells[{x*2}] 1 2 3" `shouldEvalTo` "2 4 6"
+            "cells[sum] (1 2 3;4 5 6)" `shouldEvalTo` "6 15"
+            "cells[count] (1 2 3;4;5 6)" `shouldEvalTo` "3 1 2"
+            "t: flip (\"a\";\"b\")!(1 2;10 20); cells[{x@\"a\"}] t" `shouldEvalTo` "1 2"
+            "t: flip (\"a\";\"b\")!(1 2;10 20); cells[{[r] (r@\"a\")+(r@\"b\")}] t" `shouldEvalTo` "11 22"
+            "cells[5] 1 2 3" `shouldEvalTo` "5 5 5"
+            "cells[sum] ()" `shouldEvalTo` "()"
+        it "cells rejects atoms, dictionaries and extra arguments" $ do
+            "cells[sum] 5" `shouldFailWith` TypeErr
+            "cells[sum] 1 2!3 4" `shouldFailWith` TypeErr
+            "cells[]" `shouldFailWith` RankErr
+            "cells[sum;1 2]" `shouldFailWith` RankErr
+            "(cells[sum])[1 2;3 4]" `shouldFailWith` RankErr
+        it "grad names cells when its dual severs" $ do
+            store <- sampleStore
+            r <- runTextTraced store farDeadline baseEnv "grad[{[x] sum (cells[sum]) x};1.0 2.0]"
+            case r of
+                Left e -> expectationFailure (T.unpack (renderError e))
+                Right (_, _, _, notes) -> do
+                    length notes `shouldBe` 1
+                    let said = T.concat notes
+                    said `shouldSatisfy` T.isInfixOf "`cells`"
+                    said `shouldSatisfy` T.isInfixOf "nudging"
         it "dates and times" $ do
             "2026.01.05+1" `shouldEvalTo` "2026.01.06"
             "2026.01.09-2026.01.05" `shouldEvalTo` "4"

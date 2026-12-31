@@ -239,14 +239,15 @@ second concrete demand (recorded in `docs/design.md`).
 Beside the Guide is the **Language and syntax primer** (`/primer`,
 `src/Web/Primer.hs`): the learner's reference for how the language is put
 together, written for a reader with no trading, music, or data-science
-background. Twelve short sections cover reading right to left and what a verb
-swallows, the nouns and list grammar, a glyph's meaning chosen by its left,
-the adverbs `/`, `\` and `'`, functions and the `x`/`y`/`z` name rule,
+background. Thirteen short sections cover reading right to left and what a
+verb swallows, the nouns and list grammar, a glyph's meaning chosen by its
+left, the adverbs `/`, `\` and `'`, functions and the `x`/`y`/`z` name rule,
 indexing and shapes, replicating and outer products plus assert/catch,
 function-valued combinators with both valences, explicit undo and
-computational Under, how scalar extension and the matrix-overhang rule
-combine, a table of traps (with a wrong line beside the plain way to write
-it), and where a line's session lives (console, Guide, Explore, files).
+computational Under, cells over vectors/lists/tables, how scalar extension
+and the matrix-overhang rule combine, a table of traps (with a wrong line
+beside the plain way to write it), and where a line's session lives
+(console, Guide, Explore, files).
 Every example on the page is a console link, every quoted value is checked
 by WebSpec by value, and the trap table is tested both ways: the right
 column runs, the wrong column does not give the right answer. The nav

@@ -366,6 +366,7 @@ renderFun = \case
     FValences f g -> "valences[" <> renderFun f <> ";" <> renderFun g <> "]"
     FConstant v -> "constant[" <> renderValue v <> "]"
     FChoose f gs -> "choose[" <> renderFun f <> ";(" <> T.intercalate ";" (map renderFun gs) <> ")]"
+    FCells f -> "cells[" <> renderFun f <> "]"
 
 {- | A function operand: an actual function, or a data value used as a
 constant function, as BQN does for non-function operands of combinators.

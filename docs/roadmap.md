@@ -9,8 +9,8 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest waves have left the tree at **533 tests** under
-`just verify` (3 pending without optional Fashion-MNIST data), with 392
+Since then the latest waves have left the tree at **537 tests** under
+`just verify` (3 pending without optional Fashion-MNIST data), with 409
 conformance, 22 example and 17 Euler checks, plus 13 Playwright browser
 tests under `just browser-test`.
 
@@ -101,11 +101,12 @@ measures the gate.
   EvalSpec and dual-severing checks. **K2** user-written valences remains
   design-first with option 2 (`valences` word, no parser change) for the
   near term; **K7** undo/under landed as the explicit inverse table plus
-  computational Under (structural Under deferred); **K5** cells/rank/depth,
-  **K6** trains/tacit and **K8** lexical-only scope/namespaces remain the
-  larger design steps.
-- **Checks.** `just verify` is green at **533 tests** (3 pending without
-  Fashion-MNIST), 392 conformance, 22 example, 17 Euler; `just browser-test`
+  computational Under (structural Under deferred); **K5** landed its
+  monadic `cells` slice (general rank/depth/fills deferred), and **K6**
+  trains/tacit and **K8** lexical-only scope/namespaces remain the larger
+  design steps.
+- **Checks.** `just verify` is green at **537 tests** (3 pending without
+  Fashion-MNIST), 409 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed.
 
 ## Undo/Under K7 (31 December)
@@ -117,8 +118,22 @@ measures the gate.
   Structural Under and general inversion stay deferred. The checked
   companion is `examples/undo-under.txt` (36 checks), with Primer section 9,
   Words panel, conformance, EvalSpec, README and design docs updated.
-- **Checks.** `just verify` is green at **533 tests** (3 pending without
-  Fashion-MNIST), 392 conformance, 22 example, 17 Euler; `just browser-test`
+- **Checks.** `just verify` is green at **537 tests** (3 pending without
+  Fashion-MNIST), 409 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed.
+
+## Cells K5 slice (31 December)
+
+- **Major cells on nested lists.** `cell` design in `docs/cells-design.md`
+  gives cells of vectors (atoms), lists (top-level items, ragged allowed) and
+  tables (row dictionaries as `t@i`), with atoms/dictionaries rejected and
+  one argument only. `cells[f]` is a function value (constant operands
+  allowed), reaches table rows, ticks deadlines, and severs duals under
+  `cells`; general rank/depth modifiers, fills and true high-rank arrays stay
+  deferred. `examples/cells.txt` (18 checks), Primer section 10, Words panel,
+  conformance, EvalSpec and design docs cover it.
+- **Checks.** `just verify` is green at **537 tests** (3 pending without
+  Fashion-MNIST), 409 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed.
 
 ## Parity design round (31 December)

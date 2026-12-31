@@ -269,7 +269,19 @@ primerSections =
         , PNote "`undo` solves only a one-argument right side from the listed inverse table; it does not invert arbitrary lambdas, dyadic left arguments, selections or combinators. A dual reaching `undo` or `under` severs the exact chain under that word's name, so `grad` falls back to nudging honestly."
         ]
     , PrimerSection
-        "10. How shapes meet"
+        "10. Cells: one function on every major cell"
+        [ PProse "`cells[f]` returns a one-argument function that applies `f` to each major cell of its argument. A major cell is each atom of a vector, each top-level item of a list (ragged lists included), or each row of a table, given to `f` as a dictionary named by the columns. An atom has no major cell and is a type error; dictionaries are not cell containers. A non-function operand is treated as a constant function."
+        , PExamples
+            [ ex "cells[{x*2}] 1 2 3" "2 4 6"
+            , ex "cells[sum] (1 2 3;4 5 6)" "6 15"
+            , ex "cells[count] (1 2 3;4;5 6)" "3 1 2"
+            , ex "t: flip (\"a\";\"b\")!(1 2;10 20); cells[{x@\"a\"}] t" "1 2"
+            , ex "cells[5] 1 2 3" "5 5 5"
+            ]
+        , PNote "`cells[f]` takes exactly one argument; another count is a rank error. A dual reaching `cells` severs the exact chain under `cells`, so `grad` falls back to nudging. General rank and depth modifiers, fills and true high-rank arrays remain deferred; cells works on the current vectors, nested lists and tables."
+        ]
+    , PrimerSection
+        "11. How shapes meet"
         [ PProse "A single number extends across a whole vector, item by item: `1 2 3+10` is `11 12 13`. Two vectors pair item by item and must be the same length: `1 2+2 3` gives `3 5`, while two vectors of different lengths give a length error."
         , PProse "A list of rows (a matrix) can also meet a vector. If the vector is as wide as a row, it reaches every row; if the vector's length is the number of rows, one item reaches each row. When the shape you meant is not obvious, make it explicit with `reshape` or parentheses."
         , PExamples
@@ -282,7 +294,7 @@ primerSections =
         , PNote "A shape error names both lengths: `length +: 3 against 2`. Check both sides' `shape` before rewriting the line; usually one side needs an atom or a `reshape`."
         ]
     , PrimerSection
-        "11. Corner cases worth knowing"
+        "12. Corner cases worth knowing"
         [ PProse "These are the lines that most often surprise a new reader. The middle column says the same intention plainly; the right column is the rule behind the difference. The Guide's lesson Wrong turns, met on purpose walks some of the same traps as frames you can try."
         , PTraps
             [ trap "2*3,4" "(2*3),4" "`,` is a verb: it takes its whole right side, so `2*3,4` is `2*(3,4)`. Parenthesize what the comma should not swallow."
@@ -298,7 +310,7 @@ primerSections =
             ]
         ]
     , PrimerSection
-        "12. Where a line runs makes a difference"
+        "13. Where a line runs makes a difference"
         [ PProse "A name survives only as far as its session. In the console, several lines run as one script, all or nothing, and names you define stay in the session. In the Guide, every frame runs in a fresh session: its Given lines are set up, but a name from the console or from another frame is not visible. On Explore, the worksheet's cells share one sheet session in order, while an experiment's knobs keep nothing."
         , PProse "In a script file, one statement a line; a line starting with `/ ` is a note, and a line starting with white space continues the line above. In a check file, each line is a claim `expression => expected`, and a `#` line starts a new section — definitions do not cross it. In a lesson file, definitions do not travel between frames either: write what a frame needs as a `given:` line."
         ]

@@ -436,6 +436,26 @@ under[+;{x*x}] => !rank
 under[+;{x*x};1;2;3] => !rank
 under[+;{x*x};"a"] => !type
 
+# Cells: apply a function to each major cell of a vector, list or table
+cells[{x*2}] 1 2 3 => 2 4 6
+cells[sum] (1 2 3;4 5 6) => 6 15
+cells[sum] (1 2 3;4 5 6;7 8 9) => 6 15 24
+cells[count] (1 2 3;4;5 6) => 3 1 2
+cells[reverse] ((1 2);(3 4)) => ((2 1);(4 3))
+cells[sum] () => ()
+cells[sum] 0#1 => ()
+t: flip ("a";"b")!(1 2;10 20)
+cells[{x@"a"}] t => 1 2
+cells[{[r] (r@"a")+(r@"b")}] t => 11 22
+cells[key] t => ("a" "b";"a" "b")
+cells[count] t => 2 2
+cells[5] 1 2 3 => 5 5 5
+cells[sum] 5 => !type
+cells[sum] 1 2!3 4 => !type
+cells[] => !rank
+cells[sum;1 2] => !rank
+(cells[sum])[1 2;3 4] => !rank
+
 # Shapes of nested lists
 shape 5 => 0#0
 shape 1 2 3 => ,3

@@ -42,11 +42,11 @@ the target domains ask for them.
 |---|---|---|---|
 | Reading the notation | Right to left, no precedence (APL's `2×4+3 = 14`) | Same (`2*4+3 = 14`), with q's negative-literal spacing rule | **Matches** |
 | Whole-array arithmetic | Atoms extend over arrays; APL creates vectors on assignment | Same, one `lift2`/`lift1` kernel and scalar extension | **Matches** |
-| Structural primitives | Take/drop, reverse/rotate, range/windows, reshape, transpose, group, grade, find, distinct, join, indices/replicate | Take/drop, reverse, reshape (nested lists), 2-D `trans`, group, grade, find, distinct, join, `in`, `bin`; **rotate, windows, `&` on counts and `replicate` added** | **Good k/q subset; growing** |
+| Structural primitives | Take/drop, reverse/rotate, range/windows, reshape, transpose, group, grade, find, distinct, join, indices/replicate | Take/drop, reverse, reshape (nested lists), 2-D `trans`, group, grade, find, distinct, join, `in`, `bin`; **rotate, windows, `&` on counts, `replicate` and a monadic `cells` added** | **Good k/q subset; growing** |
 | Outer product / combining | APL `∘.f`, BQN Table | **`outer[f;x;y]` added** (bracket-call function value, atom rank kept, item budget) | **Landed** |
 | Indexing and sorting | Pick/select, grade up/down, self-search functions | `@`, `where`, `<`/`>`, `asc`/`desc`, `?`, `in`, `bin` | **Matches for q shapes** |
 | Folds and mapping | Fold, insert, scan, each, table | `/`, `\`, `'`; repeat/while forms; dyadic each | **Matches, without trains** |
-| Array model | Multidimensional arrays with shape, rank, leading axis, fills | Vectors, nested lists, tables, dictionaries; `shape`/`rank` on nested lists; no fill elements, no rank/cells modifiers | **Largest gap** |
+| Array model | Multidimensional arrays with shape, rank, leading axis, fills | Vectors, nested lists, tables, dictionaries; `shape`/`rank` on nested lists; **monadic `cells` landed**; no fill elements, no general rank/depth modifier | **Largest gap; cells slice landed** |
 | Tacit / combinators | Trains, atop/over, before/after, constant, under/undo, choose, catch | **atop/over/before/after/constant/swap/valences/choose and assert/catch landed**; **computational undo/under landed**; lambdas, closures, adverbs; no trains or structural Under | **Combinator core and undo/under landed; trains deferred** |
 | Scope and modules | Lexical scope, closures, namespaces | Closures remember their defining names; called functions also see the caller's names; no namespaces | **Deliberate q-style corner** |
 | Types and nulls | One number type, characters, immutable arrays, per-array fill | Typed columns (int64, float64, bool, text, date, time), per-type nulls, tables/dicts/functions | **Different, stronger for the store** |
@@ -99,15 +99,17 @@ has genuinely internalised.
 
 ## The gaps, ordered by leverage
 
-### 1. High-rank arrays, leading axis, rank/cells, fills (large; defer)
+### 1. High-rank arrays, leading axis, rank/cells, fills (large; cells slice landed, rest deferred)
 
 BQN's defining modern commitment is one array type with a shape of any
 rank, a leading-axis model for structure words, and fill elements for
 padding. Goodward's arrays are q-shaped: flat typed columns, vectors, and
 nested lists for rows, with `shape`/`rank` as inspection words and a 2-D
-only `trans`. `reshape` works over nested lists; there is no rank modifier
-(`˘`/`⎉`), no depth modifier, and no fill (take past the end *cycles*
-instead, like k/q).
+only `trans`. `reshape` works over nested lists; K5 landed a monadic
+`cells[f]` for the top-level major cells of vectors, lists and tables
+(`docs/cells-design.md`), but there is still no general rank modifier
+(`⎉`), no depth modifier, and no fill (take past the end *cycles* instead,
+like k/q).
 
 Why defer: this touches `Value`, `Prim`, `Parse`, printing, charts, `grad`,
 the exact-chain audit, store serialization and every lesson. It is a
@@ -261,7 +263,7 @@ the slice that landed with it:
    step.
 3. **Next small language slice (only with a consumer).** Possibilities
    now: `sign`/not-match or character affine arithmetic as prelude/lesson
-   needs arise, a small cells traversal for nested lists, or structural
+   needs arise, a general rank/depth traversal beyond `cells`, or structural
    Under selection rules. Add each with a checked companion line, not for
    vocabulary symmetry.
 4. **Only then, a larger array-model decision.** If a target domain

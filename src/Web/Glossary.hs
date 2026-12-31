@@ -95,6 +95,7 @@ glossary =
     , w "bin" "verb" "x y" "which band of an ascending list each y falls in" "0 1 2 4 8 bin 0.5 1.5 3 9" "0 1 2 4"
     , w "catch" "verb" "[f;x;fallback]" "apply f to x; on failure return fallback or call it with the error text" "catch[{x+\"a\"};1;0]" "0"
     , w "ceiling" "prelude" "x" "round up" "ceiling 2.1" "3"
+    , w "cells" "verb" "[f]" "apply f to each major cell: atoms of a vector, items of a list, row dictionaries of a table" "cells[sum] (1 2 3;4 5 6)" "6 15"
     , w "choose" "verb" "[f;options]" "apply the selector f to the arguments, then the option at that index to the same arguments" "(choose[{[x] 0<x};(neg;identity)]) -3" "3"
     , w "chr" "verb" "x" "the text of each code" "chr 72 73" "\"H\" \"I\""
     , w "cols" "verb" "t" "the column names of a table" "cols flip (\"a\";\"b\")!(1 2;3 4)" "\"a\" \"b\""

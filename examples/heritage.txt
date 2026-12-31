@@ -50,9 +50,10 @@ T@&~T in ,/outer[*;T;T] => 2 3 5 7 11
 # BQN's leading-axis model made structure words work on the first axis and
 # let rank and cells move them to another. Goodward has the q-shaped subset:
 # reshape builds a list of rows, transpose swaps rows and columns, rotate
-# turns the leading axis, and windows gives overlapping runs of it. It has
-# no rank or cells modifier, and no true high-rank arrays below the nested
-# lists (the audit keeps that gap explicit).
+# turns the leading axis, windows gives overlapping runs of it, and cells
+# applies a function to top-level major cells of vectors, lists and tables.
+# It has no general rank or depth modifier, and no true high-rank arrays
+# below the nested lists (the audit keeps that gap explicit).
 2 rotate til 5 => 2 3 4 0 1
 3 windows 1 2 3 4 5 => ((1 2 3);(2 3 4);(3 4 5))
 (2 3) reshape til 6 => ((0 1 2);(3 4 5))
