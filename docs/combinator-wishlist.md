@@ -13,10 +13,13 @@ while keeping the kernel small and every claim executable.
 
 Status at pickup (31 December 2026): **K1**, **K3** and **K4** are landed
 and checked in `examples/combinators.txt`, Primer, Words panel,
-`spec/conformance.txt` and EvalSpec. **K2** stays design-first; the
-near-term decision is option 2 below (fixed-arity lambdas, `valences`
-covers ambivalent functions, no parser change). **K5**–**K8** remain the
-larger deferred design steps.
+`spec/conformance.txt` and EvalSpec. **K7** landed as explicit unary
+inverses and computational Under (`docs/undo-under-design.md`,
+`examples/undo-under.txt`). **K2** stays design-first; the near-term
+decision is option 2 below (fixed-arity lambdas, `valences` covers
+ambivalent functions, no parser change). **K5**, **K6** and **K8** remain
+the larger deferred design steps; structural Under stays deferred inside
+K7.
 
 - Functions are values: `plus: +; plus[1;2]` is `3`.
 - Closures and higher-order functions work:

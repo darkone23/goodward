@@ -102,21 +102,24 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
-## Latest wishlist (31 December, after the combinator core)
+## Latest wishlist (31 December, after the combinator core and undo/under)
 
 Landed since the parity round: the combinator core from
 [`combinator-wishlist.md`](combinator-wishlist.md) — **K1** first-class
 combinator values with both valences (`atop`, `over`, `before`, `after`,
 `constant`, `swap`, `valences`), **K3** prelude helpers (`identity`, `left`,
 `right`, `twice`, `twiceF`) and the 48-check
-`examples/combinators.txt`, and **K4** `choose` — with Primer section 8,
-Words panel, conformance, EvalSpec and dual-severing coverage.
-`just verify` is green at **528 tests** (3 pending without Fashion-MNIST)
+`examples/combinators.txt`, **K4** `choose`, and **K7** explicit unary
+inverses plus computational `under` (`docs/undo-under-design.md`,
+`examples/undo-under.txt`, 36 checks) — with Primer, Words panel,
+conformance, EvalSpec and dual-severing coverage.
+`just verify` is green at **533 tests** (3 pending without Fashion-MNIST)
 and `just browser-test` at **13 passed**. K2 user-written valences remains
 design-first (option 2: `valences` covers the near term; no parser change);
-the next larger wishlist steps are K5 cells/rank/depth, K6 trains/tacit,
-K7 undo/under and K8 lexical-only scope/namespaces. Near next also: a short
-literate reading map of the source.
+structural Under stays deferred inside K7; the next larger wishlist steps
+are K5 cells/rank/depth, K6 trains/tacit and K8 lexical-only
+scope/namespaces. Near next also: a short literate reading map of the
+source.
 
 ## Latest wishlist (29 December, after the explanation and textbook wave)
 

@@ -1475,6 +1475,9 @@ prims =
         , ("swap", Prim Nothing Nothing)
         , ("valences", Prim Nothing Nothing)
         , ("choose", Prim Nothing Nothing)
+        , -- explicit inverse table and computational Under
+          ("undo", Prim Nothing Nothing)
+        , ("under", Prim Nothing Nothing)
         , -- numbers from a seed, and the usual maths
           ("rand", Prim (m1 (randValue 1)) (d2 seeded))
         , ("sin", maths "sin" sin)

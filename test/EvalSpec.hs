@@ -323,6 +323,51 @@ spec = do
                     let said = T.concat notes
                     said `shouldSatisfy` T.isInfixOf "`atop`"
                     said `shouldSatisfy` T.isInfixOf "nudging"
+        it "undo applies the explicit unary inverse table" $ do
+            "undo[neg;5]" `shouldEvalTo` "-5"
+            "undo[-;5]" `shouldEvalTo` "-5"
+            "undo[%;2.0]" `shouldEvalTo` "0.5"
+            "undo[exp;1.0]" `shouldEvalTo` "0.0"
+            "undo[log;1.0]" `shouldEvalTo` "exp 1.0"
+            "undo[sqrt;4.0]" `shouldEvalTo` "16.0"
+            "undo[{x*x};3.0]" `shouldEvalTo` "sqrt 3.0"
+            "undo[reverse;1 2 3]" `shouldEvalTo` "3 2 1"
+            "undo[trans;trans ((1 2);(3 4))]" `shouldEvalTo` "((1 2);(3 4))"
+            "undo[identity;5]" `shouldEvalTo` "5"
+            "undo[exp;exp 2.0]" `shouldEvalTo` "2.0"
+            "undo[log;log 2.0]" `shouldEvalTo` "2.0"
+        it "undo refuses functions with no listed inverse" $ do
+            "undo[abs;3]" `shouldFailWith` NyiErr
+            "undo[{x+1};3]" `shouldFailWith` NyiErr
+            "undo[5;3]" `shouldFailWith` TypeErr
+            "undo[neg]" `shouldFailWith` RankErr
+            "undo[neg;1;2]" `shouldFailWith` RankErr
+        it "under is computational and works with one or two values" $ do
+            "under[{x+1};{x*x};3.0]" `shouldEvalTo` "sqrt 10.0"
+            "under[floor;{x*x};3.0]" `shouldEvalTo` "3.0"
+            "under[neg;neg;5]" `shouldEvalTo` "-5"
+            "under[+;{x*x};3;4]" `shouldEvalTo` "5.0"
+            "under[+;neg;1;2]" `shouldEvalTo` "3"
+            "under[sqrt;{x*x};4 9.0]" `shouldEvalTo` "sqrt 4 9.0"
+            "under[+;abs;3]" `shouldFailWith` NyiErr
+            "under[+;{x+1};3]" `shouldFailWith` NyiErr
+            "under[5;{x*x};3]" `shouldFailWith` TypeErr
+            "under[+;{x*x}]" `shouldFailWith` RankErr
+        it "grad names undo and under when their duals sever" $ do
+            store <- sampleStore
+            let cases =
+                    [ ("undo", "grad[{[x] undo[neg;x]};3.0]")
+                    , ("under", "grad[{[x] under[{x+2};neg;x]};3.0]")
+                    ]
+            forM_ cases $ \(name, src) -> do
+                r <- runTextTraced store farDeadline baseEnv src
+                case r of
+                    Left e -> expectationFailure (T.unpack (name <> ": " <> renderError e))
+                    Right (_, _, _, notes) -> do
+                        length notes `shouldBe` 1
+                        let said = T.concat notes
+                        said `shouldSatisfy` T.isInfixOf ("`" <> name <> "`")
+                        said `shouldSatisfy` T.isInfixOf "nudging"
         it "dates and times" $ do
             "2026.01.05+1" `shouldEvalTo` "2026.01.06"
             "2026.01.09-2026.01.05" `shouldEvalTo` "4"

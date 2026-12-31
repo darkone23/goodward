@@ -10,8 +10,8 @@ forward view in [roadmap](roadmap.md) and [wishlist](wishlist.md).
 
 ## Green line
 
-- `just verify` is green: **528 test examples** (3 pending when the optional
-  Fashion-MNIST data is absent), **358** conformance checks, **22** example
+- `just verify` is green: **533 test examples** (3 pending when the optional
+  Fashion-MNIST data is absent), **392** conformance checks, **22** example
   checks and **17** Euler checks; the command and its parts are described
   under [checking the work](teaching.md#checking-the-work). `just
   browser-test` is **13 passed**.
@@ -20,12 +20,14 @@ forward view in [roadmap](roadmap.md) and [wishlist](wishlist.md).
   of the art and where it is deliberately behind; `docs/parity-design.md`
   records the first post-audit design round and
   `docs/combinator-wishlist.md` the ordered combinator pickup.
-  `examples/heritage.txt` (36 checks) and `examples/combinators.txt`
-  (48 checks) are the checked literate companions; `rotate`, `windows`,
-  `ceiling`, `&` on counts, `replicate`, `outer`, `assert`, `catch`, and
-  the first-class combinators `atop`, `over`, `before`, `after`, `constant`,
-  `swap`, `valences`, `choose` plus the prelude helpers `identity`, `left`,
-  `right`, `twice` and `twiceF` joined the vocabulary.
+  `examples/heritage.txt` (36 checks), `examples/combinators.txt` (48
+  checks) and `examples/undo-under.txt` (36 checks) are the checked literate
+  companions; `rotate`, `windows`, `ceiling`, `&` on counts, `replicate`,
+  `outer`, `assert`, `catch`, the first-class combinators `atop`, `over`,
+  `before`, `after`, `constant`, `swap`, `valences`, `choose` plus the
+  prelude helpers `identity`, `left`, `right`, `twice` and `twiceF`, and
+  the explicit unary inverse table plus computational `undo`/`under` joined
+  the vocabulary.
 - The evaluator is exact where it says exact, with the per-verb audit in
   [the exact-chain audit](design.md#the-exact-chain-audit), and honest about
   the finite-difference fallback recorded in [the language](design.md#the-language).
@@ -56,9 +58,9 @@ forward view in [roadmap](roadmap.md) and [wishlist](wishlist.md).
   DuckDB with seeded `trades`, `syms`, `auctions` and `sequences` tables,
   described in [the language](design.md#the-language) and [sample data](design.md#sample-data);
   `rotate`, `windows`, `ceiling`, `replicate`, `outer`, `assert` and
-  `catch` (plus `&` on counts), and the first-class combinators with both
-  valences, sit beside the other words; the heritage audit keeps the BQN/APL
-  comparison explicit.
+  `catch` (plus `&` on counts), the first-class combinators with both
+  valences, and explicit computational `undo`/`under`, sit beside the other
+  words; the heritage audit keeps the BQN/APL comparison explicit.
 - **Authoring formats:** scripts, check files (`expr => want`, including
   companion files), and lesson files (`open:`, `want:`, `answer:`) all
   accept wrapped expressions under the continuation rules in
@@ -81,9 +83,10 @@ There is no separate pending checklist in this file or in the handoff. The
 ordered forward view and parked items with their reasons are in
 [the roadmap](roadmap.md#latest-landed-wave-motion-audit-and-tooling-27-december)
 and [the latest wishlist](wishlist.md#latest-wishlist-31-december-after-the-combinator-core).
-The combinator core (K1/K3/K4) is landed; K2 user-written valences stays
-design-first with `valences` as the near-term path, and K5–K8 (cells/rank,
-trains, undo/under, lexical scope) remain larger design steps.
+The combinator core (K1/K3/K4) and K7 undo/under are landed; K2
+user-written valences stays design-first with `valences` as the near-term
+path, structural Under stays deferred, and K5/K6/K8 (cells/rank, trains,
+lexical scope) remain larger design steps.
 Current stack: **C4a and C4b performance foundation landed** (`mm`/`reshape`
 784×128×10 ~214 ms → 3–5 ms; grouped queries 114–118 ms → 5–10 ms with
 group-aggregate pushdown and the `MatVec × MatRows` dual shape fixed;

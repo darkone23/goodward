@@ -250,7 +250,26 @@ primerSections =
         , PNote "Each combinator value takes one or two arguments; another count is a rank error. `choose` rejects a negative or out-of-range index with a length error and a fractional index with a type error. `grad` does not carry exact slopes through a combinator: a dual reaching one severs the chain under that combinator's name and falls back to nudging. User-written lambdas still have one fixed parameter list; `valences` is how to build an ambivalent function from a one-argument and a two-argument lambda today. Trains, Under/Undo and lexical-only scope are not part of this slice."
         ]
     , PrimerSection
-        "9. How shapes meet"
+        "9. Undo and Under: explicit inverses"
+        [ PProse "Some unary functions have a checked inverse. `undo[f;x]` applies the inverse of `f` to `x`: `-` and `neg` negate, `%` is its own reciprocal, `exp` and `log` invert each other, `sqrt` inverts `{x*x}` (the principal square root), `|` and `reverse` are their own inverses, `trans` is its own inverse, and `identity` or `{x}` returns `x`. Any other function fails with a `nyi` error naming it, rather than guessing an inverse."
+        , PProse "`under[f;g;x]` is computational Under: apply `g` to `x`, apply `f` to the result, then apply `undo[g;...]`. With four arguments `under[f;g;w;x]` is dyadic: `g` transforms both arguments, `f` receives `g w` and `g x`, and its result is inverted through `g`. Structural Under (putting changed parts back into an array selection) is not in this slice."
+        , PExamples
+            [ ex "undo[neg;3]" "-3"
+            , ex "undo[%;2.0]" "0.5"
+            , ex "undo[exp;1.0]" "0.0"
+            , ex "undo[log;1.0]" "exp 1.0"
+            , ex "undo[sqrt;4.0]" "16.0"
+            , ex "undo[{x*x};3.0]" "sqrt 3.0"
+            , ex "undo[reverse;1 2 3]" "3 2 1"
+            , ex "undo[trans;trans ((1 2);(3 4))]" "((1 2);(3 4))"
+            , ex "under[{x+1};{x*x};3.0]" "sqrt 10.0"
+            , ex "under[+;{x*x};3;4]" "5.0"
+            , ex "under[+;neg;1;2]" "3"
+            ]
+        , PNote "`undo` solves only a one-argument right side from the listed inverse table; it does not invert arbitrary lambdas, dyadic left arguments, selections or combinators. A dual reaching `undo` or `under` severs the exact chain under that word's name, so `grad` falls back to nudging honestly."
+        ]
+    , PrimerSection
+        "10. How shapes meet"
         [ PProse "A single number extends across a whole vector, item by item: `1 2 3+10` is `11 12 13`. Two vectors pair item by item and must be the same length: `1 2+2 3` gives `3 5`, while two vectors of different lengths give a length error."
         , PProse "A list of rows (a matrix) can also meet a vector. If the vector is as wide as a row, it reaches every row; if the vector's length is the number of rows, one item reaches each row. When the shape you meant is not obvious, make it explicit with `reshape` or parentheses."
         , PExamples
@@ -263,7 +282,7 @@ primerSections =
         , PNote "A shape error names both lengths: `length +: 3 against 2`. Check both sides' `shape` before rewriting the line; usually one side needs an atom or a `reshape`."
         ]
     , PrimerSection
-        "10. Corner cases worth knowing"
+        "11. Corner cases worth knowing"
         [ PProse "These are the lines that most often surprise a new reader. The middle column says the same intention plainly; the right column is the rule behind the difference. The Guide's lesson Wrong turns, met on purpose walks some of the same traps as frames you can try."
         , PTraps
             [ trap "2*3,4" "(2*3),4" "`,` is a verb: it takes its whole right side, so `2*3,4` is `2*(3,4)`. Parenthesize what the comma should not swallow."
@@ -279,7 +298,7 @@ primerSections =
             ]
         ]
     , PrimerSection
-        "11. Where a line runs makes a difference"
+        "12. Where a line runs makes a difference"
         [ PProse "A name survives only as far as its session. In the console, several lines run as one script, all or nothing, and names you define stay in the session. In the Guide, every frame runs in a fresh session: its Given lines are set up, but a name from the console or from another frame is not visible. On Explore, the worksheet's cells share one sheet session in order, while an experiment's knobs keep nothing."
         , PProse "In a script file, one statement a line; a line starting with `/ ` is a note, and a line starting with white space continues the line above. In a check file, each line is a claim `expression => expected`, and a `#` line starts a new section — definitions do not cross it. In a lesson file, definitions do not travel between frames either: write what a frame needs as a `given:` line."
         ]

@@ -400,6 +400,42 @@ twiceF[{x*2}] 3 => 12
 (choose[{x<0}]) => !rank
 (choose[{[x;y] x<y};({x-y};{x+y})])[2;5] => 7
 
+# Undo and Under: explicit unary inverses and computational Under
+undo[neg;5] => -5
+undo[-;5] => -5
+undo[%;2.0] => 0.5
+undo[exp;1.0] => 0.0
+undo[log;1.0] => exp 1.0
+undo[exp;exp 2.0] => 2.0
+undo[log;log 2.0] => 2.0
+undo[sqrt;4.0] => 16.0
+undo[{x*x};3.0] => sqrt 3.0
+undo[{x*x};{x*x} 9.0] => 9.0
+undo[reverse;1 2 3] => 3 2 1
+undo[|;1 2 3] => 3 2 1
+undo[reverse;reverse 1 2 3] => 1 2 3
+undo[trans;trans ((1 2);(3 4))] => ((1 2);(3 4))
+undo[identity;5] => 5
+undo[{x};5] => 5
+undo[neg;neg 3] => 3
+undo[abs;3] => !nyi
+undo[{x+1};3] => !nyi
+undo[5;3] => !type
+undo[neg] => !rank
+undo[neg;1;2] => !rank
+under[{x+1};{x*x};3.0] => sqrt 10.0
+under[floor;{x*x};3.0] => 3.0
+under[neg;neg;5] => -5
+under[+;{x*x};3;4] => 5.0
+under[+;neg;1;2] => 3
+under[sqrt;{x*x};4 9.0] => sqrt 4 9.0
+under[+;abs;3] => !nyi
+under[+;{x+1};3] => !nyi
+under[5;{x*x};3] => !type
+under[+;{x*x}] => !rank
+under[+;{x*x};1;2;3] => !rank
+under[+;{x*x};"a"] => !type
+
 # Shapes of nested lists
 shape 5 => 0#0
 shape 1 2 3 => ,3

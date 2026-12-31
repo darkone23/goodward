@@ -111,8 +111,10 @@ These stay in the audit as design work, not hidden promises:
 - **Lexical-only scope and namespaces.** Dynamic visibility is documented
   in the Primer and closures already remember defining names; a module
   system is a separate design conversation.
-- **Undo/Under and a full exception hierarchy.** `catch` is the recover
-  slice; inverse tables per verb are a later, separate design.
+- **Structural Under and a full exception hierarchy.** `catch` is the
+  recover slice; K7 later landed explicit unary inverses and computational
+  `undo`/`under` (`docs/undo-under-design.md`), while structural Under
+  selection/placement rules remain deferred.
 - **Replicate with negative counts, bit-level masks or nested count
   arrays.** Non-negative integer counts are the checked contract; error on
   the rest rather than guess.

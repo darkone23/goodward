@@ -9,8 +9,8 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest waves have left the tree at **528 tests** under
-`just verify` (3 pending without optional Fashion-MNIST data), with 358
+Since then the latest waves have left the tree at **533 tests** under
+`just verify` (3 pending without optional Fashion-MNIST data), with 392
 conformance, 22 example and 17 Euler checks, plus 13 Playwright browser
 tests under `just browser-test`.
 
@@ -100,11 +100,25 @@ measures the gate.
   `examples/combinators.txt`, Primer section 8, Words panel, conformance,
   EvalSpec and dual-severing checks. **K2** user-written valences remains
   design-first with option 2 (`valences` word, no parser change) for the
-  near term; **K5** cells/rank/depth, **K6** trains/tacit, **K7**
-  undo/under and **K8** lexical-only scope/namespaces remain the larger
-  design steps.
-- **Checks.** `just verify` is green at **528 tests** (3 pending without
-  Fashion-MNIST), 358 conformance, 22 example, 17 Euler; `just browser-test`
+  near term; **K7** undo/under landed as the explicit inverse table plus
+  computational Under (structural Under deferred); **K5** cells/rank/depth,
+  **K6** trains/tacit and **K8** lexical-only scope/namespaces remain the
+  larger design steps.
+- **Checks.** `just verify` is green at **533 tests** (3 pending without
+  Fashion-MNIST), 392 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed.
+
+## Undo/Under K7 (31 December)
+
+- **Explicit inverses and computational Under.** `docs/undo-under-design.md`
+  records the inverse table (`-`/`neg`, `%`, `exp`/`log`, `sqrt`/`{x*x}`,
+  `|`/`reverse`, `trans`, `identity`/`{x}`), `undo[f;x]`, monadic/dyadic
+  computational `under`, `nyi` for unlisted functions and dual severing.
+  Structural Under and general inversion stay deferred. The checked
+  companion is `examples/undo-under.txt` (36 checks), with Primer section 9,
+  Words panel, conformance, EvalSpec, README and design docs updated.
+- **Checks.** `just verify` is green at **533 tests** (3 pending without
+  Fashion-MNIST), 392 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed.
 
 ## Parity design round (31 December)

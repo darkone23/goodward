@@ -143,6 +143,8 @@ glossary =
     , w "tan" "verb" "x" "the tangent" "tan 0.0" "0.0"
     , w "tanh" "verb" "x" "the hyperbolic tangent" "tanh 0.0" "0.0"
     , w "trans" "verb" "m" "rows become columns" "trans ((1 2 3);(4 5 6))" "((1 4);(2 5);(3 6))"
+    , w "under" "verb" "[f;g;x]" "computational Under: apply g, then f, then undo g; four arguments give f the g-transformed left and right" "under[+;{x*x};3;4]" "5.0"
+    , w "undo" "verb" "[f;x]" "apply the listed inverse of unary f: negate, reciprocal, exp/log, sqrt/square, reverse, trans or identity; others fail nyi" "undo[neg;3]" "-3"
     , w "upper" "verb" "t" "the text in upper case" "upper \"abc\"" "\"ABC\""
     , w "valences" "verb" "[f;g]" "call the one-argument function: f x (BQN Valences) alone; between: call the two-argument function: x g y" "(valences[{x+1};*])[3;4]" "12"
     , w "value" "verb" "d" "a dictionary's values; a table's columns" "value (\"a\";\"b\")!1 2" "1 2"

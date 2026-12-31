@@ -15,8 +15,8 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **528 tests**, 0 failures (3 pending
-Fashion-MNIST tests without the optional data), 358 conformance checks, 22
+The tree is green: `just verify` is **533 tests**, 0 failures (3 pending
+Fashion-MNIST tests without the optional data), 392 conformance checks, 22
 example checks, 17 Euler checks; `just browser-test` adds **13 headless
 Playwright browser tests**. The one-screen state of what exists is
 [`docs/state.md`](docs/state.md); the detailed history and learnables are
@@ -38,9 +38,9 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **528 tests**, 0 failures, 3
+- `just verify` is the core health command: **533 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
-  imported), **358** conformance checks, **22** example checks, **17** Euler
+  imported), **392** conformance checks, **22** example checks, **17** Euler
   checks.
 - `just browser-test` runs the **13** Playwright tests in `test/browser/`
   against a dedicated temporary server/database (port 8092 by default), so
@@ -152,11 +152,28 @@ just browser-test     # Playwright browser tests against a temporary server
   negative indices are length errors and fractional indices are type
   errors. K2 user-written valences remains design-first (option 2:
   `valences` covers it for now; no parser change).
-- **Checks.** `just verify` is green at **528 tests** (3 pending without
-  Fashion-MNIST), 358 conformance, 22 example, 17 Euler; `just browser-test`
+- **Checks.** `just verify` is green at **533 tests** (3 pending without
+  Fashion-MNIST), 392 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed. Primer (section 8), Words panel, conformance, EvalSpec,
   the combinator companion and `docs/combinator-wishlist.md` status are
   updated.
+
+## Undo and Under K7 (31 December)
+
+- **Design.** `docs/undo-under-design.md` records the explicit unary
+  inverse table and the honest limits: no general lambda/combinator
+  inversion, unary right-argument solving only, no structural Under.
+- **Words.** `undo[f;x]` applies the listed inverse (`-`/`neg`, `%`,
+  `exp`/`log`, `sqrt`/`{x*x}`, `|`/`reverse`, `trans`, `identity`/`{x}`);
+  anything else fails `nyi`. `under[f;g;x]` is computational Under
+  (`undo[g; f[g x]]`), with dyadic `under[f;g;w;x]` transforming both
+  arguments through `g` before dyadic `f` and inversion. Duals sever under
+  `undo`/`under` and `grad` falls back to nudging.
+- **Checks.** `examples/undo-under.txt` is a 36-check companion; Primer
+  section 9, Words panel, conformance, EvalSpec, README and design docs
+  cover the table, round trips, errors and dual severing. `just verify` is
+  green at **533 tests** (3 pending without Fashion-MNIST), 392
+  conformance, 22 example, 17 Euler; `just browser-test` stays 13 passed.
 
 ## Recent commits and latest wave
 
@@ -261,7 +278,8 @@ Latest landed wave (motion, audit, tooling):
   `examples/heritage.txt` holds the literate BQN/APL comparison, and the
   combinator core (`atop`, `over`, `before`, `after`, `constant`, `swap`,
   `valences`, `choose` plus `identity`, `left`, `right`, `twice`,
-  `twiceF`) is checked in `examples/combinators.txt`.
+  `twiceF`) is checked in `examples/combinators.txt`, and explicit
+  computational `undo`/`under` in `examples/undo-under.txt`.
 - **Offline:** litewind, htmx, Alpine and ECharts are vendored and embedded
   with SRI pins; no CDN in the CSP.
 

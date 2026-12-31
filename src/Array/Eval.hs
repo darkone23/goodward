@@ -316,6 +316,11 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim name, _)
         | name `elem` combinatorWords ->
             liftR (bad RankErr name (combinatorShape name))
+    (FPrim "undo", [f, x]) -> undoApply ctx f x
+    (FPrim "undo", _) -> liftR (bad RankErr "undo" "needs a function and a value: undo[f;x]")
+    (FPrim "under", [f, g, x]) -> underApply ctx f g [x]
+    (FPrim "under", [f, g, w, x]) -> underApply ctx f g [w, x]
+    (FPrim "under", _) -> liftR (bad RankErr "under" "needs two functions and one or two values: under[f;g;x] or under[f;g;w;x]")
     (FPrim "?", [c, a, b]) -> liftR (chooseValue c a b)
     (FPrim name, [x])
         | hasDual x
@@ -548,6 +553,71 @@ optionIndex choice n = case choice of
         | i < 0 = bad LengthErr "choose" "the index must not be negative"
         | i >= toInteger n = bad LengthErr "choose" (T.pack (show i) <> " against " <> T.pack (show n) <> " choices")
         | otherwise = Right (fromInteger i)
+
+callable :: Text -> Value -> Eval Fun
+callable verb v = case v of
+    VFun f -> pure f
+    _ -> liftR (bad TypeErr verb ("needs a function, not a " <> typeName v))
+
+{- | @undo[f;x]@: apply the explicit inverse of a unary function. Only the
+verbs and shapes in 'applyInverse' are promised; anything else fails nyi,
+and a dual severs under @undo@ like a combinator.
+-}
+undoApply :: Ctx -> Value -> Value -> Eval Value
+undoApply ctx f x
+    | valueHasDual f || valueHasDual x =
+        liftR (severR "undo") >> undoApply ctx (valueStripDuals f) (valueStripDuals x)
+    | otherwise = do
+        fn <- callable "undo" f
+        applyInverse "undo" ctx fn x
+
+{- | @under[f;g;x]@ (or dyadic @under[f;g;w;x]@): computational Under,
+@g inverse applied to f applied to g x@. Structural Under is deferred, and
+a dual severs under @under@.
+-}
+underApply :: Ctx -> Value -> Value -> [Value] -> Eval Value
+underApply ctx f g xs
+    | valueHasDual f || valueHasDual g || any valueHasDual xs =
+        liftR (severR "under")
+            >> underApply ctx (valueStripDuals f) (valueStripDuals g) (map valueStripDuals xs)
+    | otherwise = do
+        ff <- callable "under" f
+        gf <- callable "under" g
+        case xs of
+            [x] -> do
+                gx <- applyFun ctx gf [x]
+                y <- applyFun ctx ff [gx]
+                applyInverse "under" ctx gf y
+            [w, x] -> do
+                gx <- applyFun ctx gf [x]
+                gw <- applyFun ctx gf [w]
+                y <- applyFun ctx ff [gw, gx]
+                applyInverse "under" ctx gf y
+            _ -> liftR (bad RankErr "under" "needs one or two values")
+
+{- | The explicit inverse table: obvious unary functions only, every pair
+checked against known values in conformance and EvalSpec. A function with
+no listed inverse fails nyi honestly instead of guessing.
+-}
+applyInverse :: Text -> Ctx -> Fun -> Value -> Eval Value
+applyInverse verb ctx fn x = case fn of
+    FPrim "-" -> applyFun ctx (FPrim "-") [x]
+    FPrim "%" -> applyFun ctx (FPrim "%") [x]
+    FPrim "exp" -> applyFun ctx (FPrim "log") [x]
+    FPrim "log" -> applyFun ctx (FPrim "exp") [x]
+    FPrim "sqrt" -> applyFun ctx (FPrim "*") [x, x]
+    FPrim "|" -> applyFun ctx (FPrim "|") [x]
+    FPrim "trans" -> applyFun ctx (FPrim "trans") [x]
+    FLambda ["x"] body _ -> inverseBody body
+    _ -> noInverse
+  where
+    noInverse = liftR (bad NyiErr verb ("no inverse for " <> renderValue (VFun fn)))
+    inverseBody = \case
+        EVar "x" -> pure x
+        EMonad (EVar "-") (EVar "x") -> applyFun ctx (FPrim "-") [x]
+        EMonad (EVar "|") (EVar "x") -> applyFun ctx (FPrim "|") [x]
+        EDyad (EVar "x") (EVar "*") (EVar "x") -> applyFun ctx (FPrim "sqrt") [x]
+        _ -> noInverse
 
 {- | @catch[f;x;fallback]@: apply f to x; when it fails restore the session
 as it was and return fallback, or call fallback with the error text when it

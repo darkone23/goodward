@@ -373,7 +373,7 @@ each. Guide lessons and companion sections have printable student copies
 print as reference booklets.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
-`div mod in like null`, `flip cols meta xasc xdesc lj value trans rotate windows replicate`, `outer` (outer product), `assert` (fail unless true), `catch` (apply, else fallback), the combinators `atop over before after constant swap valences choose` (function values with both valences) and prelude helpers `identity left right twice twiceF`, `tables`, `load`,
+`div mod in like null`, `flip cols meta xasc xdesc lj value trans rotate windows replicate`, `outer` (outer product), `assert` (fail unless true), `catch` (apply, else fallback), the combinators `atop over before after constant swap valences choose` (function values with both valences), prelude helpers `identity left right twice twiceF`, `undo` (explicit unary inverses), `under` (computational Under), `tables`, `load`,
 `sin cos tan asin acos atan sinh cosh tanh sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
 `mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed),
 `dropout` (zero each item with probability p, the rest scaled to keep the average, from a
@@ -388,6 +388,14 @@ or reuses them, `valences[f;g]` picks a one-argument `f` or two-argument
 operand is a constant, so `before[0;<] 3` is `0 < 3`. `examples/combinators.txt`
 is the checked companion; `grad` severs exact slopes at a combinator and
 falls back to nudging honestly.
+
+`undo[f;x]` applies an explicit unary inverse (`-`/`neg`, `%`, `exp`/`log`,
+`sqrt`/`{x*x}`, `|`/`reverse`, `trans`, `identity`); anything else fails
+`nyi` rather than guessing. `under[f;g;x]` is computational Under,
+`undo[g; f[g x]]`, and `under[f;g;w;x]` transforms both arguments through
+`g` before applying dyadic `f` and inverting. Structural Under and general
+lambda inversion remain deferred; `examples/undo-under.txt` is the checked
+companion.
 
 Functions remember: a function made inside another keeps that function's
 names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.

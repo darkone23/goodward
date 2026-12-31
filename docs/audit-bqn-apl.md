@@ -26,7 +26,7 @@ the reference documents care about most - *executable notation for
 teaching* and *whole-array thinking* - it is already faithful in spirit and
 often stronger in practice. On BQN's modern array machinery it is
 deliberately behind: no leading-axis rank model, no fill elements, no
-trains/tacit programming, no namespaces, and no undo/under family
+trains/tacit programming, no namespaces, and only the explicit computational undo/under slice
 (`assert`/`catch` landed in the post-audit slice).
 
 That is a defensible position for a tool whose target domains are Gann-style
@@ -47,10 +47,10 @@ the target domains ask for them.
 | Indexing and sorting | Pick/select, grade up/down, self-search functions | `@`, `where`, `<`/`>`, `asc`/`desc`, `?`, `in`, `bin` | **Matches for q shapes** |
 | Folds and mapping | Fold, insert, scan, each, table | `/`, `\`, `'`; repeat/while forms; dyadic each | **Matches, without trains** |
 | Array model | Multidimensional arrays with shape, rank, leading axis, fills | Vectors, nested lists, tables, dictionaries; `shape`/`rank` on nested lists; no fill elements, no rank/cells modifiers | **Largest gap** |
-| Tacit / combinators | Trains, atop/over, before/after, constant, under/undo, choose, catch | **atop/over/before/after/constant/swap/valences/choose and assert/catch landed**; lambdas, closures, adverbs; no trains or under/undo | **Combinator core landed; trains/under deferred** |
+| Tacit / combinators | Trains, atop/over, before/after, constant, under/undo, choose, catch | **atop/over/before/after/constant/swap/valences/choose and assert/catch landed**; **computational undo/under landed**; lambdas, closures, adverbs; no trains or structural Under | **Combinator core and undo/under landed; trains deferred** |
 | Scope and modules | Lexical scope, closures, namespaces | Closures remember their defining names; called functions also see the caller's names; no namespaces | **Deliberate q-style corner** |
 | Types and nulls | One number type, characters, immutable arrays, per-array fill | Typed columns (int64, float64, bool, text, date, time), per-type nulls, tables/dicts/functions | **Different, stronger for the store** |
-| Error handling | Assert/catch, named errors, errors stop unless caught | Named short errors, deadlines, stack and cell limits; **`assert` and `catch` added** (session rollback); no undo/under | **Good baseline, growing** |
+| Error handling | Assert/catch, named errors, errors stop unless caught | Named short errors, deadlines, stack and cell limits; **`assert` and `catch` added** (session rollback); **explicit computational `undo`/`under` landed**; structural Under deferred | **Good baseline, growing** |
 | Data and state | System values / FFI / workspaces | Local DuckDB store, `select`/`update`/`explain`, save/load/drop, seeded sample tables | **Goodward's own country** |
 | Interactive teaching | APL's conversational workspaces; BQN's runnable documentation | Console, live previews, Steps, Explain, charts, Guide, Learn, Primer, Recursion, Textbook, companion reader, print booklets | **Matches or exceeds** |
 | Checking claims | Documentation examples runnable | Every quoted value in lessons/examples consumed by the test suite; every word-panel example checked | **Strong habit** |
@@ -131,7 +131,7 @@ grammar. Trains proper remain a parser and role-system change, deferred
 until a concrete lesson or companion wants point-free syntax; K2
 user-written valences uses the existing `valences` word for the near term.
 
-### 3. Error handling: assert/catch landed; undo/under deferred
+### 3. Error handling: assert/catch and computational undo/under landed; structural Under deferred
 
 APL/BQN let a program assert a condition and catch a failure; Under/Undo
 let a transformation be applied and reversed. Goodward has good *system*
@@ -139,8 +139,9 @@ error handling (named errors, deadline, rollback of a failed session
 assignment) and the check-file `=>` culture. The post-audit slice landed
 `assert` (return x or raise the `assert` error kind, optionally with a
 message) and `catch[f;x;fallback]` (session rollback, fallback value or
-error-text function). `under` would need inverse tables per verb and is
-better left until a real use appears.
+error-text function). K7 landed an explicit unary inverse table and
+computational `undo`/`under` (`docs/undo-under-design.md`); structural
+Under still needs selection/placement rules and stays deferred.
 
 ### 4. Grammar of structure: rotate, windows, ceiling (landed here)
 
@@ -244,7 +245,7 @@ the slice that landed with it:
   `catch[f;x;fallback]` applies `f` to `x`, restores session bindings on
   failure, and returns the fallback or calls it with the error text. Parse
   errors and already-committed store writes stay outside the rollback;
-  `undo`/`under` remain deferred.
+  structural Under remains deferred (computational undo/under landed in K7).
 - **Checked everywhere.** `spec/conformance.txt`, `EvalSpec`, the Primer,
   the Words panel and `examples/heritage.txt` all carry the new rules;
   `docs/parity-design.md` states what is deliberately deferred and why.
@@ -259,10 +260,10 @@ the slice that landed with it:
    owns, what invariant it protects, and which test pins it. No new build
    step.
 3. **Next small language slice (only with a consumer).** Possibilities
-   now: `undo`/`under` for inverse transformations, `sign`/not-match or
-   character affine arithmetic as prelude/lesson needs arise, or a small
-   cells traversal for nested lists. Add each with a checked companion
-   line, not for vocabulary symmetry.
+   now: `sign`/not-match or character affine arithmetic as prelude/lesson
+   needs arise, a small cells traversal for nested lists, or structural
+   Under selection rules. Add each with a checked companion line, not for
+   vocabulary symmetry.
 4. **Only then, a larger array-model decision.** If a target domain
    actually wants rank-polymorphic arrays, plan high-rank arrays + fills +
    cells/rank as a design with migration notes for `grad`, charts and the

@@ -115,7 +115,7 @@ cols select total: sum price by sym from t => ("sym";"total")
 # and keeps atom rank on either side. assert returns its argument or raises
 # an assert error; catch rolls back the session and returns a fallback (or
 # calls a fallback function with the error text). Trains, rank/fills,
-# namespaces and undo/under are still named in the next section.
+# namespaces and the rest of undo/under are still named in the next section.
 &2 0 1 => 0 0 2
 &1 2 3 => 0 1 1 2 2 2
 2 0 1 replicate 10 20 30 => 10 10 30
@@ -129,6 +129,6 @@ catch[{x+"a"};1;{"caught"}] => "caught"
 #
 # These have checked lines above only where Goodward can write them: a true
 # high-rank array model with fills, rank/cells/depth modifiers, trains and
-# tacit combinators, namespaces and lexical-only scope, and error handling
-# such as undo/under or compose. Naming them here keeps them from looking
-# finished just because the prose sounds complete.
+# tacit combinators, namespaces and lexical-only scope, and structural Under
+# or general inversion. Naming them here keeps them from looking finished
+# just because the prose sounds complete.

@@ -230,6 +230,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 48
+        it "the undo/under companion checks the inverse table, computational Under and the limits" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/undo-under.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 36
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"
