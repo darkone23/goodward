@@ -62,10 +62,10 @@ learned>0.95 => 1b
 / A truth that really is a weighted product
 smooth: product 0.6 0.3 0.1
 test: pairsOf[unseen;smooth]
-right: agree[product 0.6 0.3 0.1;test]
+truth: agree[product 0.6 0.3 0.1;test]
 near: agree[product 0.5 0.3 0.2;test]
 learned: agree[boost[smooth;40];test]
-right => 1.0
+truth => 1.0
 near>learned => 1b
 learned>0.9 => 1b
 learned>agree[product 1 1 1.0;test] => 1b

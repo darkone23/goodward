@@ -224,6 +224,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 36
+        it "the combinator companion checks both valences, choose, the prelude and the limits" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/combinators.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 48
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"

@@ -58,7 +58,7 @@ flat8: ,/(nab@0)-d8@0
 / carried on to the next
 W: (f,3) reshape gauss (f*3)
 b: 3#0.0
-before: lossat[(W;b);rows;t]
+startLoss: lossat[(W;b);rows;t]
 alpha: 0.5
 bs: 32
 nn: count t
@@ -67,7 +67,7 @@ trained: step/[250;(W;b;1)]
 
 / The classes separate: 0.9 of the 360 points named right - the
 / chapter's bar - and the loss fell on the way
-after: (trained@0;trained@1)
-p: sm'{x+after@1}'(rows mm after@0)
+finalParams: (trained@0;trained@1)
+p: sm'{x+finalParams@1}'(rows mm finalParams@0)
 0.9<=avg (first'idesc'p)=t => 1b
-before>lossat[after;rows;t] => 1b
+startLoss>lossat[finalParams;rows;t] => 1b

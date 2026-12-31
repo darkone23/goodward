@@ -13,6 +13,7 @@ module Array.Value (
     fromItems,
     items,
     isAtom,
+    asFun,
     colLen,
     colType,
     colIndex,
@@ -357,6 +358,22 @@ renderFun = \case
     FPrim n -> n
     FAdverb a f -> renderFun f <> (case a of Over -> "/"; Scan -> "\\"; Each -> "'")
     FLambda{} -> "{…}"
+    FAtop f g -> "atop[" <> renderFun f <> ";" <> renderFun g <> "]"
+    FOver f g -> "over[" <> renderFun f <> ";" <> renderFun g <> "]"
+    FBefore f g -> "before[" <> renderFun f <> ";" <> renderFun g <> "]"
+    FAfter f g -> "after[" <> renderFun f <> ";" <> renderFun g <> "]"
+    FSwap f -> "swap[" <> renderFun f <> "]"
+    FValences f g -> "valences[" <> renderFun f <> ";" <> renderFun g <> "]"
+    FConstant v -> "constant[" <> renderValue v <> "]"
+    FChoose f gs -> "choose[" <> renderFun f <> ";(" <> T.intercalate ";" (map renderFun gs) <> ")]"
+
+{- | A function operand: an actual function, or a data value used as a
+constant function, as BQN does for non-function operands of combinators.
+-}
+asFun :: Value -> Fun
+asFun = \case
+    VFun f -> f
+    v -> FConstant v
 
 renderTable :: Table -> Text
 renderTable (Table cs) =

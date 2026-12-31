@@ -102,20 +102,21 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
-## Latest wishlist (31 December, after the parity design round)
+## Latest wishlist (31 December, after the combinator core)
 
-Landed: `docs/audit-bqn-apl.md` (BQN/APL comparison and gap order),
-`docs/parity-design.md` (the first post-audit design round),
-`examples/heritage.txt` (36-check literate companion), and the words
-`rotate`, `windows`, `ceiling`, `&` on counts, `replicate`, `outer`,
-`assert` and `catch` with Primer/Words/conformance and EvalSpec coverage.
-`just verify` is green at **518 tests** (3 pending without Fashion-MNIST)
-and `just browser-test` at **13 passed**. The combinator pickup list and
-its order are now in
-[`combinator-wishlist.md`](combinator-wishlist.md): first-class combinator
-values with both valences (K1), then user valences, a checked prelude,
-`choose`, and the larger rank/trains/undo/scope design steps. Near next
-also: a short literate reading map of the source.
+Landed since the parity round: the combinator core from
+[`combinator-wishlist.md`](combinator-wishlist.md) — **K1** first-class
+combinator values with both valences (`atop`, `over`, `before`, `after`,
+`constant`, `swap`, `valences`), **K3** prelude helpers (`identity`, `left`,
+`right`, `twice`, `twiceF`) and the 48-check
+`examples/combinators.txt`, and **K4** `choose` — with Primer section 8,
+Words panel, conformance, EvalSpec and dual-severing coverage.
+`just verify` is green at **528 tests** (3 pending without Fashion-MNIST)
+and `just browser-test` at **13 passed**. K2 user-written valences remains
+design-first (option 2: `valences` covers the near term; no parser change);
+the next larger wishlist steps are K5 cells/rank/depth, K6 trains/tacit,
+K7 undo/under and K8 lexical-only scope/namespaces. Near next also: a short
+literate reading map of the source.
 
 ## Latest wishlist (29 December, after the explanation and textbook wave)
 

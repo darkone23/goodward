@@ -47,7 +47,7 @@ the target domains ask for them.
 | Indexing and sorting | Pick/select, grade up/down, self-search functions | `@`, `where`, `<`/`>`, `asc`/`desc`, `?`, `in`, `bin` | **Matches for q shapes** |
 | Folds and mapping | Fold, insert, scan, each, table | `/`, `\`, `'`; repeat/while forms; dyadic each | **Matches, without trains** |
 | Array model | Multidimensional arrays with shape, rank, leading axis, fills | Vectors, nested lists, tables, dictionaries; `shape`/`rank` on nested lists; no fill elements, no rank/cells modifiers | **Largest gap** |
-| Tacit / combinators | Trains, atop/over, before/after, constant, under/undo, choose, catch | Lambdas, closures, adverbs, `?[test;a;b]`; no trains or 2-modifiers | **Intentional gap, worth watching** |
+| Tacit / combinators | Trains, atop/over, before/after, constant, under/undo, choose, catch | **atop/over/before/after/constant/swap/valences/choose and assert/catch landed**; lambdas, closures, adverbs; no trains or under/undo | **Combinator core landed; trains/under deferred** |
 | Scope and modules | Lexical scope, closures, namespaces | Closures remember their defining names; called functions also see the caller's names; no namespaces | **Deliberate q-style corner** |
 | Types and nulls | One number type, characters, immutable arrays, per-array fill | Typed columns (int64, float64, bool, text, date, time), per-type nulls, tables/dicts/functions | **Different, stronger for the store** |
 | Error handling | Assert/catch, named errors, errors stop unless caught | Named short errors, deadlines, stack and cell limits; **`assert` and `catch` added** (session rollback); no undo/under | **Good baseline, growing** |
@@ -117,21 +117,19 @@ carrying the mathematics honestly. **Keep the gap named in the Primer and
 the heritage companion** so readers do not infer BQN's rank model from the
 word `shape`.
 
-### 2. Trains, tacit combinators, and two-operand modifiers (large; outer landed)
+### 2. Trains and tacit combinators (trains deferred; combinator core landed)
 
-BQN's trains (`(⊢+⌽)`) and combinators (atop/over, before/after, constant)
-make point-free expressions readable and composable. Goodward has only
-one-operand adverbs and lambdas. The APL article's own sieve uses outer
-product (`∘.×`); the post-audit slice landed `outer[f;x;y]` as a
-bracket-call function value (`T@&~T in ,/outer[*;T;T]` is checked in
-`examples/heritage.txt`), so the sieve no longer needs the each-closure.
-General function-argument surfaces still stop at bracket calls like
-`grad[f;point]`.
-
-The next small slice worth considering is an explicit `compose`/`atop`
-helper returning a one-argument function; trains proper are a parser and
-role-system change, deferred until a concrete lesson or companion wants
-point-free code.
+BQN's trains (`(⊢+⌽)`) make point-free expressions readable and composable,
+while its combinators (`atop`, `over`, `before`, `after`, `constant`,
+`swap`, `valences`, `choose`) build valenced function values. Goodward
+landed the combinator core as K1/K3/K4 in
+`examples/combinators.txt` and `docs/combinator-wishlist.md`, with
+`assert`/`catch` and the outer product (`outer[f;x;y]`) checked in
+`examples/heritage.txt`. General function-argument surfaces are bracket
+calls like `grad[f;point]` and the combinator words, not new modifier
+grammar. Trains proper remain a parser and role-system change, deferred
+until a concrete lesson or companion wants point-free syntax; K2
+user-written valences uses the existing `valences` word for the near term.
 
 ### 3. Error handling: assert/catch landed; undo/under deferred
 
@@ -263,8 +261,8 @@ the slice that landed with it:
 3. **Next small language slice (only with a consumer).** Possibilities
    now: `undo`/`under` for inverse transformations, `sign`/not-match or
    character affine arithmetic as prelude/lesson needs arise, or a small
-   `compose`/`over` returning a one-argument function. Add each with a
-   checked companion line, not for vocabulary symmetry.
+   cells traversal for nested lists. Add each with a checked companion
+   line, not for vocabulary symmetry.
 4. **Only then, a larger array-model decision.** If a target domain
    actually wants rank-polymorphic arrays, plan high-rank arrays + fills +
    cells/rank as a design with migration notes for `grad`, charts and the

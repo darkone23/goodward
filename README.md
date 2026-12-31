@@ -373,11 +373,21 @@ each. Guide lessons and companion sections have printable student copies
 print as reference booklets.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
-`div mod in like null`, `flip cols meta xasc xdesc lj value trans rotate windows replicate`, `outer` (outer product), `assert` (fail unless true), `catch` (apply, else fallback), `tables`, `load`,
+`div mod in like null`, `flip cols meta xasc xdesc lj value trans rotate windows replicate`, `outer` (outer product), `assert` (fail unless true), `catch` (apply, else fallback), the combinators `atop over before after constant swap valences choose` (function values with both valences) and prelude helpers `identity left right twice twiceF`, `tables`, `load`,
 `sin cos tan asin acos atan sinh cosh tanh sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
 `mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed),
 `dropout` (zero each item with probability p, the rest scaled to keep the average, from a
 seed), and for text `vs sv ord chr upper lower`.
+
+Combinators are functions you build from functions: `atop[f;g]` does
+`f[g x]` with one argument and `f[g[x;y]]` with two, `over` applies `g` to
+both arguments then `f`, `before` preprocesses the left argument and
+`after` the right, `constant[v]` ignores its arguments, `swap[f]` exchanges
+or reuses them, `valences[f;g]` picks a one-argument `f` or two-argument
+`g`, and `choose[f;options]` dispatches on the index from `f`. A data
+operand is a constant, so `before[0;<] 3` is `0 < 3`. `examples/combinators.txt`
+is the checked companion; `grad` severs exact slopes at a combinator and
+falls back to nudging honestly.
 
 Functions remember: a function made inside another keeps that function's
 names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.

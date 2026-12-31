@@ -96,9 +96,12 @@ spec = do
     describe "words are names for kernel expressions" $ do
         let same a b = givenThat y1 ("(" <> a <> ")~" <> b) "1b"
         it "each prelude word equals its definition" $
-            forM_ prelude $ \(name, def) ->
-                let arg = case name of "til" -> " 4"; "key" -> " 1 2!3 4"; "gauss" -> " 100"; "where" -> " x>2"; "not" -> " x>2"; "dropout" -> "[1 2 3 4;0.5;7]"; _ -> " x"
-                 in same (name <> arg) (def <> arg)
+            forM_ prelude $ \(name, def) -> case name of
+                "twiceF" ->
+                    ("(" <> name <> "[{x*2}]) 3") `shouldEvalTo` ("(" <> def <> "[{x*2}]) 3")
+                _ ->
+                    let arg = case name of "til" -> " 4"; "key" -> " 1 2!3 4"; "gauss" -> " 100"; "where" -> " x>2"; "not" -> " x>2"; "dropout" -> "[1 2 3 4;0.5;7]"; "left" -> "[3;4]"; "right" -> "[3;4]"; "twice" -> "[{x*2};3]"; _ -> " x"
+                     in same (name <> arg) (def <> arg)
         it "derived verbs" $ do
             same "x-y" "x+-y"
             same "desc x" "|^x"
@@ -226,6 +229,100 @@ spec = do
             case r of
                 Left e -> errKind e `shouldBe` NameErr
                 Right v -> expectationFailure (T.unpack ("the caught assignment leaked: " <> renderValue v))
+        it "combinators are first-class functions with both valences" $ do
+            "atop[neg;{x+1}] 3" `shouldEvalTo` "-4"
+            "(over[neg;{x*2}]) 3" `shouldEvalTo` "-6"
+            "(before[{x*2};+]) 3" `shouldEvalTo` "9"
+            "(after[{x-y};{x*2}]) 5" `shouldEvalTo` "-5"
+            "(constant[5]) 3" `shouldEvalTo` "5"
+            "(swap[*]) 4" `shouldEvalTo` "16"
+            "(valences[{x+1};*]) 3" `shouldEvalTo` "4"
+            "(atop[neg;{x+y}])[3;4]" `shouldEvalTo` "-7"
+            "(over[+;{x*x}])[3;4]" `shouldEvalTo` "25"
+            "(before[{x*2};+])[3;4]" `shouldEvalTo` "10"
+            "(after[{x-y};{x*2}])[3;4]" `shouldEvalTo` "-5"
+            "(constant[5])[1;2]" `shouldEvalTo` "5"
+            "(swap[-])[3;5]" `shouldEvalTo` "2"
+            "(valences[{x+1};*])[3;4]" `shouldEvalTo` "12"
+            "(after[<;0])' 1 -1 2" `shouldEvalTo` "0b 1b 0b"
+            "(atop[neg;over[+;{x*2}]])[1;2]" `shouldEvalTo` "-6"
+            "outer[before[0;<];1 2;3 4]" `shouldEvalTo` "(1b 1b;1b 1b)"
+        it "combinators treat data operands as constants" $ do
+            "before[0;<] 3" `shouldEvalTo` "1b"
+            "after[<;0] -1" `shouldEvalTo` "1b"
+            "(atop[1;+])[2;3]" `shouldEvalTo` "1"
+            "(over[+;2])[3;4]" `shouldEvalTo` "4"
+            "(swap[5]) 2" `shouldEvalTo` "5"
+            "(valences[0;+])[2;3]" `shouldEvalTo` "5"
+        it "combinators report rank errors and propagate inner errors" $ do
+            "atop[neg]" `shouldFailWith` RankErr
+            "constant[]" `shouldFailWith` RankErr
+            "(atop[neg;+])[1;2;3]" `shouldFailWith` RankErr
+            "(atop[{x+\"a\"};{x+1}]) 3" `shouldFailWith` TypeErr
+            "catch[{(atop[{x+\"a\"};{x+1}]) x};3;0]" `shouldEvalTo` "0"
+        it "combinator values render readably" $ do
+            forM_ ["atop[-;+]", "swap[-]", "constant[5]", "valences[-;+]"] $ \src ->
+                run src >>= \case
+                    Right v -> renderValue v `shouldBe` src
+                    Left e -> expectationFailure (T.unpack (renderError e))
+        it "combinator prelude words behave as their definitions" $ do
+            "identity 5" `shouldEvalTo` "5"
+            "left[1;2]" `shouldEvalTo` "1"
+            "right[1;2]" `shouldEvalTo` "2"
+            "left[1]" `shouldFailWith` RankErr
+            "twice[{x*2};3]" `shouldEvalTo` "12"
+            "twiceF[{x*2}] 3" `shouldEvalTo` "12"
+            "(twiceF[{x+1}]) 5" `shouldEvalTo` "7"
+        it "a valenced combinator is not treated as a function of one argument" $
+            "(valences[0;+])/2 3 4" `shouldEvalTo` "9"
+        it "choose selects a function or constant by an index" $ do
+            "(choose[{[x] 0<x};(neg;identity)]) -3" `shouldEvalTo` "3"
+            "(choose[{[x] 0<x};(neg;identity)]) 3" `shouldEvalTo` "3"
+            "(choose[{[x] x mod 3};(identity;{x+10};{x+20})]) 5" `shouldEvalTo` "25"
+            "(choose[{[x] x>0};(0;7)]) 5" `shouldEvalTo` "7"
+            "(choose[{[x] x>0};(0;7)]) -5" `shouldEvalTo` "0"
+            "(choose[{[x;y] x<y};({x-y};{x+y})])[2;5]" `shouldEvalTo` "7"
+        it "choose rejects a missing option or a non-integer index" $ do
+            "(choose[2;(identity;neg)]) 5" `shouldFailWith` LengthErr
+            "(choose[-1;(identity;neg)]) 5" `shouldFailWith` LengthErr
+            "(choose[1.5;(identity;neg)]) 5" `shouldFailWith` TypeErr
+            "(choose[{[x] 0};neg]) 9" `shouldFailWith` TypeErr
+            "choose[{x<0}]" `shouldFailWith` RankErr
+        it "grad names the combinator that severed the exact chain" $ do
+            store <- sampleStore
+            let cases =
+                    [ ("atop", "(atop[neg;{x+1}]) x")
+                    , ("over", "(over[neg;{x*2}]) x")
+                    , ("before", "(before[{x+1};+]) x")
+                    , ("after", "(after[{x-y};{x*2}]) x")
+                    , ("swap", "(swap[-]) x")
+                    , ("valences", "(valences[neg;+]) x")
+                    , ("constant", "(constant[3]) x")
+                    , ("choose", "(choose[{x<0};(neg;identity)]) x")
+                    ]
+            forM_ cases $ \(name, body) -> do
+                r <- runTextTraced store farDeadline baseEnv ("grad[{[x] " <> body <> "};3.0]")
+                case r of
+                    Left e -> expectationFailure (T.unpack (name <> ": " <> renderError e))
+                    Right (_, _, _, notes) -> do
+                        length notes `shouldBe` 1
+                        let said = T.concat notes
+                        said `shouldSatisfy` T.isInfixOf ("`" <> name <> "`")
+                        said `shouldSatisfy` T.isInfixOf "nudging"
+            r <- runTextTraced store farDeadline baseEnv "grad[{[x] (constant[x]) 3};2.0]"
+            case r of
+                Left e -> expectationFailure (T.unpack (renderError e))
+                Right (_, _, _, notes) -> do
+                    let said = T.concat notes
+                    said `shouldSatisfy` T.isInfixOf "`constant`"
+                    said `shouldSatisfy` T.isInfixOf "nudging"
+            r2 <- runTextTraced store farDeadline baseEnv "grad[{[x] f: {[v] v+x}; (atop[f;{x+y}])[3;4]};3.0]"
+            case r2 of
+                Left e -> expectationFailure (T.unpack (renderError e))
+                Right (_, _, _, notes) -> do
+                    let said = T.concat notes
+                    said `shouldSatisfy` T.isInfixOf "`atop`"
+                    said `shouldSatisfy` T.isInfixOf "nudging"
         it "dates and times" $ do
             "2026.01.05+1" `shouldEvalTo` "2026.01.06"
             "2026.01.09-2026.01.05" `shouldEvalTo` "4"

@@ -11,6 +11,13 @@ while keeping the kernel small and every claim executable.
 
 ## What already works (do not rebuild)
 
+Status at pickup (31 December 2026): **K1**, **K3** and **K4** are landed
+and checked in `examples/combinators.txt`, Primer, Words panel,
+`spec/conformance.txt` and EvalSpec. **K2** stays design-first; the
+near-term decision is option 2 below (fixed-arity lambdas, `valences`
+covers ambivalent functions, no parser change). **K5**–**K8** remain the
+larger deferred design steps.
+
 - Functions are values: `plus: +; plus[1;2]` is `3`.
 - Closures and higher-order functions work:
   `twice: {[f;x] f[f x]}; twice[{x*2};3]` is `12`.

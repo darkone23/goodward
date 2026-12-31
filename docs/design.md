@@ -176,6 +176,7 @@ Words in this table that the kernel covers are names for the kernel form:
 | Arithmetic and comparison, applied element-wise with scalar extension | `+ - * %` (divide) `= <> < > <= >=` `&` (min/and) `\|` (max/or) |
 | Structure | `,` join, `#` take, `_` drop, `@` index, `!` make dictionary, `reshape`, `rotate`, `windows`, `replicate`, `til`, `count`, `first`, `last`, `reverse`, `distinct`, `where` (Booleans or counts), `group`, `asc`, `desc`, `iasc`, `idesc` |
 | Combining | `outer[f;x;y]` (APL outer product / BQN Table) |
+| Combinators | `atop[f;g]`, `over[f;g]`, `before[f;g]`, `after[f;g]`, `constant[v]`, `swap[f]`, `valences[f;g]` (first-class function values with one- and two-argument meanings; non-function operands are constants; exact slopes sever and fall back to nudging), `choose[f;options]` (dispatch by index); prelude helpers `identity`, `left`, `right`, `twice`, `twiceF` |
 | Error handling | `assert x` / `assert[msg;x]` (returns x or fails with kind `assert`), `catch[f;x;fallback]` (session-rolling recovery) |
 | Aggregates | `sum`, `avg`, `min`, `max`, `med`, `dev` |
 | Running | `sums`, `maxs`, `mins`, `deltas`, `prev`, `next` |
@@ -192,6 +193,15 @@ inside are local, and the last statement is the value. A function sees the
 names of the function that called it. Several statements may also share a
 line at the top level, and several lines typed into the console run as one
 script, all or nothing.
+
+Combinator values are functions too: `atop`, `over`, `before`, `after`,
+`constant`, `swap`, `valences` and `choose` are built from function or data
+operands (data operands act as constants) and take one or two arguments.
+Each combinator is valenced (`takesOne` is false), and a dual reaching one
+severs the exact chain under that combinator's name, so `grad` falls back
+to nudging honestly. The syntax and arity decision for user-written
+two-body lambdas (K2) stays design-first: `valences` composes a one- and a
+two-argument lambda today, and no parser grammar changed.
 
 **Repeating.** A function of one argument under `/` or `\\` is applied to
 its own result, as in k and q: `f/[n;x]` n times, `f/[test;x]` while the
@@ -824,6 +834,7 @@ Four verdicts, kept honest:
 | `lsq` | dyad | severed | least-squares fit is a solver, not a chain of elementary kernels; `severR` counts `lsq` |
 | `idesc` | monad | severed | prelude `>x`; grade severs at `>` |
 | `grad` | dyad | exact | the evaluator's own slope operator; it dualises the point and walks the chain, or nudges and notes the fallback |
+| combinators | monad, dyad | severed | a dual in an operand or argument (including a closure's kept names) severs under the combinator's name (`atop`, `over`, `before`, `after`, `constant`, `swap`, `valences`, `choose`); `grad` falls back to nudging |
 
 The rest of the language's verbs either work only on tables, text, views
 or queries (`tables`, `load`, `save`, `drop`, `select`, `update`,

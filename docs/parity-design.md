@@ -105,8 +105,9 @@ These stay in the audit as design work, not hidden promises:
   `Value`, printing, `grad`, charts, serialization and every lesson. Nested
   lists and table columns remain the real shape until a target domain asks
   for rank polymorphism.
-- **Trains and tacit combinators.** A role/grammar change; `outer` and
-  `grad` prove bracket-call function arguments cover the immediate need.
+- **Trains and tacit syntax.** A role/grammar change; the combinator core
+  (K1/K3/K4 in `docs/combinator-wishlist.md`) and `outer`/`grad` prove
+  bracket-call function arguments cover the immediate need.
 - **Lexical-only scope and namespaces.** Dynamic visibility is documented
   in the Primer and closures already remember defining names; a module
   system is a separate design conversation.

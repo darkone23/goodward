@@ -124,6 +124,12 @@ prelude =
     , ("floor", "{_x}")
     , ("ceiling", "{-_ -x}")
     , ("neg", "{-x}")
+    , -- basic combinators as ordinary Goodward functions
+      ("identity", "{x}")
+    , ("left", "{[x;y] x}")
+    , ("right", "{[x;y] y}")
+    , ("twice", "{[f;x] f[f x]}")
+    , ("twiceF", "{[f] {f[f x]}}")
     , -- standard normals, from the same seed: pairs of rand run through Box-Muller
       ("gauss", "{m: (x+1) div 2; r: rand 2*m; b: 0=(til 2*m) mod 2; u: r@&b; v: r@&~b; w: ((sqrt -2*log u)*cos 6.283185307179586*v),((sqrt -2*log u)*sin 6.283185307179586*v); x#w}")
     , ("rank", "{#shape x}")
@@ -299,6 +305,17 @@ applyFun ctx fn args = case (fn, args) of
         VFun callee -> outerApply ctx callee x y
         _ -> liftR (bad TypeErr "outer" ("the first argument must be a function, not a " <> typeName f))
     (FPrim "outer", _) -> liftR (bad RankErr "outer" "needs a function and two lists")
+    (FPrim "atop", [a, b]) -> buildBinary "atop" FAtop a b
+    (FPrim "over", [a, b]) -> buildBinary "over" FOver a b
+    (FPrim "before", [a, b]) -> buildBinary "before" FBefore a b
+    (FPrim "after", [a, b]) -> buildBinary "after" FAfter a b
+    (FPrim "valences", [a, b]) -> buildBinary "valences" FValences a b
+    (FPrim "constant", [a]) -> buildConstant a
+    (FPrim "swap", [a]) -> buildUnary "swap" FSwap a
+    (FPrim "choose", [f, options]) -> buildChoose f options
+    (FPrim name, _)
+        | name `elem` combinatorWords ->
+            liftR (bad RankErr name (combinatorShape name))
     (FPrim "?", [c, a, b]) -> liftR (chooseValue c a b)
     (FPrim name, [x])
         | hasDual x
@@ -311,6 +328,70 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim name, [x]) -> run1 name x
     (FPrim name, [x, y]) -> run2 name x y
     (FPrim name, _) -> liftR (bad RankErr name "takes one or two arguments")
+    (FAtop f g, av) -> do
+        av' <- combinatorArgs "atop" av
+        case av' of
+            [x] -> applyFun ctx g [x] >>= applyFun ctx f . (: [])
+            [x, y] -> applyFun ctx g [x, y] >>= applyFun ctx f . (: [])
+            _ -> liftR (bad RankErr "atop" "takes one or two arguments")
+    (FOver f g, av) -> do
+        av' <- combinatorArgs "over" av
+        case av' of
+            [x] -> applyFun ctx g [x] >>= applyFun ctx f . (: [])
+            [x, y] -> do
+                gy <- applyFun ctx g [y]
+                gx <- applyFun ctx g [x]
+                applyFun ctx f [gx, gy]
+            _ -> liftR (bad RankErr "over" "takes one or two arguments")
+    (FBefore f g, av) -> do
+        av' <- combinatorArgs "before" av
+        case av' of
+            [x] -> do
+                fx <- applyFun ctx f [x]
+                applyFun ctx g [fx, x]
+            [x, y] -> do
+                fx <- applyFun ctx f [x]
+                applyFun ctx g [fx, y]
+            _ -> liftR (bad RankErr "before" "takes one or two arguments")
+    (FAfter f g, av) -> do
+        av' <- combinatorArgs "after" av
+        case av' of
+            [x] -> do
+                gx <- applyFun ctx g [x]
+                applyFun ctx f [x, gx]
+            [x, y] -> do
+                gy <- applyFun ctx g [y]
+                applyFun ctx f [x, gy]
+            _ -> liftR (bad RankErr "after" "takes one or two arguments")
+    (FSwap f, av) -> do
+        av' <- combinatorArgs "swap" av
+        case av' of
+            [x] -> applyFun ctx f [x, x]
+            [x, y] -> applyFun ctx f [y, x]
+            _ -> liftR (bad RankErr "swap" "takes one or two arguments")
+    (FValences f g, av) -> do
+        av' <- combinatorArgs "valences" av
+        case av' of
+            [x] -> applyFun ctx f [x]
+            [x, y] -> applyFun ctx g [x, y]
+            _ -> liftR (bad RankErr "valences" "takes one or two arguments")
+    (FConstant v, av) -> do
+        av' <- combinatorArgs "constant" av
+        case av' of
+            [_] -> pure v
+            [_, _] -> pure v
+            _ -> liftR (bad RankErr "constant" "takes one or two arguments")
+    (FChoose f options, av) -> do
+        av' <- combinatorArgs "choose" av
+        case av' of
+            [_] -> applyChoice av'
+            [_, _] -> applyChoice av'
+            _ -> liftR (bad RankErr "choose" "takes one or two arguments")
+      where
+        applyChoice as = do
+            choice <- applyFun ctx f as
+            k <- liftR (optionIndex choice (length options))
+            applyFun ctx (options !! k) as
     (FLambda ps body kept, _)
         | length ps /= length args ->
             liftR (bad RankErr "{}" ("takes " <> T.pack (show (length ps)) <> " arguments, given " <> T.pack (show (length args))))
@@ -360,6 +441,113 @@ applyFun ctx fn args = case (fn, args) of
     run2 name x y = case M.lookup name prims >>= dyad of
         Just f -> liftR (f x y)
         Nothing -> liftR (bad NyiErr name "no meaning with two arguments")
+
+-- Combinator duals include closures that captured a dual in their kept
+-- names, since a function value can carry a dual even though hasDual only
+-- sees data containers.
+funHasDual :: Fun -> Bool
+funHasDual = \case
+    FPrim _ -> False
+    FAdverb _ f -> funHasDual f
+    FLambda _ _ kept -> any valueHasDual (M.elems kept)
+    FAtop f g -> funHasDual f || funHasDual g
+    FOver f g -> funHasDual f || funHasDual g
+    FBefore f g -> funHasDual f || funHasDual g
+    FAfter f g -> funHasDual f || funHasDual g
+    FSwap f -> funHasDual f
+    FValences f g -> funHasDual f || funHasDual g
+    FConstant v -> valueHasDual v
+    FChoose f gs -> funHasDual f || any funHasDual gs
+
+funStripDuals :: Fun -> Fun
+funStripDuals = \case
+    FPrim n -> FPrim n
+    FAdverb a f -> FAdverb a (funStripDuals f)
+    FLambda ps body kept -> FLambda ps body (M.map valueStripDuals kept)
+    FAtop f g -> FAtop (funStripDuals f) (funStripDuals g)
+    FOver f g -> FOver (funStripDuals f) (funStripDuals g)
+    FBefore f g -> FBefore (funStripDuals f) (funStripDuals g)
+    FAfter f g -> FAfter (funStripDuals f) (funStripDuals g)
+    FSwap f -> FSwap (funStripDuals f)
+    FValences f g -> FValences (funStripDuals f) (funStripDuals g)
+    FConstant v -> FConstant (valueStripDuals v)
+    FChoose f gs -> FChoose (funStripDuals f) (map funStripDuals gs)
+
+valueHasDual :: Value -> Bool
+valueHasDual = \case
+    VDual _ -> True
+    VList xs -> V.any valueHasDual xs
+    VDict k v -> valueHasDual k || valueHasDual v
+    VFun f -> funHasDual f
+    _ -> False
+
+valueStripDuals :: Value -> Value
+valueStripDuals = \case
+    VDual d -> valueStripDuals (dPrimal d)
+    VList xs -> VList (V.map valueStripDuals xs)
+    VDict k v -> VDict (valueStripDuals k) (valueStripDuals v)
+    VFun f -> VFun (funStripDuals f)
+    v -> v
+
+{- | Parse a combinator's operands: a function stays a function, and any
+other value becomes a constant function, as BQN does. A dual in an operand
+severs the combinator's exact chain.
+-}
+buildBinary :: Text -> (Fun -> Fun -> Fun) -> Value -> Value -> Eval Value
+buildBinary name ctor a b = do
+    when (valueHasDual a || valueHasDual b) (liftR (severR name))
+    pure (VFun (ctor (asFun (valueStripDuals a)) (asFun (valueStripDuals b))))
+
+buildUnary :: Text -> (Fun -> Fun) -> Value -> Eval Value
+buildUnary name ctor a = do
+    when (valueHasDual a) (liftR (severR name))
+    pure (VFun (ctor (asFun (valueStripDuals a))))
+
+buildConstant :: Value -> Eval Value
+buildConstant a = do
+    when (valueHasDual a) (liftR (severR "constant"))
+    pure (VFun (FConstant (valueStripDuals a)))
+
+buildChoose :: Value -> Value -> Eval Value
+buildChoose f options = do
+    when (valueHasDual f || valueHasDual options) (liftR (severR "choose"))
+    let plain = valueStripDuals options
+    opts <- case plain of
+        VList xs -> pure (map asFun (V.toList xs))
+        VVec _ -> pure (map asFun (items plain))
+        _ -> liftR (bad TypeErr "choose" ("options must be a list or vector of functions or constants, not a " <> typeName plain))
+    pure (VFun (FChoose (asFun (valueStripDuals f)) opts))
+
+combinatorWords :: [Text]
+combinatorWords = ["atop", "over", "before", "after", "constant", "swap", "valences", "choose"]
+
+combinatorShape :: Text -> Text
+combinatorShape name
+    | name == "choose" = "needs a selector and options in brackets: choose[f;options]"
+    | name `elem` ["constant", "swap"] = "needs one operand in brackets: " <> name <> "[f]"
+    | otherwise = "needs two operands in brackets: " <> name <> "[f;g]"
+
+{- | A combinator applied to dual arguments severs its chain once, then runs
+on the duals' plain values.
+-}
+combinatorArgs :: Text -> [Value] -> Eval [Value]
+combinatorArgs name args
+    | any valueHasDual args = liftR (severR name) >> pure (map valueStripDuals args)
+    | otherwise = pure args
+
+{- | The index choose selects: a whole number or a Boolean, within range of
+the options; anything else is a type or length error.
+-}
+optionIndex :: Value -> Int -> R Int
+optionIndex choice n = case choice of
+    VBool b -> pick (if b then 1 else 0)
+    VInt i -> pick (toInteger i)
+    _ -> bad TypeErr "choose" ("the selector must give an index, not a " <> typeName choice)
+  where
+    pick i
+        | i < 0 = bad LengthErr "choose" "the index must not be negative"
+        | i >= toInteger n = bad LengthErr "choose" (T.pack (show i) <> " against " <> T.pack (show n) <> " choices")
+        | otherwise = Right (fromInteger i)
 
 {- | @catch[f;x;fallback]@: apply f to x; when it fails restore the session
 as it was and return fallback, or call fallback with the error text when it
@@ -828,6 +1016,15 @@ takesOne = \case
         Just p -> isJust (monad p) && isNothing (dyad p)
         Nothing -> False
     FAdverb _ _ -> False
+    -- combinators all accept one and two arguments
+    FAtop{} -> False
+    FOver{} -> False
+    FBefore{} -> False
+    FAfter{} -> False
+    FSwap{} -> False
+    FValences{} -> False
+    FConstant{} -> False
+    FChoose{} -> False
 
 -- | The most rounds a repetition may take before it is called off.
 roundLimit :: Int

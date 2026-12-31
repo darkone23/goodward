@@ -503,6 +503,8 @@ unaryWords =
     , "avg"
     , "min"
     , "max"
+    , "identity"
+    , "twiceF"
     ]
 
 -- Mathematics ----------------------------------------------------------------

@@ -226,7 +226,31 @@ primerSections =
         , PNote "The new words share the existing shape and error rules: `replicate` rebuilds through the same gather path as take and rotate, so tables repeat rows; `assert` adds an `assert` error kind for check files (`=> !assert`); and `catch` rolls back session names, though a store write already done is not rolled back."
         ]
     , PrimerSection
-        "8. How shapes meet"
+        "8. Function-valued combinators"
+        [ PProse "Functions are values, so the bracket form can take them and hand back a new function. `atop[f;g]` with one argument is `f[g x]`; with two it is `f[x g y]` (g takes both arguments, then f takes the result). `over[f;g]` is `f[g x]` with one argument and `f[g[x];g[y]]` with two. `before[f;g]` is `g[f x;x]` with one and `g[f[x];y]` with two; `after[f;g]` is `f[x;g x]` with one and `f[x;g[y]]` with two. `constant[v]` returns `v` for any one or two arguments, `swap[f]` calls `f[x;x]` with one and `f[y;x]` with two, and `valences[f;g]` calls `f x` with one and `x g y` with two. An operand that is not a function is treated as `constant[value]`, so `before[0;<] 3` is `0 < 3`."
+        , PProse "`choose[f;options]` applies the selector `f` to the arguments, reads its non-negative whole-number or Boolean index, and applies that option from `options` to the same arguments; an index outside the list is a length error. The prelude adds named helpers written in the language itself: `identity`, `left`, `right`, `twice` and `twiceF`."
+        , PExamples
+            [ ex "atop[neg;{x+1}] 3" "-4"
+            , ex "(atop[neg;+])[2;3]" "-5"
+            , ex "(over[+;{x*x}])[3;4]" "25"
+            , ex "(before[{x*2};+]) 3" "9"
+            , ex "before[0;<] 3" "1b"
+            , ex "after[<;0] -1" "1b"
+            , ex "(constant[5]) 3" "5"
+            , ex "(swap[-])[3;5]" "2"
+            , ex "(valences[{x+1};*])[3;4]" "12"
+            , ex "(choose[{[x] 0<x};(neg;identity)]) -3" "3"
+            , ex "(choose[{[x] x mod 3};(identity;{x+10};{x+20})]) 5" "25"
+            , ex "identity 5" "5"
+            , ex "left[1;2]" "1"
+            , ex "right[1;2]" "2"
+            , ex "twice[{x*2};3]" "12"
+            , ex "twiceF[{x*2}] 3" "12"
+            ]
+        , PNote "Each combinator value takes one or two arguments; another count is a rank error. `choose` rejects a negative or out-of-range index with a length error and a fractional index with a type error. `grad` does not carry exact slopes through a combinator: a dual reaching one severs the chain under that combinator's name and falls back to nudging. User-written lambdas still have one fixed parameter list; `valences` is how to build an ambivalent function from a one-argument and a two-argument lambda today. Trains, Under/Undo and lexical-only scope are not part of this slice."
+        ]
+    , PrimerSection
+        "9. How shapes meet"
         [ PProse "A single number extends across a whole vector, item by item: `1 2 3+10` is `11 12 13`. Two vectors pair item by item and must be the same length: `1 2+2 3` gives `3 5`, while two vectors of different lengths give a length error."
         , PProse "A list of rows (a matrix) can also meet a vector. If the vector is as wide as a row, it reaches every row; if the vector's length is the number of rows, one item reaches each row. When the shape you meant is not obvious, make it explicit with `reshape` or parentheses."
         , PExamples
@@ -239,7 +263,7 @@ primerSections =
         , PNote "A shape error names both lengths: `length +: 3 against 2`. Check both sides' `shape` before rewriting the line; usually one side needs an atom or a `reshape`."
         ]
     , PrimerSection
-        "9. Corner cases worth knowing"
+        "10. Corner cases worth knowing"
         [ PProse "These are the lines that most often surprise a new reader. The middle column says the same intention plainly; the right column is the rule behind the difference. The Guide's lesson Wrong turns, met on purpose walks some of the same traps as frames you can try."
         , PTraps
             [ trap "2*3,4" "(2*3),4" "`,` is a verb: it takes its whole right side, so `2*3,4` is `2*(3,4)`. Parenthesize what the comma should not swallow."
@@ -255,7 +279,7 @@ primerSections =
             ]
         ]
     , PrimerSection
-        "10. Where a line runs makes a difference"
+        "11. Where a line runs makes a difference"
         [ PProse "A name survives only as far as its session. In the console, several lines run as one script, all or nothing, and names you define stay in the session. In the Guide, every frame runs in a fresh session: its Given lines are set up, but a name from the console or from another frame is not visible. On Explore, the worksheet's cells share one sheet session in order, while an experiment's knobs keep nothing."
         , PProse "In a script file, one statement a line; a line starting with `/ ` is a note, and a line starting with white space continues the line above. In a check file, each line is a claim `expression => expected`, and a `#` line starts a new section — definitions do not cross it. In a lesson file, definitions do not travel between frames either: write what a frame needs as a `given:` line."
         ]

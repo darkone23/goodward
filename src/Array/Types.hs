@@ -121,6 +121,15 @@ data Fun
     | FAdverb Adverb Fun
     | -- | parameters, body, and the names it remembers from where it was made
       FLambda [Text] Expr (M.Map Text Value)
+    | -- | first-class combinators: each takes one or two arguments
+      FAtop Fun Fun
+    | FOver Fun Fun
+    | FBefore Fun Fun
+    | FAfter Fun Fun
+    | FSwap Fun
+    | FValences Fun Fun
+    | FConstant Value
+    | FChoose Fun [Fun]
     deriving (Eq, Show)
 
 data Adverb = Over | Scan | Each

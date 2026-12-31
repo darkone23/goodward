@@ -1466,6 +1466,15 @@ prims =
         , ("assert", Prim (m1 (assertValue "condition is false")) Nothing)
         , ("catch", Prim Nothing Nothing)
         , ("outer", Prim Nothing Nothing)
+        , -- first-class combinators, with one- and two-argument meanings
+          ("atop", Prim Nothing Nothing)
+        , ("over", Prim Nothing Nothing)
+        , ("before", Prim Nothing Nothing)
+        , ("after", Prim Nothing Nothing)
+        , ("constant", Prim Nothing Nothing)
+        , ("swap", Prim Nothing Nothing)
+        , ("valences", Prim Nothing Nothing)
+        , ("choose", Prim Nothing Nothing)
         , -- numbers from a seed, and the usual maths
           ("rand", Prim (m1 (randValue 1)) (d2 seeded))
         , ("sin", maths "sin" sin)

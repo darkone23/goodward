@@ -9,8 +9,8 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest wave has left the tree at **518 tests** under
-`just verify` (3 pending without optional Fashion-MNIST data), with 309
+Since then the latest waves have left the tree at **528 tests** under
+`just verify` (3 pending without optional Fashion-MNIST data), with 358
 conformance, 22 example and 17 Euler checks, plus 13 Playwright browser
 tests under `just browser-test`.
 
@@ -91,15 +91,21 @@ step/dependencies (non-goal), a full generated-practice machine beyond
 P14, new chart kinds, and C5's convolutional/wider-d2l frontier until C4
 measures the gate.
 
-## Combinator pickup order (31 December)
+## Combinator core (31 December)
 
-- `docs/combinator-wishlist.md` records the ordered combinator wishlist for
-  whoever picks it up: **K1** first-class combinator values with both
-  valences (`atop`, `over`, `before`, `after`, `constant`, `swap`,
-  `valences`), then **K2** user-written valences (design first), **K3**
-  prelude/companion, **K4** `choose`, and the larger design steps **K5**
-  cells/rank/depth, **K6** trains/tacit, **K7** undo/under, **K8**
-  lexical-only scope and namespaces. No code changed in this note.
+- **K1/K3/K4 landed.** `docs/combinator-wishlist.md` records the order:
+  **K1** first-class combinator values with both valences (`atop`, `over`,
+  `before`, `after`, `constant`, `swap`, `valences`), **K3** prelude and
+  companion, **K4** `choose` are now landed, with the 48-check
+  `examples/combinators.txt`, Primer section 8, Words panel, conformance,
+  EvalSpec and dual-severing checks. **K2** user-written valences remains
+  design-first with option 2 (`valences` word, no parser change) for the
+  near term; **K5** cells/rank/depth, **K6** trains/tacit, **K7**
+  undo/under and **K8** lexical-only scope/namespaces remain the larger
+  design steps.
+- **Checks.** `just verify` is green at **528 tests** (3 pending without
+  Fashion-MNIST), 358 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed.
 
 ## Parity design round (31 December)
 

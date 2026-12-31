@@ -1,0 +1,110 @@
+# Combinators: functions as values
+#
+# Functions are already values in Goodward, and bracket calls already take
+# them. This companion walks the combinator slice: values that build new
+# functions with both a one-argument and a two-argument meaning, the small
+# prelude written in the language itself, and choose for dispatch. Every
+# line is checked; the limits are named at the end.
+
+# 1. Atop, Over, Before and After
+#
+# Atop lets the second function take the arguments and the first take the
+# result: one argument f[g x], two arguments f[x g y]. Over calls g
+# separately on both arguments for the dyadic case.
+atop[neg;{x+1}] 3 => -4
+(atop[neg;+])[2;3] => -5
+(over[neg;{x*2}]) 3 => -6
+(over[+;{x*x}])[3;4] => 25
+#
+# Before preprocesses the left argument (or the only argument); After
+# preprocesses the right argument. Read them from the right: the function
+# on the pointy side runs first.
+(before[{x*2};+]) 3 => 9
+(before[{x*2};+])[3;4] => 10
+(after[{x-y};{x*2}]) 5 => -5
+(after[{x-y};{x*2}])[3;4] => -5
+#
+# A data operand is treated as a constant function, which makes binding a
+# value to one side read naturally.
+before[0;<] 3 => 1b
+after[<;0] -1 => 1b
+before[0;<] 3 -1 => 1b 0b
+
+# 2. Constant, Swap and Valences
+#
+# constant returns its value whatever the arguments; swap exchanges two
+# arguments or reuses one as both (Self); valences grafts a one-argument
+# and a two-argument function into one ambivalent function.
+(constant[5]) 3 => 5
+(constant[5])[1;2] => 5
+(constant["yes"]) 0 => "yes"
+(swap[*]) 4 => 16
+(swap[-])[3;5] => 2
+(valences[{x+1};*]) 3 => 4
+(valences[{x+1};*])[3;4] => 12
+len: valences[{count x};{x+y}]
+len 1 2 3 => 3
+len[2;3] => 5
+(swap[5]) 2 => 5
+(valences[0;+])[2;3] => 5
+
+# 3. The prelude helpers are ordinary Goodward functions
+#
+# identity, left and right are the projections; twice applies a function
+# twice, and twiceF packages one round of that as a function value.
+identity 5 => 5
+left[1;2] => 1
+right[1;2] => 2
+left[1] => !rank
+twice[{x*2};3] => 12
+twiceF[{x*2}] 3 => 12
+(twiceF[{x+1}]) 5 => 7
+
+# 4. Choose: dispatch by an index
+#
+# choose applies the selector to the arguments, reads a non-negative whole
+# number or Boolean, and applies the option at that index to the same
+# arguments. A Boolean false picks option 0 and true option 1.
+(choose[{[x] 0<x};(neg;identity)]) -3 => 3
+(choose[{[x] 0<x};(neg;identity)]) 3 => 3
+op: choose[{[x] x mod 3};(identity;{x+10};{x+20})]
+op 5 => 25
+op 4 => 14
+(choose[{[x] x>0};(0;7)]) 5 => 7
+(choose[{[x] x>0};(0;7)]) -5 => 0
+(choose[{[x;y] x<y};({x-y};{x+y})])[2;5] => 7
+
+# 5. Pipelines, filters and binding
+#
+# The combinators compose functions without new grammar. A pipeline is a
+# value; a filter is the mask built by After; binding a threshold uses
+# Before with a constant.
+inc: {x+1}
+dbl: {x*2}
+pipeline: atop[dbl;inc]
+pipeline 4 => 10
+xs: 4 -2 1 -3 0 5
+xs@where after[<;0] xs => -2 -3
+xs@where before[2;<] xs => 4 5
+
+# 6. Limits and errors
+#
+# Combinators take one or two arguments; any other count is a rank error.
+# choose rejects an index outside its options with a length error, and a
+# non-integer index with a type error. Inner failures propagate, and catch
+# can wrap them. grad does not carry exact slopes through a combinator: a
+# dual reaching one severs the chain under that combinator's name and
+# measures by nudging, which still gives the slope to about eight figures.
+atop[neg] => !rank
+constant[] => !rank
+(atop[neg;+])[1;2;3] => !rank
+(atop[{x+"a"};{x+1}]) 3 => !type
+catch[{(atop[{x+"a"};{x+1}]) x};3;0] => 0
+(choose[2;(identity;neg)]) 5 => !length
+(choose[-1;(identity;neg)]) 5 => !length
+(choose[1.5;(identity;neg)]) 5 => !type
+0.000001>abs (grad[{(atop[neg;{x+1}]) x};3.0])+1 => 1b
+#
+# Still ahead: user-written two-body lambdas (valences covers the near
+# term), trains and tacit syntax, Under and Undo, cells/rank for nested
+# lists, and lexical-only scope with namespaces.

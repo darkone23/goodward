@@ -15,8 +15,8 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **518 tests**, 0 failures (3 pending
-Fashion-MNIST tests without the optional data), 309 conformance checks, 22
+The tree is green: `just verify` is **528 tests**, 0 failures (3 pending
+Fashion-MNIST tests without the optional data), 358 conformance checks, 22
 example checks, 17 Euler checks; `just browser-test` adds **13 headless
 Playwright browser tests**. The one-screen state of what exists is
 [`docs/state.md`](docs/state.md); the detailed history and learnables are
@@ -38,9 +38,9 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **518 tests**, 0 failures, 3
+- `just verify` is the core health command: **528 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
-  imported), **309** conformance checks, **22** example checks, **17** Euler
+  imported), **358** conformance checks, **22** example checks, **17** Euler
   checks.
 - `just browser-test` runs the **13** Playwright tests in `test/browser/`
   against a dedicated temporary server/database (port 8092 by default), so
@@ -127,6 +127,36 @@ just browser-test     # Playwright browser tests against a temporary server
 - **Checks.** `just verify` is green at **518 tests** (3 pending without
   Fashion-MNIST), 309 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed.
+
+## Combinator core (31 December)
+
+- **K1 first-class combinator values.** `atop`, `over`, `before`, `after`,
+  `constant`, `swap` and `valences` join the kernel words as function values
+  with one- and two-argument meanings; explicit `Fun` constructors
+  (`FAtop`, `FOver`, `FBefore`, `FAfter`, `FSwap`, `FValences`,
+  `FConstant`, `FChoose`) replace any magic name map, non-function operands
+  become constants (`before[0;<] 3`), rank/type errors are loud, and
+  `takesOne` is false for every valenced combinator. Combinator values
+  render readably (`atop[-;+]`), and `grad` severs under the combinator's
+  name and falls back to nudging as the wishlist specifies.
+- **K3 prelude and companion.** `identity`, `left`, `right`, `twice` and
+  `twiceF` are ordinary fixed-arity prelude lambdas;
+  `examples/combinators.txt` is a checked 48-check companion covering both
+  valences, data operands, pipelines, filter/bind patterns, `choose` and the
+  documented limits. Existing example variables named `before`, `after` and
+  `right` were renamed (`startLoss`/`finalParams`, `truth`) because the new
+  language words cannot be rebound.
+- **K4 `choose`.** `choose[f;options]` applies a selector to the arguments,
+  reads a non-negative whole-number or Boolean index, and applies that
+  option (function or constant) to the same arguments; out-of-range and
+  negative indices are length errors and fractional indices are type
+  errors. K2 user-written valences remains design-first (option 2:
+  `valences` covers it for now; no parser change).
+- **Checks.** `just verify` is green at **528 tests** (3 pending without
+  Fashion-MNIST), 358 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed. Primer (section 8), Words panel, conformance, EvalSpec,
+  the combinator companion and `docs/combinator-wishlist.md` status are
+  updated.
 
 ## Recent commits and latest wave
 
@@ -227,8 +257,11 @@ Latest landed wave (motion, audit, tooling):
 - **Language:** exact `grad` where the chain holds with audited fallback;
   seeded sample tables (`trades`, `syms`, `auctions`, `sequences`);
   check/companion/lesson files support wrapped expressions and quoted `=>`;
-  `rotate`, `windows` and `ceiling` round out the structure words, and
-  `examples/heritage.txt` holds the literate BQN/APL comparison.
+  `rotate`, `windows` and `ceiling` round out the structure words,
+  `examples/heritage.txt` holds the literate BQN/APL comparison, and the
+  combinator core (`atop`, `over`, `before`, `after`, `constant`, `swap`,
+  `valences`, `choose` plus `identity`, `left`, `right`, `twice`,
+  `twiceF`) is checked in `examples/combinators.txt`.
 - **Offline:** litewind, htmx, Alpine and ECharts are vendored and embedded
   with SRI pins; no CDN in the CSP.
 

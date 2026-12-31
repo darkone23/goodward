@@ -80,7 +80,7 @@ trained: rev/[2000;(w1;b1;w2;b2;1)]
 
 / The classes separate: 0.9 of the 15 held-back flowers named right -
 / the book's bar - and the loss fell on the way
-after: (trained@0;trained@1;trained@2;trained@3)
-sp: {x+after@3}'((re'{x+after@1}'(vr mm after@0)) mm after@2)
+finalParams: (trained@0;trained@1;trained@2;trained@3)
+sp: {x+finalParams@3}'((re'{x+finalParams@1}'(vr mm finalParams@0)) mm finalParams@2)
 0.9<=avg (first'idesc'sm'sp)=vl => 1b
-(lossat[(w1;b1;w2;b2);tr;tl])>lossat[after;tr;tl] => 1b
+(lossat[(w1;b1;w2;b2);tr;tl])>lossat[finalParams;tr;tl] => 1b
