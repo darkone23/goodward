@@ -21,7 +21,9 @@ rank/depth/fills and high-rank arrays remain deferred. **K2** landed
 two-body lambdas `{mono || dyad}` as sugar over `valences`
 (`docs/valences-design.md`, `examples/valences.txt`). **K6** trains/tacit
 and **K8** lexical-only scope/namespaces remain the larger deferred design
-steps; structural Under stays deferred inside K7.
+steps; structural Under stays deferred inside K7. The 31 December
+`docs/gap-review.md` re-ranks these with the rest of the language gaps and
+sets the next stack in `docs/roadmap.md`.
 
 - Functions are values: `plus: +; plus[1;2]` is `3`.
 - Closures and higher-order functions work:

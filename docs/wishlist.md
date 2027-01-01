@@ -35,6 +35,40 @@ The project's habits apply to anything built from this list:
 - **One evaluation at a time.** Anything reading the store holds the
   session lock (`locked` in `src/Web/Server.hs`).
 
+## Current wishlist (31 December 2026, iteration 3 — after the gap review)
+
+The fresh review in [`docs/gap-review.md`](gap-review.md) ranks what is
+still missing after the combinator, undo/under, cells and valences waves.
+The ordered forward view with checks and sizes is in
+[`docs/roadmap.md`](roadmap.md) under **Language gap review and next stack**.
+
+1. **Structural Under and fuller inverse coverage (G2)** — medium, nearest
+   language win: selection/placement rules for a checked small set of
+   array edits, plus more unambiguous inverse pairs and combinator rules;
+   ambiguous functions keep failing `nyi` loudly.
+2. **High-rank arrays, fills, and general rank/depth (G1)** — the largest
+   gap and a runtime decision first; write the rank/fill design note,
+   then land one bounded depth/rank traversal word with a companion.
+3. **Trains and tacit syntax (G3)** — parser/role design note first, then
+   a minimal checked train form that leaves ordinary `f g` application
+   untouched.
+4. **Lexical-only scope and namespaces/modules (G4)** — design and
+   migration note before code; protect existing lessons and the Primer
+   "name trap", then add a small checked namespace form.
+5. **Target stack and planner (G5)** — one measured C5 chapter at a time;
+   one more measured planner pushdown shape at a time; keep exact-chain
+   and severance audits current.
+6. **Literate source map and language-companion links (G6)** — small
+   documentation win: `docs/reading-source.md` plus checked links to the
+   language companions without pretending they are book chapters.
+7. **Small vocabulary only with a consumer (G7)** — select-cells
+   `⊏`/non-Boolean masks, character affine arithmetic, `sign`/not-match,
+   optional-left-argument lambdas, error values, complex value shape.
+
+Everything in the older iterations below is kept as record; the
+learned values (every quoted value checked, no new runtime dependency,
+one evaluation at a time) still apply to every item above.
+
 ## What already exists (so we don't rebuild it)
 
 - **Console** (`/console`): right-to-left language, live preview, scrubbable

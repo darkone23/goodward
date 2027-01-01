@@ -32,6 +32,52 @@ second asks what lets a learner *keep* a session, a lector take a lesson
 into a room without screens, and the machine stay honest everywhere a
 lesson says "the machine checks the algebra."
 
+## Language gap review and next stack (31 December)
+
+[`docs/gap-review.md`](gap-review.md) records the fresh review after the
+combinator, undo/under, cells and valences waves. The largest remaining
+language gaps are structural: high-rank arrays/fills and general
+rank/depth (G1), structural Under and fuller inverse coverage (G2), trains
+and tacit syntax (G3), and lexical-only scope with namespaces/modules
+(G4). The target stack and planner (G5), literate source map (G6) and small
+vocabulary gaps (G7) follow with their own checks.
+
+Ordered next stack, each a reviewed wave with a checked companion where
+applicable:
+
+1. **G2 — Structural Under and inverse extension (next, medium).** Write
+   `docs/structural-under-design.md` with selection/placement rules for a
+   small checked set and an audit table; add a few unambiguous inverse
+   pairs/combinator rules; ambiguous or lossy functions still fail `nyi`.
+   *Checks:* conformance, EvalSpec, a new checked companion, dual severing
+   and exact-chain verdicts.
+2. **G1 — Rank/depth/fills design first (large).** Write
+   `docs/rank-design.md` fixing the shape/fill/ragged rules and migration
+   list before touching `Value`; then land one bounded rank/depth
+   traversal word and companion. *Checks:* honest nested-list rules, no
+   fake rank-N/fill claim before the decision.
+3. **G3 — Trains/tacit syntax design first (large).** Write
+   `docs/train-design.md` choosing a delimiter/form distinct from ordinary
+   application, pin 2-train/3-train monadic/dyadic semantics and role
+   rules; only then implement with a companion and untouched existing
+   parser tests.
+4. **G4 — Lexical-only scope and namespaces (large, migration first).**
+   Write `docs/scope-design.md` choosing the namespace/module surface and
+   lexical-scope migration; protect existing lessons and Primer traps,
+   then add a small checked namespace form.
+5. **G5 — Target stack and planner (measured).** Choose one C5 chapter
+   with stated tolerance/time and one planner pushdown shape at a time,
+   with `just bench` before/after numbers and StoreSpec agreement.
+6. **G6 — Literate source map (small).** Add `docs/reading-source.md`
+   (module invariants and pinning tests) and checked language-companion
+   links without inventing book chapters.
+7. **G7 — Parked small vocabulary (only with a consumer).** Select-cells
+   `⊏`/non-masks, character affine arithmetic, `sign`/not-match,
+   optional-left-argument lambdas, error values, complex value shape.
+
+Current green baseline: **543 tests**, **423 conformance**, 22 example, 17
+Euler; `just browser-test` 13 passed.
+
 ## Target stack: priorities (27 December)
 
 The project's target is explicit: **Gann-style trading algorithm
@@ -98,13 +144,13 @@ measures the gate.
   `before`, `after`, `constant`, `swap`, `valences`), **K3** prelude and
   companion, **K4** `choose` are now landed, with the 48-check
   `examples/combinators.txt`, Primer section 8, Words panel, conformance,
-  EvalSpec and dual-severing checks. **K2** user-written valences remains
-  design-first with option 2 (`valences` word, no parser change) for the
-  near term; **K7** undo/under landed as the explicit inverse table plus
-  computational Under (structural Under deferred); **K5** landed its
-  monadic `cells` slice (general rank/depth/fills deferred), **K2**
-  landed two-body lambdas, and **K6** trains/tacit and **K8** lexical-only
-  scope/namespaces remain the larger design steps.
+  EvalSpec and dual-severing checks. **K2** landed two-body
+  lambdas `{mono || dyad}`; **K7** undo/under landed as the explicit
+  inverse table plus computational Under (structural Under deferred);
+  **K5** landed its monadic `cells` slice (general rank/depth/fills
+  deferred); **K6** trains/tacit and **K8** lexical-only scope/namespaces
+  remain the larger design steps. The 31 December gap review above turns
+  these into G1–G7 with a next stack.
 - **Checks.** `just verify` is green at **543 tests** (3 pending without
   Fashion-MNIST), 423 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed.

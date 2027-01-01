@@ -150,8 +150,7 @@ just browser-test     # Playwright browser tests against a temporary server
   reads a non-negative whole-number or Boolean index, and applies that
   option (function or constant) to the same arguments; out-of-range and
   negative indices are length errors and fractional indices are type
-  errors. K2 user-written valences remains design-first (option 2:
-  `valences` covers it for now; no parser change).
+  errors. K2 later landed two-body lambdas `{mono || dyad}` (see below).
 - **Checks.** `just verify` is green at **543 tests** (3 pending without
   Fashion-MNIST), 423 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed. Primer (section 8), Words panel, conformance, EvalSpec,
@@ -209,6 +208,23 @@ just browser-test     # Playwright browser tests against a temporary server
   both valences, statements, composition, arity errors and grad. `just
   verify` is green at **543 tests** (3 pending without Fashion-MNIST), 423
   conformance, 22 example, 17 Euler; `just browser-test` stays 13 passed.
+
+## Gap review and next stack (31 December)
+
+- **Review.** `docs/gap-review.md` records the fresh review after the
+  combinator, undo/under, cells and valences waves, with the green
+  baseline (543 tests, 423 conformance, 22 example, 17 Euler, 13 browser).
+  Biggest remaining gaps, ordered: **G2** structural Under and fuller
+  inverse coverage (next, medium), **G1** high-rank arrays/fills and
+  general rank/depth design first, **G3** trains/tacit syntax design
+  first, **G4** lexical-only scope and namespaces/modules design and
+  migration first, **G5** C5 target chapters and measured planner shapes,
+  **G6** literate source map and language-companion links, **G7** parked
+  small vocabulary only with a consumer.
+- **Updated forward views.** `docs/roadmap.md` has **Language gap review
+  and next stack (31 December)**; `docs/wishlist.md` has **Current
+  wishlist (31 December 2026, iteration 3 — after the gap review)**.
+  No code changed in this review wave.
 
 ## Recent commits and latest wave
 

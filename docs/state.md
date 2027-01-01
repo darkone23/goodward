@@ -5,8 +5,9 @@ One screen, brought current 31 December 2026. New coworker pickup:
 [design](design.md), [teaching](teaching.md), [microworld](microworld.md),
 [handoff](handoff.md) (history and learnables), [the BQN/APL heritage
 audit](audit-bqn-apl.md), [the parity design](parity-design.md),
-[the combinator pickup list](combinator-wishlist.md), and the
-forward view in [roadmap](roadmap.md) and [wishlist](wishlist.md).
+[the combinator pickup list](combinator-wishlist.md), [the gap
+review](gap-review.md), and the forward view in [roadmap](roadmap.md) and
+[wishlist](wishlist.md).
 
 ## Green line
 
@@ -83,13 +84,15 @@ forward view in [roadmap](roadmap.md) and [wishlist](wishlist.md).
 ## Next
 
 There is no separate pending checklist in this file or in the handoff. The
-ordered forward view and parked items with their reasons are in
-[the roadmap](roadmap.md#latest-landed-wave-motion-audit-and-tooling-27-december)
-and [the latest wishlist](wishlist.md#latest-wishlist-31-december-after-combinators-undo-under-cells-and-valences).
-The combinator core (K1/K3/K4), K2 two-body lambda syntax, K7 undo/under
-and K5's `cells` slice are landed; structural Under and general
-rank/depth/fills stay deferred, and K6 trains/tacit and K8 lexical scope
-remain larger design steps.
+fresh review is [the gap review](gap-review.md), and the ordered forward
+view built from it is in
+[the roadmap](roadmap.md#language-gap-review-and-next-stack-31-december)
+and the current [wishlist](wishlist.md#current-wishlist-31-december-2026-iteration-3--after-the-gap-review).
+The combinator core (K1/K3/K4), K2 two-body lambdas, K7 undo/under and
+K5's `cells` slice are landed. Next priorities are structural Under and
+inverse extension (G2), the rank/depth/fills design (G1), trains/tacit
+(G3), lexical-only scope/namespaces (G4), target-stack/planner work (G5),
+and the literate source map (G6).
 Current stack: **C4a and C4b performance foundation landed** (`mm`/`reshape`
 784×128×10 ~214 ms → 3–5 ms; grouped queries 114–118 ms → 5–10 ms with
 group-aggregate pushdown and the `MatVec × MatRows` dual shape fixed;
