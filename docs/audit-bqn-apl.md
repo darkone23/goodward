@@ -131,7 +131,8 @@ landed the combinator core as K1/K3/K4 in
 calls like `grad[f;point]` and the combinator words, not new modifier
 grammar. Trains proper remain a parser and role-system change, deferred
 until a concrete lesson or companion wants point-free syntax; K2
-user-written valences uses the existing `valences` word for the near term.
+user-written valences now uses `{mono || dyad}` two-body lambda sugar over
+`valences` (`docs/valences-design.md`).
 
 ### 3. Error handling: assert/catch and computational undo/under landed; structural Under deferred
 

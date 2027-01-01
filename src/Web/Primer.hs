@@ -228,6 +228,7 @@ primerSections =
     , PrimerSection
         "8. Function-valued combinators"
         [ PProse "Functions are values, so the bracket form can take them and hand back a new function. `atop[f;g]` with one argument is `f[g x]`; with two it is `f[x g y]` (g takes both arguments, then f takes the result). `over[f;g]` is `f[g x]` with one argument and `f[g[x];g[y]]` with two. `before[f;g]` is `g[f x;x]` with one and `g[f[x];y]` with two; `after[f;g]` is `f[x;g x]` with one and `f[x;g[y]]` with two. `constant[v]` returns `v` for any one or two arguments, `swap[f]` calls `f[x;x]` with one and `f[y;x]` with two, and `valences[f;g]` calls `f x` with one and `x g y` with two. An operand that is not a function is treated as `constant[value]`, so `before[0;<] 3` is `0 < 3`."
+        , PProse "A lambda can write both valences directly, separated by `||`: `{x+1 || x-y}` is one function whose monadic body takes one parameter and dyadic body takes two, the same value as `valences[{x+1};{x-y}]`. Either body may name a parameter list (`{[x] x*2 || [w;x] w-x}`) and may hold `;` statements; a wrong parameter count is a parse error."
         , PProse "`choose[f;options]` applies the selector `f` to the arguments, reads its non-negative whole-number or Boolean index, and applies that option from `options` to the same arguments; an index outside the list is a length error. The prelude adds named helpers written in the language itself: `identity`, `left`, `right`, `twice` and `twiceF`."
         , PExamples
             [ ex "atop[neg;{x+1}] 3" "-4"
@@ -246,8 +247,12 @@ primerSections =
             , ex "right[1;2]" "2"
             , ex "twice[{x*2};3]" "12"
             , ex "twiceF[{x*2}] 3" "12"
+            , exWith ["f: {x+1 || x-y}"] "f 3" "4"
+            , exWith ["f: {x+1 || x-y}"] "f[3;5]" "-2"
+            , ex "({x+1 || x-y}) 3" "4"
+            , ex "valences[{x+1};{x-y}][3;5]" "-2"
             ]
-        , PNote "Each combinator value takes one or two arguments; another count is a rank error. `choose` rejects a negative or out-of-range index with a length error and a fractional index with a type error. `grad` does not carry exact slopes through a combinator: a dual reaching one severs the chain under that combinator's name and falls back to nudging. User-written lambdas still have one fixed parameter list; `valences` is how to build an ambivalent function from a one-argument and a two-argument lambda today. Trains, Under/Undo and lexical-only scope are not part of this slice."
+        , PNote "Each combinator value takes one or two arguments; another count is a rank error. `choose` rejects a negative or out-of-range index with a length error and a fractional index with a type error. `grad` does not carry exact slopes through a combinator: a dual reaching one severs the chain under that combinator's name and falls back to nudging. A plain lambda still has one fixed parameter list; a two-body lambda writes a one-parameter monadic body and a two-parameter dyadic body separated by `||`. Trains, structural Under and lexical-only scope are not part of this slice."
         ]
     , PrimerSection
         "9. Undo and Under: explicit inverses"

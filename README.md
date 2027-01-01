@@ -281,9 +281,11 @@ Adverbs follow a verb: `+/` reduce, `+\` scan, `f'` each. `name: expr`
 defines a name.
 
 Functions follow q. `{x*x}` takes `x` (and `y`, `z` if the body uses
-them); `{[t;cut] …}` names its parameters. Semicolons separate statements
-inside a function, names made inside stay inside, and the last statement is
-the result:
+them); `{[t;cut] …}` names its parameters. A two-body lambda writes a
+monadic body and a dyadic body separated by `||` — `{x+1 || x-y}` is the
+same as `valences[{x+1};{x-y}]`, with one parameter on the left and two on
+the right. Semicolons separate statements inside a function, names made
+inside stay inside, and the last statement is the result:
 
 ```
 rate: {(sum x)%count x}

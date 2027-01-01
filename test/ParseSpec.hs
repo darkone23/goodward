@@ -73,6 +73,29 @@ spec = do
         "x[1]-1" `parses` EDyad (ECall (v "x") [lit 1]) (v "-") (lit 1)
     it "a function can name its parameters" $
         "{[a;b] a+b}" `parses` ELambda ["a", "b"] (EDyad (v "a") (v "+") (v "b"))
+    it "a two-body lambda writes a monadic and a dyadic body with ||" $ do
+        "{x+1 || x-y}"
+            `parses` ECall
+                (v "valences")
+                [ ELambda ["x"] (EDyad (v "x") (v "+") (lit 1))
+                , ELambda ["x", "y"] (EDyad (v "x") (v "-") (v "y"))
+                ]
+        "{[x] x+1 || [w;x] w-x}"
+            `parses` ECall
+                (v "valences")
+                [ ELambda ["x"] (EDyad (v "x") (v "+") (lit 1))
+                , ELambda ["w", "x"] (EDyad (v "w") (v "-") (v "x"))
+                ]
+        "{x+1; x*2 || [w;x] w-x}"
+            `parses` ECall
+                (v "valences")
+                [ ELambda ["x"] (ESeq [EDyad (v "x") (v "+") (lit 1), EDyad (v "x") (v "*") (lit 2)])
+                , ELambda ["w", "x"] (EDyad (v "w") (v "-") (v "x"))
+                ]
+    it "a two-body lambda needs one parameter on the monadic side and two on the dyadic side" $ do
+        let isParseError = either ((== ParseErr) . errKind) (const False)
+        parseExpr "{[x;y] x+y || x-y}" `shouldSatisfy` isParseError
+        parseExpr "{x+1 || [x] x-y}" `shouldSatisfy` isParseError
     it "statements in a function are separated by semicolons" $
         "{a: x*2; a+1}" `parses` ELambda ["x"] (ESeq [EAssign "a" (EDyad (v "x") (v "*") (lit 2)), EDyad (v "a") (v "+") (lit 1)])
     it "so are statements on a line" $

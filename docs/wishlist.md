@@ -102,7 +102,7 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
-## Latest wishlist (31 December, after the combinator core, undo/under and cells)
+## Latest wishlist (31 December, after combinators, undo/under, cells and valences)
 
 Landed since the parity round: the combinator core from
 [`combinator-wishlist.md`](combinator-wishlist.md) — **K1** first-class
@@ -111,16 +111,16 @@ combinator values with both valences (`atop`, `over`, `before`, `after`,
 `right`, `twice`, `twiceF`) and the 48-check
 `examples/combinators.txt`, **K4** `choose`, **K7** explicit unary inverses
 plus computational `under` (`docs/undo-under-design.md`,
-`examples/undo-under.txt`, 36 checks), and **K5**'s monadic `cells` word
-(`docs/cells-design.md`, `examples/cells.txt`, 18 checks) — with Primer,
-Words panel, conformance, EvalSpec and dual-severing coverage.
-`just verify` is green at **537 tests** (3 pending without Fashion-MNIST)
-and `just browser-test` at **13 passed**. K2 user-written valences remains
-design-first (option 2: `valences` covers the near term; no parser change);
-structural Under and general rank/depth/fills stay deferred; the next
-larger wishlist steps are K6 trains/tacit and K8 lexical-only
-scope/namespaces. Near next also: a short literate reading map of the
-source.
+`examples/undo-under.txt`, 36 checks), **K5**'s monadic `cells` word
+(`docs/cells-design.md`, `examples/cells.txt`, 18 checks), and **K2**
+two-body lambda syntax `{mono || dyad}` (`docs/valences-design.md`,
+`examples/valences.txt`, 14 checks) — with Primer, Words panel,
+conformance, EvalSpec and dual-severing coverage.
+`just verify` is green at **543 tests** (3 pending without Fashion-MNIST)
+and `just browser-test` at **13 passed**. Structural Under and general
+rank/depth/fills stay deferred; the next larger wishlist steps are K6
+trains/tacit and K8 lexical-only scope/namespaces. Near next also: a short
+literate reading map of the source.
 
 ## Latest wishlist (29 December, after the explanation and textbook wave)
 

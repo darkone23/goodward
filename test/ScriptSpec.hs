@@ -242,6 +242,12 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 18
+        it "the valences companion checks two-body lambdas, statements and the arity limits" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/valences.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 14
         it "skips notes inside a section without starting a new one" $ do
             store <- sampleStore
             (n, failures) <- checkConformance store "# One\nx: 1\n/ a note\nx => 1\n"

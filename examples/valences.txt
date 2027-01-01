@@ -1,0 +1,37 @@
+# Valences: a two-body lambda with a monadic and a dyadic body
+#
+# A lambda may write two bodies separated by ||, one for each valence: the
+# first has one parameter (f x), the second has two (w f x). It is sugar for
+# valences[mono;dyad] and the same valences that combine function values.
+
+# 1. Implicit and explicit parameters
+f: {x+1 || x-y}
+f 3 => 4
+f[3;5] => -2
+g: {[x] x*2 || [w;x] w-x}
+g 4 => 8
+g[3;5] => -2
+
+# 2. Statements still work in both bodies
+h: {x+1; x*2 || [w;x] w-x; w+x}
+h 3 => 6
+h[3;5] => 8
+
+# 3. The syntax is the valences word, and both valences compose
+({x+1 || x-y}) 3 => 4
+valences[{x+1};{x-y}][3;5] => -2
+({x+1 || x*y})/1 2 3 => 6
+(choose[{[x] 0>x};({x+1 || [w;x] w*2};neg)]) 3 => 4
+(choose[{[x] 0>x};({x+1 || [w;x] w*2};neg)]) -3 => 3
+
+# 4. Limits: one parameter for the monadic body, two for the dyadic body
+#
+# A wrong parameter count is a parse error. A dual reaching valences severs
+# the exact chain under valences and grad falls back to nudging; fixed-arity
+# lambdas keep behaving exactly as before.
+{[x;y] x+y || x-y} => !parse
+{x+1 || [x] x-y} => !parse
+0.000001>abs (grad[{[x] x*x || [x;y] x*y};3.0])-6 => 1b
+#
+# Still ahead: trains and tacit syntax, namespaces and lexical-only scope,
+# and general rank/depth arrays.

@@ -201,9 +201,11 @@ Combinator values are functions too: `atop`, `over`, `before`, `after`,
 operands (data operands act as constants) and take one or two arguments.
 Each combinator is valenced (`takesOne` is false), and a dual reaching one
 severs the exact chain under that combinator's name, so `grad` falls back
-to nudging honestly. The syntax and arity decision for user-written
-two-body lambdas (K2) stays design-first: `valences` composes a one- and a
-two-argument lambda today, and no parser grammar changed.
+to nudging honestly. User-written two-body lambdas landed as K2:
+`{mono || dyad}` is parser sugar for `valences[{mono};{dyad}]`, with one
+parameter required on the monadic side and two on the dyadic side; each
+body keeps the ordinary lambda parameter list and `;` statements, and
+fixed-arity lambdas are unchanged (see `docs/valences-design.md`).
 
 Undo and Under are explicit and partial: `undo[f;x]` applies the listed
 unary inverse table, and `under[f;g;x]` (or `under[f;g;w;x]`) is

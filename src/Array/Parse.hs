@@ -45,10 +45,10 @@ reserved = ["select", "update", "explain", "from", "by"]
 {- | Where an expression ends early: at a comma (inside query lists) and at
 the query words that may follow it.
 -}
-data Stop = Stop {stopComma :: Bool, stopWords :: [Text]}
+data Stop = Stop {stopComma :: Bool, stopWords :: [Text], stopValence :: Bool}
 
 noStop :: Stop
-noStop = Stop False []
+noStop = Stop False [] False
 
 sc :: P ()
 sc = void (takeWhileP Nothing (\c -> c == ' ' || c == '\t' || c == '\n' || c == '\r'))
@@ -103,6 +103,7 @@ endsHere st =
             <$ choice
                 ( [eof, void (oneOf [')', ']', '}', ';'])]
                     <> [void (char ',') | stopComma st]
+                    <> [void (try (string "||")) | stopValence st]
                     <> [try (string w *> notFollowedBy (satisfy identChar)) | w <- stopWords st]
                 )
 
@@ -200,10 +201,19 @@ term st = (base >>= adverbs >>= calls) <* sc
         _ <- char '{' *> sc
         -- q's two ways to name parameters: @{[a;b] …}@ says them, and
         -- without that they are whichever of x, y, z the body uses
-        given <- optional (between (char '[' *> sc) (char ']' *> sc) ((name <* sc) `sepBy` (char ';' *> sc)))
-        body <- sequenced (expr noStop)
+        (ps1, b1) <- lambdaHalf True
+        other <- optional (try (string "||" *> sc *> lambdaHalf False))
         _ <- char '}'
-        pure (ELambda (fromMaybe (lambdaParams body) given) body)
+        case other of
+            Nothing -> pure (ELambda ps1 b1)
+            Just (ps2, b2) -> do
+                when (length ps1 /= 1) (fail "the monadic body of a valenced lambda takes one parameter")
+                when (length ps2 /= 2) (fail "the dyadic body of a valenced lambda takes two parameters")
+                pure (ECall (EVar "valences") [ELambda ps1 b1, ELambda ps2 b2])
+    lambdaHalf stopBar = do
+        given <- optional (between (char '[' *> sc) (char ']' *> sc) ((name <* sc) `sepBy` (char ';' *> sc)))
+        body <- sequenced (expr noStop{stopValence = stopBar})
+        pure (fromMaybe (lambdaParams body) given, body)
     named = do
         w <- lookAhead name
         if
@@ -250,22 +260,22 @@ selectQuery :: Stop -> P Query
 selectQuery outer = do
     let nextIs w = option False (True <$ lookAhead (try (string w *> notFollowedBy (satisfy identChar))))
     noCols <- (||) <$> nextIs "from" <*> nextIs "by"
-    cols <- if noCols then pure [] else columnList (Stop True ["by", "from"])
-    by <- option [] (keyword "by" *> columnList (Stop True ["from"]))
+    cols <- if noCols then pure [] else columnList (Stop True ["by", "from"] False)
+    by <- option [] (keyword "by" *> columnList (Stop True ["from"] False))
     (from, wh) <- fromWhere outer
     pure (Query Select cols by from wh)
 
 updateQuery :: Stop -> P Query
 updateQuery outer = do
-    cols <- columnList (Stop True ["from"])
+    cols <- columnList (Stop True ["from"] False)
     (from, wh) <- fromWhere outer
     pure (Query Update cols [] from wh)
 
 fromWhere :: Stop -> P (Expr, [Expr])
 fromWhere outer = do
     keyword "from" <?> "from"
-    from <- expr (Stop (stopComma outer) ("where" : stopWords outer))
-    wh <- option [] (keyword "where" *> (expr (Stop True (stopWords outer)) `sepBy1` comma))
+    from <- expr (Stop (stopComma outer) ("where" : stopWords outer) (stopValence outer))
+    wh <- option [] (keyword "where" *> (expr (Stop True (stopWords outer) (stopValence outer)) `sepBy1` comma))
     pure (from, wh)
 
 -- Literals -----------------------------------------------------------------

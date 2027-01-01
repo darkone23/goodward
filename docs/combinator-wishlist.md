@@ -17,11 +17,11 @@ and checked in `examples/combinators.txt`, Primer, Words panel,
 inverses and computational Under (`docs/undo-under-design.md`,
 `examples/undo-under.txt`). **K5** landed its cells slice
 (`docs/cells-design.md`, `examples/cells.txt`), while general
-rank/depth/fills and high-rank arrays remain deferred. **K2** stays
-design-first; the near-term decision is option 2 below (fixed-arity
-lambdas, `valences` covers ambivalent functions, no parser change). **K6**
-trains/tacit and **K8** lexical-only scope/namespaces remain the larger
-deferred design steps; structural Under stays deferred inside K7.
+rank/depth/fills and high-rank arrays remain deferred. **K2** landed
+two-body lambdas `{mono || dyad}` as sugar over `valences`
+(`docs/valences-design.md`, `examples/valences.txt`). **K6** trains/tacit
+and **K8** lexical-only scope/namespaces remain the larger deferred design
+steps; structural Under stays deferred inside K7.
 
 - Functions are values: `plus: +; plus[1;2]` is `3`.
 - Closures and higher-order functions work:

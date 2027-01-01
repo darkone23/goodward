@@ -392,6 +392,30 @@ spec = do
                     let said = T.concat notes
                     said `shouldSatisfy` T.isInfixOf "`cells`"
                     said `shouldSatisfy` T.isInfixOf "nudging"
+        it "a two-body lambda works monadically and dyadically" $ do
+            "f: {x+1 || x-y}; f 3" `shouldEvalTo` "4"
+            "f: {x+1 || x-y}; f[3;5]" `shouldEvalTo` "-2"
+            "g: {[x] x*2 || [w;x] w-x}; g 4" `shouldEvalTo` "8"
+            "g: {[x] x*2 || [w;x] w-x}; g[3;5]" `shouldEvalTo` "-2"
+            "h: {x+1; x*2 || [w;x] w-x; w+x}; h 3" `shouldEvalTo` "6"
+            "h: {x+1; x*2 || [w;x] w-x; w+x}; h[3;5]" `shouldEvalTo` "8"
+        it "the two-body lambda is valences and composes like it" $ do
+            "({x+1 || x-y}) 3" `shouldEvalTo` "4"
+            "valences[{x+1};{x-y}][3;5]" `shouldEvalTo` "-2"
+            "({x+1 || x*y})/1 2 3" `shouldEvalTo` "6"
+            "(choose[{[x] 0>x};({x+1 || [w;x] w*2};neg)]) 3" `shouldEvalTo` "4"
+            "(choose[{[x] 0>x};({x+1 || [w;x] w*2};neg)]) -3" `shouldEvalTo` "3"
+        it "grad severs valences from a two-body lambda and still nudges its slope" $ do
+            store <- sampleStore
+            r <- runTextTraced store farDeadline baseEnv "grad[{[x] x*x || [x;y] x*y};3.0]"
+            case r of
+                Left e -> expectationFailure (T.unpack (renderError e))
+                Right (v, _, _, notes) -> do
+                    matchValue v (VFloat 6.0) `shouldBe` True
+                    length notes `shouldBe` 1
+                    let said = T.concat notes
+                    said `shouldSatisfy` T.isInfixOf "`valences`"
+                    said `shouldSatisfy` T.isInfixOf "nudging"
         it "dates and times" $ do
             "2026.01.05+1" `shouldEvalTo` "2026.01.06"
             "2026.01.09-2026.01.05" `shouldEvalTo` "4"

@@ -15,8 +15,8 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **537 tests**, 0 failures (3 pending
-Fashion-MNIST tests without the optional data), 409 conformance checks, 22
+The tree is green: `just verify` is **543 tests**, 0 failures (3 pending
+Fashion-MNIST tests without the optional data), 423 conformance checks, 22
 example checks, 17 Euler checks; `just browser-test` adds **13 headless
 Playwright browser tests**. The one-screen state of what exists is
 [`docs/state.md`](docs/state.md); the detailed history and learnables are
@@ -38,9 +38,9 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **537 tests**, 0 failures, 3
+- `just verify` is the core health command: **543 tests**, 0 failures, 3
   pending (the optional Fashion-MNIST data tests when `fashion` is not
-  imported), **409** conformance checks, **22** example checks, **17** Euler
+  imported), **423** conformance checks, **22** example checks, **17** Euler
   checks.
 - `just browser-test` runs the **13** Playwright tests in `test/browser/`
   against a dedicated temporary server/database (port 8092 by default), so
@@ -152,8 +152,8 @@ just browser-test     # Playwright browser tests against a temporary server
   negative indices are length errors and fractional indices are type
   errors. K2 user-written valences remains design-first (option 2:
   `valences` covers it for now; no parser change).
-- **Checks.** `just verify` is green at **537 tests** (3 pending without
-  Fashion-MNIST), 409 conformance, 22 example, 17 Euler; `just browser-test`
+- **Checks.** `just verify` is green at **543 tests** (3 pending without
+  Fashion-MNIST), 423 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed. Primer (section 8), Words panel, conformance, EvalSpec,
   the combinator companion and `docs/combinator-wishlist.md` status are
   updated.
@@ -172,7 +172,7 @@ just browser-test     # Playwright browser tests against a temporary server
 - **Checks.** `examples/undo-under.txt` is a 36-check companion; Primer
   section 9, Words panel, conformance, EvalSpec, README and design docs
   cover the table, round trips, errors and dual severing. `just verify` is
-  green at **537 tests** (3 pending without Fashion-MNIST), 409
+  green at **543 tests** (3 pending without Fashion-MNIST), 423
   conformance, 22 example, 17 Euler; `just browser-test` stays 13 passed.
 
 ## Cells K5 slice (31 December)
@@ -189,8 +189,26 @@ just browser-test     # Playwright browser tests against a temporary server
 - **Checks.** `examples/cells.txt` (18 checks), Primer section 10, Words
   panel, conformance, EvalSpec, README, heritage prose and design docs cover
   vectors, lists, ragged lists, table rows and the limits. `just verify` is
-  green at **537 tests** (3 pending without Fashion-MNIST), 409 conformance,
+  green at **543 tests** (3 pending without Fashion-MNIST), 423 conformance,
   22 example, 17 Euler; `just browser-test` stays 13 passed.
+
+## Two-body lambdas K2 (31 December)
+
+- **Design.** `docs/valences-design.md` records the parser decision:
+  `{mono || dyad}` is sugar for `valences[{mono};{dyad}]`, with one
+  parameter on the monadic side and two on the dyadic side. `||` is only a
+  delimiter at the top level of the first lambda half (`stopValence`); `;`
+  statements, single `|` verbs, strings and existing fixed-arity lambdas are
+  untouched.
+- **Syntax.** Each half accepts implicit or explicit parameter lists and
+  `;` statements; a wrong parameter count is a parse error. Desugaring to
+  the existing `valences` combinator keeps closure capture, `takesOne`,
+  `grad`/nudge fallback and dual severing identical.
+- **Checks.** `examples/valences.txt` (14 checks), ParseSpec, EvalSpec,
+  conformance, Primer section 8, Words panel, README and design docs cover
+  both valences, statements, composition, arity errors and grad. `just
+  verify` is green at **543 tests** (3 pending without Fashion-MNIST), 423
+  conformance, 22 example, 17 Euler; `just browser-test` stays 13 passed.
 
 ## Recent commits and latest wave
 
@@ -297,7 +315,8 @@ Latest landed wave (motion, audit, tooling):
   `valences`, `choose` plus `identity`, `left`, `right`, `twice`,
   `twiceF`) is checked in `examples/combinators.txt`, and explicit
   computational `undo`/`under` in `examples/undo-under.txt`, and the
-  monadic `cells` modifier in `examples/cells.txt`.
+  monadic `cells` modifier in `examples/cells.txt`, and two-body lambda
+  syntax in `examples/valences.txt`.
 - **Offline:** litewind, htmx, Alpine and ECharts are vendored and embedded
   with SRI pins; no CDN in the CSP.
 

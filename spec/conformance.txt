@@ -456,6 +456,25 @@ cells[] => !rank
 cells[sum;1 2] => !rank
 (cells[sum])[1 2;3 4] => !rank
 
+# Two-body lambdas: monadic body || dyadic body (sugar for valences)
+f: {x+1 || x-y}
+f 3 => 4
+f[3;5] => -2
+g: {[x] x*2 || [w;x] w-x}
+g 4 => 8
+g[3;5] => -2
+h: {x+1; x*2 || [w;x] w-x; w+x}
+h 3 => 6
+h[3;5] => 8
+({x+1 || x-y}) 3 => 4
+valences[{x+1};{x-y}][3;5] => -2
+({x+1 || x*y})/1 2 3 => 6
+(choose[{[x] 0>x};({x+1 || [w;x] w*2};neg)]) 3 => 4
+(choose[{[x] 0>x};({x+1 || [w;x] w*2};neg)]) -3 => 3
+{[x;y] x+y || x-y} => !parse
+{x+1 || [x] x-y} => !parse
+0.000001>abs (grad[{[x] x*x || [x;y] x*y};3.0])-6 => 1b
+
 # Shapes of nested lists
 shape 5 => 0#0
 shape 1 2 3 => ,3

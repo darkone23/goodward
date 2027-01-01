@@ -147,7 +147,7 @@ glossary =
     , w "under" "verb" "[f;g;x]" "computational Under: apply g, then f, then undo g; four arguments give f the g-transformed left and right" "under[+;{x*x};3;4]" "5.0"
     , w "undo" "verb" "[f;x]" "apply the listed inverse of unary f: negate, reciprocal, exp/log, sqrt/square, reverse, trans or identity; others fail nyi" "undo[neg;3]" "-3"
     , w "upper" "verb" "t" "the text in upper case" "upper \"abc\"" "\"ABC\""
-    , w "valences" "verb" "[f;g]" "call the one-argument function: f x (BQN Valences) alone; between: call the two-argument function: x g y" "(valences[{x+1};*])[3;4]" "12"
+    , w "valences" "verb" "[f;g]" "call the one-argument function: f x (BQN Valences; also written {mono || dyad}) alone; between: call the two-argument function: x g y" "(valences[{x+1};*])[3;4]" "12"
     , w "value" "verb" "d" "a dictionary's values; a table's columns" "value (\"a\";\"b\")!1 2" "1 2"
     , w "vs" "verb" "sep text" "the pieces between separators" "\",\" vs \"a,b,c\"" "(\"a\";\"b\";\"c\")"
     , w "wavg" "verb" "w x" "an average weighted by w" "2 1 wavg 10 20.0" "40%3"
