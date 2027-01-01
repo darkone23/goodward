@@ -9,10 +9,10 @@ store holds the series table, `goodward lesson` checks a lesson without
 the test suite, and Learn has its hint ladder, recap, reset and teacher
 mode. At the time of that note the tree was green under `just verify`
 (470 tests, 243 conformance checks, 22 example checks, 17 Euler checks).
-Since then the latest waves have left the tree at **543 tests** under
-`just verify` (3 pending without optional Fashion-MNIST data), with 423
-conformance, 22 example and 17 Euler checks, plus 13 Playwright browser
-tests under `just browser-test`.
+Since then the latest waves have left the tree at **553 tests** under
+`just verify` (the 3 optional Fashion-MNIST tests pass with the data
+present), with 483 conformance, 22 example and 17 Euler checks, plus 13
+Playwright browser tests under `just browser-test`.
 
 This note is the next forward view, not a promise. The two halves are
 unchanged:
@@ -45,18 +45,16 @@ vocabulary gaps (G7) follow with their own checks.
 Ordered next stack, each a reviewed wave with a checked companion where
 applicable:
 
-1. **G2 — Structural Under and inverse extension (next, medium).** Write
-   `docs/structural-under-design.md` with selection/placement rules for a
-   small checked set and an audit table; add a few unambiguous inverse
-   pairs/combinator rules; ambiguous or lossy functions still fail `nyi`.
-   *Checks:* conformance, EvalSpec, a new checked companion, dual severing
-   and exact-chain verdicts.
-2. **G1 — Rank/depth/fills design first (large).** Write
-   `docs/rank-design.md` fixing the shape/fill/ragged rules and migration
-   list before touching `Value`; then land one bounded rank/depth
-   traversal word and companion. *Checks:* honest nested-list rules, no
-   fake rank-N/fill claim before the decision.
-3. **G3 — Trains/tacit syntax design first (large).** Write
+1. **G2 — Structural Under and inverse extension (landed 31 December,
+   medium).** `docs/structural-under-design.md` fixes the selection and
+   placement rules and the extended inverse table; `examples/structural-under.txt`
+   is the 45-check companion. See the landing section below.
+2. **G1 — Rank/depth/fills design and bounded traversal (landed 1 January,
+   large).** `docs/rank-design.md` keeps nested lists/cycling/no fills and
+   records the migration list; `atdepth[n;f;x]` (24-check
+   `examples/rank-depth.txt`) is the one bounded depth-traversal slice.
+   See the landing section below.
+3. **G3 — Trains/tacit syntax design first (next, large).** Write
    `docs/train-design.md` choosing a delimiter/form distinct from ordinary
    application, pin 2-train/3-train monadic/dyadic semantics and role
    rules; only then implement with a companion and untouched existing
@@ -68,14 +66,14 @@ applicable:
 5. **G5 — Target stack and planner (measured).** Choose one C5 chapter
    with stated tolerance/time and one planner pushdown shape at a time,
    with `just bench` before/after numbers and StoreSpec agreement.
-6. **G6 — Literate source map (small).** Add `docs/reading-source.md`
-   (module invariants and pinning tests) and checked language-companion
-   links without inventing book chapters.
+6. **G6 — Literate source map (small, next small win).** Add
+   `docs/reading-source.md` (module invariants and pinning tests) and
+   checked language-companion links without inventing book chapters.
 7. **G7 — Parked small vocabulary (only with a consumer).** Select-cells
    `⊏`/non-masks, character affine arithmetic, `sign`/not-match,
    optional-left-argument lambdas, error values, complex value shape.
 
-Current green baseline: **543 tests**, **423 conformance**, 22 example, 17
+Current green baseline: **553 tests**, **483 conformance**, 22 example, 17
 Euler; `just browser-test` 13 passed.
 
 ## Target stack: priorities (27 December)
@@ -146,13 +144,53 @@ measures the gate.
   `examples/combinators.txt`, Primer section 8, Words panel, conformance,
   EvalSpec and dual-severing checks. **K2** landed two-body
   lambdas `{mono || dyad}`; **K7** undo/under landed as the explicit
-  inverse table plus computational Under (structural Under deferred);
-  **K5** landed its monadic `cells` slice (general rank/depth/fills
+  inverse table plus computational Under (structural Under and fixed
+  combinator inverses then landed in G2); **K5** landed its monadic `cells`
+  slice (general rank/depth/fills
   deferred); **K6** trains/tacit and **K8** lexical-only scope/namespaces
   remain the larger design steps. The 31 December gap review above turns
   these into G1–G7 with a next stack.
 - **Checks.** `just verify` is green at **543 tests** (3 pending without
   Fashion-MNIST), 423 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed.
+
+## Rank/depth decision and G1 traversal (1 January 2027)
+
+- **Design.** `docs/rank-design.md` keeps the nested-list model: typed
+  vectors, ragged lists, dictionaries and tables; no shape metadata, fill
+  elements or rank-N syntax. Cycling take and exact-product reshape stay;
+  the migration list for a future high-rank/fill redesign is recorded.
+- **Word.** `atdepth[n;f;x]` applies `f` at a non-negative nesting level of
+  vectors, lists and dictionaries (depth 0 whole value, depth 1 direct
+  items; dictionary keys fixed). Ragged/early-ending branches stay
+  unchanged; tables are refused below depth 0; non-function operands are
+  constants; gathering is `mkList`; errors are rank/length/type; a dual
+  severs under `atdepth`.
+- **Checks.** `examples/rank-depth.txt` (24 checks), conformance (483),
+  EvalSpec, Primer section 10, Words panel, README, `docs/design.md`,
+  heritage prose and state/roadmap docs. `just verify` is green at **553
+  tests** (0 failures), 483 conformance, 22 example, 17 Euler;
+  `just browser-test` stays 13 passed.
+
+## Structural Under and inverse extension G2 (31 December)
+
+- **Design.** `docs/structural-under-design.md` pins the two readings of
+  `under` (structural selector vs computational inverse), the selector
+  placement table and shape/type rules, and the extended inverse table.
+- **Words.** `under` now places selected results back for `first`/`@`,
+  `last`, `after[@;i]`, index vectors/masks via `after[@; &mask]`,
+  take/drop slices via `before[n;#]`/`before[n;_]`, and table columns via
+  `after[@;"col"]`; vectors, lists and tables check range, uniqueness,
+  length and type, and take past the end is refused rather than cycling.
+  `undo` gains fixed `before[n;rotate]`, translation/scaling via
+  `before`/`after` with `+`/`*`, and fixed-base `before[b;xexp]`/
+  `before[b;xlog]`; lossy or ambiguous forms still fail `nyi`.
+- **Checks.** `examples/structural-under.txt` (45 checks), conformance,
+  EvalSpec, Primer section 9, Words panel, README and design docs; dual
+  severing is still named under `under`, and repeated severances now count
+  each time (closed IO actions replaced shared pure ones).
+- **Checks.** `just verify` is green at **548 tests** (3 pending without
+  Fashion-MNIST), 460 conformance, 22 example, 17 Euler; `just browser-test`
   stays 13 passed.
 
 ## Undo/Under K7 (31 December)

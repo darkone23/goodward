@@ -41,27 +41,24 @@ The fresh review in [`docs/gap-review.md`](gap-review.md) ranks what is
 still missing after the combinator, undo/under, cells and valences waves.
 The ordered forward view with checks and sizes is in
 [`docs/roadmap.md`](roadmap.md) under **Language gap review and next stack**.
+G2 structural Under and the inverse extension landed on 31 December
+(`docs/structural-under-design.md`, 45-check companion), and G1 rank/depth
+landed on 1 January (`docs/rank-design.md`, bounded `atdepth`, 24-check
+companion), leaving:
 
-1. **Structural Under and fuller inverse coverage (G2)** — medium, nearest
-   language win: selection/placement rules for a checked small set of
-   array edits, plus more unambiguous inverse pairs and combinator rules;
-   ambiguous functions keep failing `nyi` loudly.
-2. **High-rank arrays, fills, and general rank/depth (G1)** — the largest
-   gap and a runtime decision first; write the rank/fill design note,
-   then land one bounded depth/rank traversal word with a companion.
-3. **Trains and tacit syntax (G3)** — parser/role design note first, then
+1. **Trains and tacit syntax (G3)** — parser/role design note first, then
    a minimal checked train form that leaves ordinary `f g` application
    untouched.
-4. **Lexical-only scope and namespaces/modules (G4)** — design and
+2. **Lexical-only scope and namespaces/modules (G4)** — design and
    migration note before code; protect existing lessons and the Primer
    "name trap", then add a small checked namespace form.
-5. **Target stack and planner (G5)** — one measured C5 chapter at a time;
+3. **Target stack and planner (G5)** — one measured C5 chapter at a time;
    one more measured planner pushdown shape at a time; keep exact-chain
    and severance audits current.
-6. **Literate source map and language-companion links (G6)** — small
+4. **Literate source map and language-companion links (G6)** — small
    documentation win: `docs/reading-source.md` plus checked links to the
    language companions without pretending they are book chapters.
-7. **Small vocabulary only with a consumer (G7)** — select-cells
+5. **Small vocabulary only with a consumer (G7)** — select-cells
    `⊏`/non-Boolean masks, character affine arithmetic, `sign`/not-match,
    optional-left-argument lambdas, error values, complex value shape.
 
@@ -136,6 +133,34 @@ these are the learner-facing wishes it carries:
   `just fetch-fashion` recipe when the table is absent, and run their
   checked sections when it is present.
 
+## Latest wishlist (1 January 2027, after G1 rank/depth)
+
+**G1 landed:** `docs/rank-design.md` keeps the nested-list model (no shape
+metadata, fills or rank-N syntax; take still cycles) and records the
+migration list; `atdepth[n;f;x]` is the bounded traversal over vectors,
+lists and dictionaries with ragged branches unchanged, tables refused
+below depth 0, constants, checked errors and dual severance. The 24-check
+companion is `examples/rank-depth.txt`. `just verify` is green at **553
+tests** (0 failures; the 3 optional Fashion-MNIST tests pass with data),
+**483** conformance, 22 example, 17 Euler; `just browser-test` stays
+**13 passed**. Next: G3 trains/tacit design, G4 lexical-only
+scope/namespaces, G5 target stack and planner, G6 literate source map,
+G7 parked vocabulary.
+
+## Latest wishlist (31 December, after G2 structural Under)
+
+**G2 landed:** `docs/structural-under-design.md` and the 45-check
+`examples/structural-under.txt` add structural Under selection/placement
+(`first`/`@`, `last`, `after[@;i]`, index vectors and masks, take/drop
+slices, table columns and rows) plus the unambiguous fixed-rotation,
+translation, scaling and fixed-base `xexp`/`xlog` inverses. Shape, type,
+range, duplicate and cycling-take checks are explicit, and duals still
+sever under `under`. `just verify` is green at **548 tests** (3 pending
+without Fashion-MNIST), **460** conformance, 22 example, 17 Euler;
+`just browser-test` stays **13 passed**. G1 followed (above); next are G3
+trains/tacit, G4 lexical-only scope/namespaces, G5 target stack and
+planner, G6 literate source map, G7 parked vocabulary.
+
 ## Latest wishlist (31 December, after combinators, undo/under, cells and valences)
 
 Landed since the parity round: the combinator core from
@@ -150,11 +175,11 @@ plus computational `under` (`docs/undo-under-design.md`,
 two-body lambda syntax `{mono || dyad}` (`docs/valences-design.md`,
 `examples/valences.txt`, 14 checks) — with Primer, Words panel,
 conformance, EvalSpec and dual-severing coverage.
-`just verify` is green at **543 tests** (3 pending without Fashion-MNIST)
-and `just browser-test` at **13 passed**. Structural Under and general
-rank/depth/fills stay deferred; the next larger wishlist steps are K6
-trains/tacit and K8 lexical-only scope/namespaces. Near next also: a short
-literate reading map of the source.
+`just verify` is green at **548 tests** (3 pending without Fashion-MNIST)
+and `just browser-test` at **13 passed**. Structural Under landed in G2
+(above); general rank/depth/fills stay deferred; the next larger wishlist
+steps are K6 trains/tacit and K8 lexical-only scope/namespaces. Near next
+also: a short literate reading map of the source.
 
 ## Latest wishlist (29 December, after the explanation and textbook wave)
 

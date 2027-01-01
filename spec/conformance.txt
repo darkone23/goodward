@@ -436,6 +436,46 @@ under[+;{x*x}] => !rank
 under[+;{x*x};1;2;3] => !rank
 under[+;{x*x};"a"] => !type
 
+# Structural Under and extended inverses: selection, placement and fixed forms
+undo[before[2;rotate]; 2 rotate 1 2 3 4] => 1 2 3 4
+undo[before[-1;rotate]; before[-1;rotate] 1 2 3 4] => 1 2 3 4
+undo[before[2;+]; 2+5] => 5
+undo[after[+;2]; 2+5] => 5
+undo[before[2;*]; 2*5] => 5.0
+undo[after[*;2]; 2*5] => 5.0
+undo[before[2;xexp]; 2 xexp 5] => 5.0
+undo[before[2;xlog]; 2 xlog 8] => 8.0
+undo[before[0;*]; 0] => !nyi
+undo[before[1;xexp]; 2] => !nyi
+undo[before[2;#]; 1 2 3] => !nyi
+under[{x*10}; first; 1 2 3] => 10 2 3
+under[{x*10}; @; 1 2 3] => 10 2 3
+under[{x*10}; last; 1 2 3] => 1 2 30
+under[{x+5}; after[@;1]; 10 20 30] => 10 25 30
+under[{x*10}; after[@; &101b]; 10 20 30] => 100 20 300
+under[neg; after[@; 0 2]; 1 2 3 4] => -1 2 -3 4
+under[{x}; after[@; til 0]; 1 2 3] => 1 2 3
+under[{x*2}; before[2;#]; 1 2 3 4] => 2 4 3 4
+under[{x*2}; before[-1;#]; 1 2 3 4] => 1 2 3 8
+under[{x*2}; before[2;_]; 1 2 3 4] => 1 2 6 8
+under[{x*2}; before[-2;_]; 1 2 3 4] => 2 4 3 4
+under[{x*10}; after[@;1]; (1 2;3 4)] => (1 2;30 40)
+under[{x*2}; before[2;#]; (1 2;3 4;5 6)] => (2 4;6 8;5 6)
+t: flip ("a";"b")!(1 2 3;10 20 30)
+under[{x*10}; after[@;"b"]; t] => flip ("a";"b")!(1 2 3;100 200 300)
+under[reverse; after[@;1 2]; t] => flip ("a";"b")!(1 3 2;10 30 20)
+under[reverse; before[2;#]; t] => flip ("a";"b")!(2 1 3;20 10 30)
+under[{x,x}; first; 1 2 3] => !type
+under[{x>2}; before[2;#]; 1 2 3] => !type
+under[{x,0}; after[@;"a"]; t] => !length
+under[{x>1}; after[@;"a"]; t] => !type
+under[{x}; after[@;5]; 1 2 3] => !length
+under[{x}; after[@;0 0]; 1 2 3] => !length
+under[{x*2}; before[4;#]; 1 2 3] => !length
+under[{x}; first; 5] => !type
+under[{x}; first; ()] => !length
+under[{x}; after[@;"nope"]; t] => !name
+
 # Cells: apply a function to each major cell of a vector, list or table
 cells[{x*2}] 1 2 3 => 2 4 6
 cells[sum] (1 2 3;4 5 6) => 6 15
@@ -455,6 +495,33 @@ cells[sum] 1 2!3 4 => !type
 cells[] => !rank
 cells[sum;1 2] => !rank
 (cells[sum])[1 2;3 4] => !rank
+
+# Depth-limited traversal on the nested-list model
+atdepth[0;count;(1 2;3 4)] => 2
+atdepth[0;sum;1 2 3] => 6
+atdepth[1;{x*2};1 2 3] => 2 4 6
+atdepth[1;sum;(1 2 3;4 5 6)] => 6 15
+atdepth[1;count;(1 2 3;4;5 6)] => 3 1 2
+atdepth[2;{x*10};(1 2;3 4)] => (10 20;30 40)
+atdepth[2;sum;((1 2;3 4);(5 6;7 8))] => (3 7;11 15)
+atdepth[3;{x*10};(((1 2);(3 4));((5 6);(7 8)))] => ((10 20;30 40);(50 60;70 80))
+atdepth[2;{x*10};(1 2;3)] => (10 20;3)
+atdepth[2;sum;((1 2;3 4);5)] => (3 7;5)
+atdepth[3;{x*10};(1 2;3 4)] => (1 2;3 4)
+atdepth[1;{x*10};5] => 5
+atdepth[1;sum;()] => ()
+atdepth[1;sum;0#1] => ()
+d: ("a";"b")!(1 2;3 4)
+atdepth[1;{x*10};d] => ("a";"b")!(10 20;30 40)
+atdepth[2;{x*5};d] => ("a";"b")!(5 10;15 20)
+atdepth[1;5;1 2 3] => 5 5 5
+t: flip ("a";"b")!(1 2;3 4)
+atdepth[0;count;t] => 2
+atdepth[1;{x};t] => !type
+atdepth[-1;{x};1 2] => !length
+atdepth[1.5;{x};1 2] => !type
+atdepth[1;{x};1 2;3 4] => !rank
+atdepth[1;{x+1};(1;"a")] => !type
 
 # Two-body lambdas: monadic body || dyadic body (sugar for valences)
 f: {x+1 || x-y}

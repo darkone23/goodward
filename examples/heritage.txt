@@ -50,9 +50,10 @@ T@&~T in ,/outer[*;T;T] => 2 3 5 7 11
 # BQN's leading-axis model made structure words work on the first axis and
 # let rank and cells move them to another. Goodward has the q-shaped subset:
 # reshape builds a list of rows, transpose swaps rows and columns, rotate
-# turns the leading axis, windows gives overlapping runs of it, and cells
-# applies a function to top-level major cells of vectors, lists and tables.
-# It has no general rank or depth modifier, and no true high-rank arrays
+# turns the leading axis, windows gives overlapping runs of it, cells
+# applies a function to top-level major cells of vectors, lists and tables,
+# and atdepth applies a function at a bounded nesting level (ragged branches
+# end unchanged). It still has no general rank modifier, no true high-rank arrays
 # below the nested lists (the audit keeps that gap explicit).
 2 rotate til 5 => 2 3 4 0 1
 3 windows 1 2 3 4 5 => ((1 2 3);(2 3 4);(3 4 5))
@@ -115,8 +116,9 @@ cols select total: sum price by sym from t => ("sym";"total")
 # outer[f;x;y] takes the function as a value in brackets, the way grad does,
 # and keeps atom rank on either side. assert returns its argument or raises
 # an assert error; catch rolls back the session and returns a fallback (or
-# calls a fallback function with the error text). Trains, rank/fills,
-# namespaces and the rest of undo/under are still named in the next section.
+# calls a fallback function with the error text). Structural Under and fixed
+# combinator inverses landed in G2; trains, true rank/fills and namespaces
+# are still named in the next section.
 &2 0 1 => 0 0 2
 &1 2 3 => 0 1 1 2 2 2
 2 0 1 replicate 10 20 30 => 10 10 30
@@ -129,7 +131,8 @@ catch[{x+"a"};1;{"caught"}] => "caught"
 # 11. What the audit still sees ahead
 #
 # These have checked lines above only where Goodward can write them: a true
-# high-rank array model with fills, rank/cells/depth modifiers, trains and
-# tacit combinators, namespaces and lexical-only scope, and structural Under
-# or general inversion. Naming them here keeps them from looking finished
-# just because the prose sounds complete.
+# high-rank array model with fills and general rank modifiers, trains and
+# tacit combinators, namespaces and lexical-only scope, and general
+# inversion. cells and the bounded atdepth traversal run on the nested-list
+# model; structural Under landed in G2. Naming the rest here keeps them from
+# looking finished just because the prose sounds complete.

@@ -1,0 +1,102 @@
+# Structural Under and extended inverses
+#
+# Structural Under applies a function to a selected part of a vector, list
+# or table and places the result back with copy-on-write shape and type
+# checks. The selector says which part; the placement rules below are
+# explicit rather than guessed. The inverse table also gains the
+# unambiguous combinator forms: rotation by a fixed count, translation,
+# scaling and a fixed-base power or logarithm.
+
+# 1. Inverse pairs for fixed rotations and combinator scalings
+#
+# A fixed rotation inverts by the opposite rotation; adding or multiplying
+# by a constant inverts by subtracting or dividing by it; a fixed base
+# swaps xexp and xlog. Every line is checked.
+undo[before[2;rotate]; 2 rotate 1 2 3 4] => 1 2 3 4
+undo[before[-1;rotate]; before[-1;rotate] 1 2 3 4] => 1 2 3 4
+undo[before[2;+]; 2+5] => 5
+undo[after[+;2]; 2+5] => 5
+undo[before[2;*]; 2*5] => 5.0
+undo[after[*;2]; 2*5] => 5.0
+undo[before[2;xexp]; 2 xexp 5] => 5.0
+undo[before[2;xlog]; 2 xlog 8] => 8.0
+undo[before[2;xexp]; 32.0] => 5.0
+undo[before[10;xlog]; 3.0] => 1000.0
+
+# 2. Structural Under: the first, last and one indexed item
+#
+# first/@ and last select one item; after[@;i] selects item i. The result f
+# gives replaces that item and the rest of the value is untouched.
+under[{x*10}; first; 1 2 3] => 10 2 3
+under[{x*10}; @; 1 2 3] => 10 2 3
+under[{x*10}; last; 1 2 3] => 1 2 30
+under[{x+5}; after[@;1]; 10 20 30] => 10 25 30
+under[{x*10}; after[@;1]; (1 2;3 4)] => (1 2;30 40)
+under[reverse; after[@;1]; (1 2;3 4;5 6)] => (1 2;4 3;5 6)
+
+# 3. Index vectors, masks and empty selections
+#
+# after[@;indices] selects several items at once in the order given; a
+# Boolean mask becomes its positions with &, so after[@; &mask] selects the
+# true places. Indices must be whole numbers, in range and unique.
+under[{x*10}; after[@; 0 2]; 10 20 30] => 100 20 300
+under[{x*10}; after[@; &101b]; 10 20 30] => 100 20 300
+under[neg; after[@; 0 2]; 1 2 3 4] => -1 2 -3 4
+under[{x}; after[@; til 0]; 1 2 3] => 1 2 3
+under[{x*2}; after[@; 1 2]; (1 2;3 4;5 6)] => (1 2;6 8;10 12)
+
+# 4. Take and drop slices
+#
+# before[n;#] is take n (negative counts from the end) and before[n;_] is
+# drop n. Selected items must come back with the same count and type; take
+# past the end is refused rather than repeating items.
+under[{x*2}; before[2;#]; 1 2 3 4] => 2 4 3 4
+under[{x*2}; before[-1;#]; 1 2 3 4] => 1 2 3 8
+under[{x*2}; before[2;_]; 1 2 3 4] => 1 2 6 8
+under[{x*2}; before[-2;_]; 1 2 3 4] => 2 4 3 4
+under[{x*2}; before[0;#]; 1 2 3] => 1 2 3
+under[{x*2}; before[2;#]; (1 2;3 4;5 6)] => (2 4;6 8;5 6)
+
+# 5. Tables: columns and rows
+#
+# after[@;"name"] selects a table column by name. Index vectors and
+# take/drop select rows; a row replacement must keep the table's columns
+# in order and the same row count.
+t: flip ("a";"b")!(1 2 3;10 20 30)
+under[{x*10}; after[@;"b"]; t] => flip ("a";"b")!(1 2 3;100 200 300)
+under[{x}; after[@;1]; t] => t
+under[reverse; after[@;1 2]; t] => flip ("a";"b")!(1 3 2;10 30 20)
+under[reverse; before[2;#]; t] => flip ("a";"b")!(2 1 3;20 10 30)
+
+# 6. Shape and type checks; limits are errors, not guesses
+#
+# Values must keep their shape: a scalar slot takes one atom, a vector or
+# list slice comes back the same count, a table slice the same columns.
+# Duplicate, out-of-range or cycling selections and mismatched types fail
+# loudly. Atoms and dictionaries are not selected; dyadic under remains
+# computational only.
+t: flip ("a";"b")!(1 2 3;10 20 30)
+under[{x,x}; first; 1 2 3] => !type
+under[{x>2}; before[2;#]; 1 2 3] => !type
+under[{x,0}; after[@;"a"]; t] => !length
+under[{x>1}; after[@;"a"]; t] => !type
+under[{x}; after[@;5]; 1 2 3] => !length
+under[{x}; after[@;0 0]; 1 2 3] => !length
+under[{x*2}; before[4;#]; 1 2 3] => !length
+under[{x}; first; 5] => !type
+under[{x}; first; ()] => !length
+under[{x}; after[@;"nope"]; t] => !name
+undo[before[0;*]; 0] => !nyi
+undo[before[1;xexp]; 2] => !nyi
+undo[before[2;#]; 1 2 3] => !nyi
+
+# 7. Duals sever and grad measures by nudging
+#
+# A dual reaching structural Under severs the exact chain under under,
+# just as computational Under does; grad falls back to its finite
+# difference estimate.
+0.000001>abs (grad[{[x] (under[{x+1}; first; (x;2)])@0};3.0])-1 => 1b
+#
+# Still ahead: general lambda inversion, structural selection beyond these
+# selector forms, high-rank arrays/fills, trains, and lexical-only scope
+# with namespaces.

@@ -375,7 +375,7 @@ each. Guide lessons and companion sections have printable student copies
 print as reference booklets.
 
 Words: `sum avg min max med dev`, `sums maxs mins deltas prev next`, `last`,
-`div mod in like null`, `flip cols meta xasc xdesc lj value trans rotate windows replicate`, `outer` (outer product), `assert` (fail unless true), `catch` (apply, else fallback), the combinators `atop over before after constant swap valences choose` (function values with both valences), prelude helpers `identity left right twice twiceF`, `undo` (explicit unary inverses), `under` (computational Under), `cells` (apply a function to each major cell of a vector, list or table), `tables`, `load`,
+`div mod in like null`, `flip cols meta xasc xdesc lj value trans rotate windows replicate`, `outer` (outer product), `assert` (fail unless true), `catch` (apply, else fallback), the combinators `atop over before after constant swap valences choose` (function values with both valences), prelude helpers `identity left right twice twiceF`, `undo` (explicit unary inverses), `under` (structural and computational Under), `cells` (apply a function to each major cell of a vector, list or table), `atdepth` (apply a function at a bounded nesting level of nested vectors, lists and dictionaries), `tables`, `load`,
 `sin cos tan asin acos atan sinh cosh tanh sqrt exp log abs`, `xexp` (power), `xlog` (logarithm to a base), `wavg cor bin lsq`,
 `mavg msum mmax mmin`, `rand`, `gauss n` (standard normals, from the same seed),
 `dropout` (zero each item with probability p, the rest scaled to keep the average, from a
@@ -392,17 +392,26 @@ is the checked companion; `grad` severs exact slopes at a combinator and
 falls back to nudging honestly.
 
 `undo[f;x]` applies an explicit unary inverse (`-`/`neg`, `%`, `exp`/`log`,
-`sqrt`/`{x*x}`, `|`/`reverse`, `trans`, `identity`); anything else fails
-`nyi` rather than guessing. `under[f;g;x]` is computational Under,
-`undo[g; f[g x]]`, and `under[f;g;w;x]` transforms both arguments through
-`g` before applying dyadic `f` and inverting. Structural Under and general
-lambda inversion remain deferred; `examples/undo-under.txt` is the checked
-companion.
+`sqrt`/`{x*x}`, `|`/`reverse`, `trans`, `identity`, plus fixed
+`before[n;rotate]`, translation/scaling and fixed-base `before[b;xexp]`/
+`before[b;xlog]`); anything else fails `nyi` rather than guessing.
+`under[f;g;x]` is structural Under when `g` is a selector (`first`/`@`,
+`last`, `after[@;i]`, index vectors/masks, `before[n;#]`, `before[n;_]`,
+a table column `after[@;"col"]`), applying `f` to the selected part and
+placing it back with shape/type checks. Otherwise it is computational
+Under, `undo[g; f[g x]]`, and `under[f;g;w;x]` transforms both arguments
+through `g` before applying dyadic `f` and inverting. General lambda
+inversion remains deferred; `examples/undo-under.txt` and
+`examples/structural-under.txt` are the checked companions.
 
 `cells[f]` returns a one-argument function applying `f` to each major cell:
 each atom of a vector, each top-level item of a list (ragged lists allowed),
-or each row dictionary of a table. General rank/depth modifiers and fills
-remain deferred; `examples/cells.txt` is the checked companion.
+or each row dictionary of a table. `atdepth[n;f;x]` applies `f` at nesting
+level `n` of vectors, lists and dictionaries (depth 0 is the whole value;
+ragged branches end early unchanged; tables below depth 0 are refused);
+non-function operands are constants. General rank modifiers, fills and true
+high-rank arrays remain deferred, as decided in `docs/rank-design.md`;
+`examples/cells.txt` and `examples/rank-depth.txt` are the checked companions.
 
 Functions remember: a function made inside another keeps that function's
 names, so `adder: {[n] {x+n}}` gives `adder 5` as a function that adds 5.

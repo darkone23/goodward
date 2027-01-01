@@ -236,12 +236,24 @@ spec = do
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 36
+        it "the structural-under companion checks extended inverses, selection, placement and the limits" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/structural-under.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 45
         it "the cells companion checks vectors, lists, tables, errors and the limits" $ do
             store <- sampleStore
             src <- TIO.readFile "examples/cells.txt"
             (n, failures) <- checkConformance store src
             failures `shouldBe` []
             n `shouldBe` 18
+        it "the rank-depth companion checks levels, ragged branches, dictionaries, errors and the limits" $ do
+            store <- sampleStore
+            src <- TIO.readFile "examples/rank-depth.txt"
+            (n, failures) <- checkConformance store src
+            failures `shouldBe` []
+            n `shouldBe` 24
         it "the valences companion checks two-body lambdas, statements and the arity limits" $ do
             store <- sampleStore
             src <- TIO.readFile "examples/valences.txt"

@@ -5,7 +5,12 @@ waves. `just verify` is green at **543 tests**, **423 conformance checks**,
 22 example checks and 17 Euler checks; `just browser-test` is 13 passed.
 This is a fresh look at what is still missing, ordered by leverage and
 honesty rather than by vocabulary symmetry. The forward view built from it
-is in `docs/roadmap.md` and `docs/wishlist.md`.
+is in `docs/roadmap.md` and `docs/wishlist.md`. **Post-review update: G2 landed** — see `docs/structural-under-design.md`
+and `examples/structural-under.txt`; **G1 then landed** as
+`docs/rank-design.md` plus the bounded `atdepth` traversal
+(`examples/rank-depth.txt`). The tree is now green at **553 tests**, **483
+conformance**, 22 example, 17 Euler, and **13 browser** passed; G3
+(trains/tacit) and G6 (reading map) are the next language steps.
 
 ## What just closed
 

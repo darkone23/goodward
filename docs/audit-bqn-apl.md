@@ -26,8 +26,8 @@ the reference documents care about most - *executable notation for
 teaching* and *whole-array thinking* - it is already faithful in spirit and
 often stronger in practice. On BQN's modern array machinery it is
 deliberately behind: no leading-axis rank model, no fill elements, no
-trains/tacit programming, no namespaces, and only the explicit computational undo/under slice
-(`assert`/`catch` landed in the post-audit slice).
+trains/tacit programming, no namespaces, and an explicit partial undo/under slice
+(structural Under and fixed combinator inverses landed in G2; `assert`/`catch` landed in the post-audit slice).
 
 That is a defensible position for a tool whose target domains are Gann-style
 trading exploration, Kayser-style harmonic analysis, modern deep-learning
@@ -46,11 +46,11 @@ the target domains ask for them.
 | Outer product / combining | APL `∘.f`, BQN Table | **`outer[f;x;y]` added** (bracket-call function value, atom rank kept, item budget) | **Landed** |
 | Indexing and sorting | Pick/select, grade up/down, self-search functions | `@`, `where`, `<`/`>`, `asc`/`desc`, `?`, `in`, `bin` | **Matches for q shapes** |
 | Folds and mapping | Fold, insert, scan, each, table | `/`, `\`, `'`; repeat/while forms; dyadic each | **Matches, without trains** |
-| Array model | Multidimensional arrays with shape, rank, leading axis, fills | Vectors, nested lists, tables, dictionaries; `shape`/`rank` on nested lists; **monadic `cells` landed**; no fill elements, no general rank/depth modifier | **Largest gap; cells slice landed** |
-| Tacit / combinators | Trains, atop/over, before/after, constant, under/undo, choose, catch | **atop/over/before/after/constant/swap/valences/choose and assert/catch landed**; **computational undo/under landed**; lambdas, closures, adverbs; no trains or structural Under | **Combinator core and undo/under landed; trains deferred** |
+| Array model | Multidimensional arrays with shape, rank, leading axis, fills | Vectors, nested lists, tables, dictionaries; `shape`/`rank` on nested lists; **monadic `cells` and bounded `atdepth` landed**; no fill elements, no general rank modifier | **Largest gap; bounded traversal landed, array-model decision deferred** |
+| Tacit / combinators | Trains, atop/over, before/after, constant, under/undo, choose, catch | **atop/over/before/after/constant/swap/valences/choose and assert/catch landed**; **structural and computational undo/under landed**; lambdas, closures, adverbs; no trains | **Combinator core and undo/under landed; trains deferred** |
 | Scope and modules | Lexical scope, closures, namespaces | Closures remember their defining names; called functions also see the caller's names; no namespaces | **Deliberate q-style corner** |
 | Types and nulls | One number type, characters, immutable arrays, per-array fill | Typed columns (int64, float64, bool, text, date, time), per-type nulls, tables/dicts/functions | **Different, stronger for the store** |
-| Error handling | Assert/catch, named errors, errors stop unless caught | Named short errors, deadlines, stack and cell limits; **`assert` and `catch` added** (session rollback); **explicit computational `undo`/`under` landed**; structural Under deferred | **Good baseline, growing** |
+| Error handling | Assert/catch, named errors, errors stop unless caught | Named short errors, deadlines, stack and cell limits; **`assert` and `catch` added** (session rollback); **explicit structural/computational `undo`/`under` landed** | **Good baseline, growing** |
 | Data and state | System values / FFI / workspaces | Local DuckDB store, `select`/`update`/`explain`, save/load/drop, seeded sample tables | **Goodward's own country** |
 | Interactive teaching | APL's conversational workspaces; BQN's runnable documentation | Console, live previews, Steps, Explain, charts, Guide, Learn, Primer, Recursion, Textbook, companion reader, print booklets | **Matches or exceeds** |
 | Checking claims | Documentation examples runnable | Every quoted value in lessons/examples consumed by the test suite; every word-panel example checked | **Strong habit** |
@@ -99,7 +99,7 @@ has genuinely internalised.
 
 ## The gaps, ordered by leverage
 
-### 1. High-rank arrays, leading axis, rank/cells, fills (large; cells slice landed, rest deferred)
+### 1. High-rank arrays, leading axis, rank/cells, fills (large; cells and bounded atdepth landed, rest deferred)
 
 BQN's defining modern commitment is one array type with a shape of any
 rank, a leading-axis model for structure words, and fill elements for
@@ -107,9 +107,10 @@ padding. Goodward's arrays are q-shaped: flat typed columns, vectors, and
 nested lists for rows, with `shape`/`rank` as inspection words and a 2-D
 only `trans`. `reshape` works over nested lists; K5 landed a monadic
 `cells[f]` for the top-level major cells of vectors, lists and tables
-(`docs/cells-design.md`), but there is still no general rank modifier
-(`⎉`), no depth modifier, and no fill (take past the end *cycles* instead,
-like k/q).
+(`docs/cells-design.md`), and G1 landed the bounded `atdepth[n;f;x]`
+deep traversal over vectors, lists and dictionaries (`docs/rank-design.md`).
+There is still no general rank modifier (`⎉`), no fill (take past the end
+*cycles* instead, like k/q), and no true rank-N model.
 
 Why defer: this touches `Value`, `Prim`, `Parse`, printing, charts, `grad`,
 the exact-chain audit, store serialization and every lesson. It is a
@@ -134,7 +135,7 @@ until a concrete lesson or companion wants point-free syntax; K2
 user-written valences now uses `{mono || dyad}` two-body lambda sugar over
 `valences` (`docs/valences-design.md`).
 
-### 3. Error handling: assert/catch and computational undo/under landed; structural Under deferred
+### 3. Error handling: assert/catch and structural/computational undo/under landed
 
 APL/BQN let a program assert a condition and catch a failure; Under/Undo
 let a transformation be applied and reversed. Goodward has good *system*
@@ -143,8 +144,9 @@ assignment) and the check-file `=>` culture. The post-audit slice landed
 `assert` (return x or raise the `assert` error kind, optionally with a
 message) and `catch[f;x;fallback]` (session rollback, fallback value or
 error-text function). K7 landed an explicit unary inverse table and
-computational `undo`/`under` (`docs/undo-under-design.md`); structural
-Under still needs selection/placement rules and stays deferred.
+computational `undo`/`under` (`docs/undo-under-design.md`); G2 then landed
+structural Under selection/placement and fixed combinator inverses
+(`docs/structural-under-design.md`).
 
 ### 4. Grammar of structure: rotate, windows, ceiling (landed here)
 
@@ -248,7 +250,7 @@ the slice that landed with it:
   `catch[f;x;fallback]` applies `f` to `x`, restores session bindings on
   failure, and returns the fallback or calls it with the error text. Parse
   errors and already-committed store writes stay outside the rollback;
-  structural Under remains deferred (computational undo/under landed in K7).
+  structural Under and fixed combinator inverses landed in G2 (computational undo/under landed in K7).
 - **Checked everywhere.** `spec/conformance.txt`, `EvalSpec`, the Primer,
   the Words panel and `examples/heritage.txt` all carry the new rules;
   `docs/parity-design.md` states what is deliberately deferred and why.
@@ -264,9 +266,10 @@ the slice that landed with it:
    step.
 3. **Next small language slice (only with a consumer).** Possibilities
    now: `sign`/not-match or character affine arithmetic as prelude/lesson
-   needs arise, a general rank/depth traversal beyond `cells`, or structural
-   Under selection rules. Add each with a checked companion line, not for
-   vocabulary symmetry.
+   needs arise. Add each with a checked companion line, not for vocabulary
+   symmetry. Structural Under selection rules landed in G2
+   (`docs/structural-under-design.md`); the bounded depth traversal
+   `atdepth` landed in G1 (`docs/rank-design.md`).
 4. **Only then, a larger array-model decision.** If a target domain
    actually wants rank-polymorphic arrays, plan high-rank arrays + fills +
    cells/rank as a design with migration notes for `grad`, charts and the

@@ -353,11 +353,53 @@ spec = do
             "under[+;{x+1};3]" `shouldFailWith` NyiErr
             "under[5;{x*x};3]" `shouldFailWith` TypeErr
             "under[+;{x*x}]" `shouldFailWith` RankErr
+        it "undo covers fixed rotations, translations, scalings and fixed-base logs" $ do
+            "undo[before[2;rotate]; 2 rotate 1 2 3 4]" `shouldEvalTo` "1 2 3 4"
+            "undo[before[-1;rotate]; before[-1;rotate] 1 2 3 4]" `shouldEvalTo` "1 2 3 4"
+            "undo[before[2;+]; 7]" `shouldEvalTo` "5"
+            "undo[after[+;2]; 7]" `shouldEvalTo` "5"
+            "undo[before[2;*]; 10]" `shouldEvalTo` "5.0"
+            "undo[after[*;2]; 10]" `shouldEvalTo` "5.0"
+            "undo[before[2;xexp]; 32.0]" `shouldEvalTo` "5.0"
+            "undo[before[2;xlog]; 3.0]" `shouldEvalTo` "8.0"
+            "undo[before[0;*]; 0]" `shouldFailWith` NyiErr
+            "undo[before[1;xexp]; 2]" `shouldFailWith` NyiErr
+            "undo[before[2;#]; 1 2 3]" `shouldFailWith` NyiErr
+        it "structural under edits selected items, masks and slices" $ do
+            "under[{x*10}; first; 1 2 3]" `shouldEvalTo` "10 2 3"
+            "under[{x*10}; @; 1 2 3]" `shouldEvalTo` "10 2 3"
+            "under[{x*10}; last; 1 2 3]" `shouldEvalTo` "1 2 30"
+            "under[{x+5}; after[@;1]; 10 20 30]" `shouldEvalTo` "10 25 30"
+            "under[{x*10}; after[@; &101b]; 10 20 30]" `shouldEvalTo` "100 20 300"
+            "under[neg; after[@; 0 2]; 1 2 3 4]" `shouldEvalTo` "-1 2 -3 4"
+            "under[{x}; after[@; til 0]; 1 2 3]" `shouldEvalTo` "1 2 3"
+            "under[{x*2}; before[2;#]; 1 2 3 4]" `shouldEvalTo` "2 4 3 4"
+            "under[{x*2}; before[-1;#]; 1 2 3 4]" `shouldEvalTo` "1 2 3 8"
+            "under[{x*2}; before[2;_]; 1 2 3 4]" `shouldEvalTo` "1 2 6 8"
+            "under[{x*2}; before[-2;_]; 1 2 3 4]" `shouldEvalTo` "2 4 3 4"
+            "under[{x*2}; before[2;#]; (1 2;3 4;5 6)]" `shouldEvalTo` "(2 4;6 8;5 6)"
+        it "structural under edits table columns and rows with shape checks" $ do
+            let t = "t: flip (\"a\";\"b\")!(1 2 3;10 20 30); "
+            (t <> "under[{x*10}; after[@;\"b\"]; t] ~ flip (\"a\";\"b\")!(1 2 3;100 200 300)") `shouldEvalTo` "1b"
+            (t <> "under[{x}; after[@;1]; t] ~ t") `shouldEvalTo` "1b"
+            (t <> "under[reverse; after[@;1 2]; t] ~ flip (\"a\";\"b\")!(1 3 2;10 30 20)") `shouldEvalTo` "1b"
+            (t <> "under[{x,0}; after[@;\"a\"]; t]") `shouldFailWith` LengthErr
+            (t <> "under[{x>1}; after[@;\"a\"]; t]") `shouldFailWith` TypeErr
+            (t <> "under[{x}; after[@;\"nope\"]; t]") `shouldFailWith` NameErr
+        it "structural under rejects ambiguous or mismatched placements" $ do
+            "under[{x,x}; first; 1 2 3]" `shouldFailWith` TypeErr
+            "under[{x>2}; before[2;#]; 1 2 3]" `shouldFailWith` TypeErr
+            "under[{x}; after[@;5]; 1 2 3]" `shouldFailWith` LengthErr
+            "under[{x}; after[@;0 0]; 1 2 3]" `shouldFailWith` LengthErr
+            "under[{x*2}; before[4;#]; 1 2 3]" `shouldFailWith` LengthErr
+            "under[{x}; first; 5]" `shouldFailWith` TypeErr
+            "under[{x}; first; ()]" `shouldFailWith` LengthErr
         it "grad names undo and under when their duals sever" $ do
             store <- sampleStore
             let cases =
                     [ ("undo", "grad[{[x] undo[neg;x]};3.0]")
                     , ("under", "grad[{[x] under[{x+2};neg;x]};3.0]")
+                    , ("under", "grad[{[x] (under[neg; first; (x;2)])@0};3.0]")
                     ]
             forM_ cases $ \(name, src) -> do
                 r <- runTextTraced store farDeadline baseEnv src
@@ -382,6 +424,25 @@ spec = do
             "cells[]" `shouldFailWith` RankErr
             "cells[sum;1 2]" `shouldFailWith` RankErr
             "(cells[sum])[1 2;3 4]" `shouldFailWith` RankErr
+        it "atdepth applies a function at a chosen nesting level" $ do
+            "atdepth[0;count;(1 2;3 4)]" `shouldEvalTo` "2"
+            "atdepth[1;{x*2};1 2 3]" `shouldEvalTo` "2 4 6"
+            "atdepth[1;sum;(1 2 3;4 5 6)]" `shouldEvalTo` "6 15"
+            "atdepth[2;{x*10};(1 2;3 4)]" `shouldEvalTo` "(10 20;30 40)"
+            "atdepth[2;{x*10};(1 2;3)]" `shouldEvalTo` "(10 20;3)"
+            "atdepth[3;{x*10};(1 2;3 4)]" `shouldEvalTo` "(1 2;3 4)"
+            "atdepth[1;{x*10};5]" `shouldEvalTo` "5"
+            "atdepth[1;sum;()]" `shouldEvalTo` "()"
+            "atdepth[1;5;1 2 3]" `shouldEvalTo` "5 5 5"
+        it "atdepth traverses dictionary values but refuses tables below depth zero" $ do
+            "d: (\"a\";\"b\")!(1 2;3 4); atdepth[1;{x*10};d] ~ (\"a\";\"b\")!(10 20;30 40)" `shouldEvalTo` "1b"
+            "t: flip (\"a\";\"b\")!(1 2;3 4); atdepth[0;count;t]" `shouldEvalTo` "2"
+            "t: flip (\"a\";\"b\")!(1 2;3 4); atdepth[1;{x};t]" `shouldFailWith` TypeErr
+        it "atdepth rejects bad depths, argument counts and inner errors" $ do
+            "atdepth[-1;{x};1 2]" `shouldFailWith` LengthErr
+            "atdepth[1.5;{x};1 2]" `shouldFailWith` TypeErr
+            "atdepth[1;{x};1 2;3 4]" `shouldFailWith` RankErr
+            "atdepth[1;{x+1};(1;\"a\")]" `shouldFailWith` TypeErr
         it "grad names cells when its dual severs" $ do
             store <- sampleStore
             r <- runTextTraced store farDeadline baseEnv "grad[{[x] sum (cells[sum]) x};1.0 2.0]"
@@ -391,6 +452,16 @@ spec = do
                     length notes `shouldBe` 1
                     let said = T.concat notes
                     said `shouldSatisfy` T.isInfixOf "`cells`"
+                    said `shouldSatisfy` T.isInfixOf "nudging"
+        it "grad names atdepth when its dual severs" $ do
+            store <- sampleStore
+            r <- runTextTraced store farDeadline baseEnv "grad[{[x] sum atdepth[1;{x*2};x]};1.0 2.0]"
+            case r of
+                Left e -> expectationFailure (T.unpack (renderError e))
+                Right (_, _, _, notes) -> do
+                    length notes `shouldBe` 1
+                    let said = T.concat notes
+                    said `shouldSatisfy` T.isInfixOf "`atdepth`"
                     said `shouldSatisfy` T.isInfixOf "nudging"
         it "a two-body lambda works monadically and dyadically" $ do
             "f: {x+1 || x-y}; f 3" `shouldEvalTo` "4"

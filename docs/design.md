@@ -177,8 +177,8 @@ Words in this table that the kernel covers are names for the kernel form:
 | Structure | `,` join, `#` take, `_` drop, `@` index, `!` make dictionary, `reshape`, `rotate`, `windows`, `replicate`, `til`, `count`, `first`, `last`, `reverse`, `distinct`, `where` (Booleans or counts), `group`, `asc`, `desc`, `iasc`, `idesc` |
 | Combining | `outer[f;x;y]` (APL outer product / BQN Table) |
 | Combinators | `atop[f;g]`, `over[f;g]`, `before[f;g]`, `after[f;g]`, `constant[v]`, `swap[f]`, `valences[f;g]` (first-class function values with one- and two-argument meanings; non-function operands are constants; exact slopes sever and fall back to nudging), `choose[f;options]` (dispatch by index); prelude helpers `identity`, `left`, `right`, `twice`, `twiceF` |
-| Cells | `cells[f]` (one-argument function applying `f` to each major cell: atoms of a vector, top-level items of a list, row dictionaries of a table; general rank/depth/fills deferred) |
-| Undo/Under | `undo[f;x]` (explicit unary inverse table: `-`/`neg`, `%`, `exp`/`log`, `sqrt`/`{x*x}`, `|`/`reverse`, `trans`, `identity`/`{x}`; anything else is `nyi`), `under[f;g;x]` / `under[f;g;w;x]` (computational `g` inverse around `f`; structural Under deferred) |
+| Cells and depth | `cells[f]` (one-argument function applying `f` to each major cell: atoms of a vector, top-level items of a list, row dictionaries of a table), `atdepth[n;f;x]` (apply `f` at non-negative nesting level `n` of vectors, lists and dictionaries; ragged branches end unchanged, tables refused below depth 0; general rank/fills deferred) |
+| Undo/Under | `undo[f;x]` (explicit unary inverse table: `-`/`neg`, `%`, `exp`/`log`, `sqrt`/`{x*x}`, `|`/`reverse`, `trans`, `identity`/`{x}`, plus fixed rotation/translation/scaling and fixed-base `xexp`/`xlog`; anything else is `nyi`), `under[f;g;x]` (structural selection/placement for `first`/`@`, `last`, `after[@;i]`, index vectors/masks, `before[n;#]`, `before[n;_]`, table columns `after[@;"col"]`; otherwise computational `g` inverse around `f`), `under[f;g;w;x]` (dyadic computational only) |
 | Error handling | `assert x` / `assert[msg;x]` (returns x or fails with kind `assert`), `catch[f;x;fallback]` (session-rolling recovery) |
 | Aggregates | `sum`, `avg`, `min`, `max`, `med`, `dev` |
 | Running | `sums`, `maxs`, `mins`, `deltas`, `prev`, `next` |
@@ -208,15 +208,28 @@ body keeps the ordinary lambda parameter list and `;` statements, and
 fixed-arity lambdas are unchanged (see `docs/valences-design.md`).
 
 Undo and Under are explicit and partial: `undo[f;x]` applies the listed
-unary inverse table, and `under[f;g;x]` (or `under[f;g;w;x]`) is
-computational `g` inverse around `f`; anything not listed fails `nyi`, and
-structural Under remains deferred (see `docs/undo-under-design.md`). A dual
-reaching `undo` or `under` severs the exact chain under that word's name.
+unary inverse table (including fixed rotation, translation, scaling and
+fixed-base power/log combinator forms), and `under[f;g;x]` is structural
+Under when `g` is a selector (`first`/`@`, `last`, `after[@;i]`, index
+vectors/masks via `after[@; &mask]`, take/drop via `before[n;#]`/`before[n;_]`,
+table columns via `after[@;"col"]`) or computational `g` inverse around `f`
+otherwise; `under[f;g;w;x]` is dyadic computational only. Anything not
+listed fails `nyi`; selections check range, uniqueness, shape and type,
+and take past the end does not cycle (see `docs/undo-under-design.md` and
+`docs/structural-under-design.md`). A dual reaching `undo` or `under`
+severs the exact chain under that word's name.
 `cells[f]` returns a one-argument function over the current nested-list
 model: major cells are vector atoms, top-level list items or table row
 dictionaries; ragged lists are allowed, atoms and dictionaries are type
-errors, and general rank/depth modifiers, fills and high-rank arrays stay
-deferred (see `docs/cells-design.md`).
+errors, and general rank modifiers, fills and high-rank arrays stay
+deferred (see `docs/cells-design.md`). `atdepth[n;f;x]` is the bounded G1
+depth traversal: depth 0 is the whole value, depth 1 its direct items
+(vector/list items, dictionary values with keys kept), and deeper levels
+descend into nested containers; ragged branches that end before the depth
+stay unchanged, tables are refused below depth 0, constants act as
+functions, and a dual severs under `atdepth`. The array-model decision
+(keep nested lists, cycling take, no fills) and the future migration list
+are in `docs/rank-design.md`.
 
 **Repeating.** A function of one argument under `/` or `\\` is applied to
 its own result, as in k and q: `f/[n;x]` n times, `f/[test;x]` while the
@@ -852,6 +865,7 @@ Four verdicts, kept honest:
 | combinators | monad, dyad | severed | a dual in an operand or argument (including a closure's kept names) severs under the combinator's name (`atop`, `over`, `before`, `after`, `constant`, `swap`, `valences`, `choose`); `grad` falls back to nudging |
 | `undo`, `under` | bracket words | severed | a dual in an argument or function closure severs under `undo` or `under`; `grad` falls back to nudging |
 | `cells` | modifier value | severed | a dual in the applied argument or captured operand severs under `cells`; `grad` falls back to nudging |
+| `atdepth` | bracket word | severed | a dual in the depth, operand or applied argument severs under `atdepth`; `grad` falls back to nudging |
 
 The rest of the language's verbs either work only on tables, text, views
 or queries (`tables`, `load`, `save`, `drop`, `select`, `update`,

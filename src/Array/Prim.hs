@@ -17,6 +17,7 @@ module Array.Prim (
     addCols,
     hasDual,
     severR,
+    severIO,
     severCount,
     severCounts,
     stripDuals,
@@ -1479,6 +1480,7 @@ prims =
           ("undo", Prim Nothing Nothing)
         , ("under", Prim Nothing Nothing)
         , ("cells", Prim Nothing Nothing)
+        , ("atdepth", Prim Nothing Nothing)
         , -- numbers from a seed, and the usual maths
           ("rand", Prim (m1 (randValue 1)) (d2 seeded))
         , ("sin", maths "sin" sin)
@@ -1532,15 +1534,29 @@ dualSerial = unsafePerformIO (newIORef 0)
 dualSeverCount :: IORef (M.Map Text Int)
 dualSeverCount = unsafePerformIO (newIORef M.empty)
 
-{- | Note a severing: the chain through that kernel is not represented.
-The verb is kept, so the evaluator can tell a learner which word broke
-the chain. A function of one argument, so every call builds and runs its
-own action — a CAF here would be evaluated once and shared, counting only
-the first severing in the whole process.
+{- | Note a severing through the IO action itself, for callers already in
+IO or Eval: every call runs the action, so a closed constant like
+@severR "under"@ can never be floated and shared as a CAF.
+-}
+{-# NOINLINE severIO #-}
+severIO :: Text -> IO ()
+severIO verb = modifyIORef' dualSeverCount (M.insertWith (+) verb 1)
+
+{- | Note a severing from pure kernel code: the chain through that kernel
+is not represented. The verb is kept, so the evaluator can tell a learner
+which word broke the chain.
 -}
 {-# NOINLINE severR #-}
 severR :: Text -> R ()
-severR verb = unsafePerformIO (modifyIORef' dualSeverCount (M.insertWith (+) verb 1)) `seq` Right ()
+severR verb = unsafePerformIO (severIO verb) `seq` Right ()
+
+{- | The same for pure guards whose verb is a constant literal: the token
+makes the action depend on runtime data so it cannot be floated or shared.
+-}
+{-# NOINLINE severRT #-}
+severRT :: Text -> Int -> R ()
+severRT verb token =
+    unsafePerformIO (token `seq` severIO verb) `seq` Right ()
 
 -- | Read the sever count.
 severCount :: IO Int
@@ -1606,17 +1622,17 @@ dualAt d i = case i of
         | n >= 0 && n < fromIntegral (countValue (dPrimal d)) -> itemD (fromIntegral n)
         | otherwise -> do
             p <- indexValue (dPrimal d) i
-            severR "@" `seq` Right p
+            severRT "@" (dSerial d) `seq` Right p
     VVec (CInt ns) ->
         if U.all (\k -> k >= 0 && fromIntegral k < countValue (dPrimal d) :: Bool) ns
             then Right (mkList (map (runItem . fromIntegral) (U.toList ns)))
             else do
                 p <- indexValue (dPrimal d) i
-                severR "@" `seq` Right p
+                severRT "@" (dSerial d) `seq` Right p
     VList is -> mkList <$> mapM (dualAt d) (V.toList is)
     _ -> do
         p <- indexValue (dPrimal d) i
-        severR "@" `seq` Right p
+        severRT "@" (dSerial d) `seq` Right p
   where
     itemD n = Right (runItem n)
     runItem n = let w = dPrimal d in mkDualV (itemAt w n) [Back (Just d) [SRow n w]]

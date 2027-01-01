@@ -252,12 +252,12 @@ primerSections =
             , ex "({x+1 || x-y}) 3" "4"
             , ex "valences[{x+1};{x-y}][3;5]" "-2"
             ]
-        , PNote "Each combinator value takes one or two arguments; another count is a rank error. `choose` rejects a negative or out-of-range index with a length error and a fractional index with a type error. `grad` does not carry exact slopes through a combinator: a dual reaching one severs the chain under that combinator's name and falls back to nudging. A plain lambda still has one fixed parameter list; a two-body lambda writes a one-parameter monadic body and a two-parameter dyadic body separated by `||`. Trains, structural Under and lexical-only scope are not part of this slice."
+        , PNote "Each combinator value takes one or two arguments; another count is a rank error. `choose` rejects a negative or out-of-range index with a length error and a fractional index with a type error. `grad` does not carry exact slopes through a combinator: a dual reaching one severs the chain under that combinator's name and falls back to nudging. A plain lambda still has one fixed parameter list; a two-body lambda writes a one-parameter monadic body and a two-parameter dyadic body separated by `||`. Trains and lexical-only scope are not part of this slice; structural Under is in section 9."
         ]
     , PrimerSection
-        "9. Undo and Under: explicit inverses"
-        [ PProse "Some unary functions have a checked inverse. `undo[f;x]` applies the inverse of `f` to `x`: `-` and `neg` negate, `%` is its own reciprocal, `exp` and `log` invert each other, `sqrt` inverts `{x*x}` (the principal square root), `|` and `reverse` are their own inverses, `trans` is its own inverse, and `identity` or `{x}` returns `x`. Any other function fails with a `nyi` error naming it, rather than guessing an inverse."
-        , PProse "`under[f;g;x]` is computational Under: apply `g` to `x`, apply `f` to the result, then apply `undo[g;...]`. With four arguments `under[f;g;w;x]` is dyadic: `g` transforms both arguments, `f` receives `g w` and `g x`, and its result is inverted through `g`. Structural Under (putting changed parts back into an array selection) is not in this slice."
+        "9. Undo and Under: explicit inverses and structural edits"
+        [ PProse "Some unary functions have a checked inverse. `undo[f;x]` applies the inverse of `f` to `x`: `-` and `neg` negate, `%` is its own reciprocal, `exp` and `log` invert each other, `sqrt` inverts `{x*x}` (the principal square root), `|` and `reverse` are their own inverses, `trans` is its own inverse, and `identity` or `{x}` returns `x`. The unambiguous combinator scalings also invert: `before[n;rotate]` by `-n`, `before[c;+]` and `after[+;c]` by subtracting `c`, `before[c;*]` and `after[*;c]` by dividing by `c`, and `before[b;xexp]`/`before[b;xlog]` swap for a positive base other than one. Any other function fails with a `nyi` error naming it, rather than guessing an inverse."
+        , PProse "`under[f;g;x]` is structural Under when `g` is a selector: `first`/`@` or `last` select one item, `after[@;i]` selects item `i`, `after[@;indices]` selects several positions (so `after[@; &mask]` selects a Boolean mask), `after[@;\"col\"]` selects a table column, `before[n;#]` takes a slice and `before[n;_]` drops one. Apply `f` to the selected part and place its result back into a copy, checking length and type. With any other invertible `g` it is computational Under: apply `g`, apply `f`, then `undo[g;...]`; with four arguments `g` transforms both arguments and its result is inverted through `g` (the dyadic form stays computational)."
         , PExamples
             [ ex "undo[neg;3]" "-3"
             , ex "undo[%;2.0]" "0.5"
@@ -267,23 +267,34 @@ primerSections =
             , ex "undo[{x*x};3.0]" "sqrt 3.0"
             , ex "undo[reverse;1 2 3]" "3 2 1"
             , ex "undo[trans;trans ((1 2);(3 4))]" "((1 2);(3 4))"
+            , ex "undo[before[2;rotate]; 2 rotate 1 2 3 4]" "1 2 3 4"
+            , ex "undo[before[2;*]; 10]" "5.0"
             , ex "under[{x+1};{x*x};3.0]" "sqrt 10.0"
             , ex "under[+;{x*x};3;4]" "5.0"
             , ex "under[+;neg;1;2]" "3"
+            , ex "under[{x*10}; first; 1 2 3]" "10 2 3"
+            , ex "under[{x*10}; after[@; &101b]; 10 20 30]" "100 20 300"
+            , ex "under[{x*2}; before[2;#]; 1 2 3 4]" "2 4 3 4"
+            , ex "t: flip (\"a\";\"b\")!(1 2 3;10 20 30); under[{x*10}; after[@;\"b\"]; t] ~ flip (\"a\";\"b\")!(1 2 3;100 200 300)" "1b"
             ]
-        , PNote "`undo` solves only a one-argument right side from the listed inverse table; it does not invert arbitrary lambdas, dyadic left arguments, selections or combinators. A dual reaching `undo` or `under` severs the exact chain under that word's name, so `grad` falls back to nudging honestly."
+        , PNote "`undo` solves only a one-argument right side from the listed inverse table; it does not invert arbitrary lambdas or arbitrary combinators. Structural selections must be in range and unique, must not cycle (take past the end fails), and replacements must keep the selected length and type (integer/float widening is allowed); atoms and dictionaries are not selected, and the dyadic form of `under` is computational only. A dual reaching `undo` or `under` severs the exact chain under that word's name, so `grad` falls back to nudging honestly."
         ]
     , PrimerSection
-        "10. Cells: one function on every major cell"
+        "10. Cells and depth: one function over cells or levels"
         [ PProse "`cells[f]` returns a one-argument function that applies `f` to each major cell of its argument. A major cell is each atom of a vector, each top-level item of a list (ragged lists included), or each row of a table, given to `f` as a dictionary named by the columns. An atom has no major cell and is a type error; dictionaries are not cell containers. A non-function operand is treated as a constant function."
+        , PProse "`atdepth[n;f;x]` applies `f` at a chosen nesting level of a vector, list or dictionary: depth 0 is the whole value, depth 1 its direct items, and depth 2 one level further in. Dictionaries keep their keys and traverse their values. Ragged branches and atoms that end before the requested depth stay as they are; tables are not traversed below depth 0 (use `cells` for rows). A non-function operand is a constant function."
         , PExamples
             [ ex "cells[{x*2}] 1 2 3" "2 4 6"
             , ex "cells[sum] (1 2 3;4 5 6)" "6 15"
             , ex "cells[count] (1 2 3;4;5 6)" "3 1 2"
             , ex "t: flip (\"a\";\"b\")!(1 2;10 20); cells[{x@\"a\"}] t" "1 2"
             , ex "cells[5] 1 2 3" "5 5 5"
+            , ex "atdepth[1;{x*2};1 2 3]" "2 4 6"
+            , ex "atdepth[2;{x*10};(1 2;3 4)]" "(10 20;30 40)"
+            , ex "atdepth[2;{x*10};(1 2;3)]" "(10 20;3)"
+            , ex "atdepth[1;5;1 2 3]" "5 5 5"
             ]
-        , PNote "`cells[f]` takes exactly one argument; another count is a rank error. A dual reaching `cells` severs the exact chain under `cells`, so `grad` falls back to nudging. General rank and depth modifiers, fills and true high-rank arrays remain deferred; cells works on the current vectors, nested lists and tables."
+        , PNote "`cells[f]` takes exactly one argument and `atdepth` takes a non-negative whole depth, a function (or constant) and a value; wrong counts are rank, a negative depth is length and a fractional depth is type. A dual reaching `cells` or `atdepth` severs the exact chain under that word, so `grad` falls back to nudging. General rank modifiers, fills and true high-rank arrays remain deferred (`docs/rank-design.md`); take still cycles and `shape`/`rank` still describe the nested-list model."
         ]
     , PrimerSection
         "11. How shapes meet"

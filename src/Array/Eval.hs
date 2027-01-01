@@ -29,7 +29,7 @@ import Array.Store.Api
 import Array.Syntax (exprNames)
 import Array.Value
 import Control.Exception (try)
-import Control.Monad (foldM, forM, forM_, when)
+import Control.Monad (foldM, forM, forM_, unless, when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT, runExceptT, throwE)
@@ -294,7 +294,7 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim "grad", [VFun f, at]) -> gradient ctx f at
     (FPrim "grad", _) -> liftR (bad TypeErr "grad" "needs a function and the point to take its slope at")
     (FPrim "assert", [VText msg, x])
-        | hasDual x -> liftR (severR "assert") >> liftR (assertValue msg (stripDuals x))
+        | hasDual x -> liftIO (severIO "assert") >> liftR (assertValue msg (stripDuals x))
     (FPrim "assert", [VText msg, x]) -> liftR (assertValue msg x)
     (FPrim "assert", [_, _]) -> liftR (bad TypeErr "assert" "the message must be text on the left and the condition on the right")
     (FPrim "catch", [f, x, fallback]) -> case f of
@@ -320,6 +320,8 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim "undo", _) -> liftR (bad RankErr "undo" "needs a function and a value: undo[f;x]")
     (FPrim "cells", [f]) -> buildCells f
     (FPrim "cells", _) -> liftR (bad RankErr "cells" "needs one operand in brackets: cells[f]")
+    (FPrim "atdepth", [n, f, x]) -> atDepthApply ctx n f x
+    (FPrim "atdepth", _) -> liftR (bad RankErr "atdepth" "needs a depth, a function and a value: atdepth[n;f;x]")
     (FPrim "under", [f, g, x]) -> underApply ctx f g [x]
     (FPrim "under", [f, g, w, x]) -> underApply ctx f g [w, x]
     (FPrim "under", _) -> liftR (bad RankErr "under" "needs two functions and one or two values: under[f;g;x] or under[f;g;w;x]")
@@ -327,11 +329,11 @@ applyFun ctx fn args = case (fn, args) of
     (FPrim name, [x])
         | hasDual x
         , not (S.member name slopeWords1) ->
-            liftR (severR name) >> run1 name (stripDuals x)
+            liftIO (severIO name) >> run1 name (stripDuals x)
     (FPrim name, [x, y])
         | hasDual x || hasDual y
         , not (S.member name slopeWords2) ->
-            liftR (severR name) >> run2 name (stripDuals x) (stripDuals y)
+            liftIO (severIO name) >> run2 name (stripDuals x) (stripDuals y)
     (FPrim name, [x]) -> run1 name x
     (FPrim name, [x, y]) -> run2 name x y
     (FPrim name, _) -> liftR (bad RankErr name "takes one or two arguments")
@@ -509,22 +511,22 @@ severs the combinator's exact chain.
 -}
 buildBinary :: Text -> (Fun -> Fun -> Fun) -> Value -> Value -> Eval Value
 buildBinary name ctor a b = do
-    when (valueHasDual a || valueHasDual b) (liftR (severR name))
+    when (valueHasDual a || valueHasDual b) (liftIO (severIO name))
     pure (VFun (ctor (asFun (valueStripDuals a)) (asFun (valueStripDuals b))))
 
 buildUnary :: Text -> (Fun -> Fun) -> Value -> Eval Value
 buildUnary name ctor a = do
-    when (valueHasDual a) (liftR (severR name))
+    when (valueHasDual a) (liftIO (severIO name))
     pure (VFun (ctor (asFun (valueStripDuals a))))
 
 buildConstant :: Value -> Eval Value
 buildConstant a = do
-    when (valueHasDual a) (liftR (severR "constant"))
+    when (valueHasDual a) (liftIO (severIO "constant"))
     pure (VFun (FConstant (valueStripDuals a)))
 
 buildChoose :: Value -> Value -> Eval Value
 buildChoose f options = do
-    when (valueHasDual f || valueHasDual options) (liftR (severR "choose"))
+    when (valueHasDual f || valueHasDual options) (liftIO (severIO "choose"))
     let plain = valueStripDuals options
     opts <- case plain of
         VList xs -> pure (map asFun (V.toList xs))
@@ -546,7 +548,7 @@ on the duals' plain values.
 -}
 combinatorArgs :: Text -> [Value] -> Eval [Value]
 combinatorArgs name args
-    | any valueHasDual args = liftR (severR name) >> pure (map valueStripDuals args)
+    | any valueHasDual args = liftIO (severIO name) >> pure (map valueStripDuals args)
     | otherwise = pure args
 
 {- | The index choose selects: a whole number or a Boolean, within range of
@@ -575,38 +577,255 @@ and a dual severs under @undo@ like a combinator.
 undoApply :: Ctx -> Value -> Value -> Eval Value
 undoApply ctx f x
     | valueHasDual f || valueHasDual x =
-        liftR (severR "undo") >> undoApply ctx (valueStripDuals f) (valueStripDuals x)
+        liftIO (severIO "undo") >> undoApply ctx (valueStripDuals f) (valueStripDuals x)
     | otherwise = do
         fn <- callable "undo" f
         applyInverse "undo" ctx fn x
 
-{- | @under[f;g;x]@ (or dyadic @under[f;g;w;x]@): computational Under,
-@g inverse applied to f applied to g x@. Structural Under is deferred, and
-a dual severs under @under@.
+{- | @under[f;g;x]@ (or dyadic @under[f;g;w;x]@): either structural Under
+when @g@ is one of the selectors in 'Selector', or computational Under,
+@g inverse applied to f applied to g x@. A dual severs under @under@.
 -}
 underApply :: Ctx -> Value -> Value -> [Value] -> Eval Value
 underApply ctx f g xs
     | valueHasDual f || valueHasDual g || any valueHasDual xs =
-        liftR (severR "under")
+        liftIO (severIO "under")
             >> underApply ctx (valueStripDuals f) (valueStripDuals g) (map valueStripDuals xs)
     | otherwise = do
         ff <- callable "under" f
         gf <- callable "under" g
-        case xs of
-            [x] -> do
-                gx <- applyFun ctx gf [x]
-                y <- applyFun ctx ff [gx]
-                applyInverse "under" ctx gf y
-            [w, x] -> do
-                gx <- applyFun ctx gf [x]
-                gw <- applyFun ctx gf [w]
-                y <- applyFun ctx ff [gw, gx]
-                applyInverse "under" ctx gf y
-            _ -> liftR (bad RankErr "under" "needs one or two values")
+        case (selectorOf gf, xs) of
+            (Just sel, [x]) -> structuralUnder ctx ff sel x
+            _ -> case xs of
+                [x] -> do
+                    gx <- applyFun ctx gf [x]
+                    y <- applyFun ctx ff [gx]
+                    applyInverse "under" ctx gf y
+                [w, x] -> do
+                    gx <- applyFun ctx gf [x]
+                    gw <- applyFun ctx gf [w]
+                    y <- applyFun ctx ff [gw, gx]
+                    applyInverse "under" ctx gf y
+                _ -> liftR (bad RankErr "under" "needs one or two values")
 
-{- | The explicit inverse table: obvious unary functions only, every pair
-checked against known values in conformance and EvalSpec. A function with
-no listed inverse fails nyi honestly instead of guessing.
+-- | The structural selectors recognised by under, and their placement.
+data Selector
+    = SelectFirst
+    | SelectLast
+    | SelectIndex Value
+    | SelectTake Value
+    | SelectDrop Value
+    deriving (Eq, Show)
+
+data Placement
+    = PlaceScalar Int
+    | PlaceBatch [Int]
+    | PlaceColumn Text
+    deriving (Eq, Show)
+
+{- | Recognise the selectors structural Under places back: first/@, last,
+after[@;index], before[n;#] and before[n;_]. A fixed index or mask is
+written @after[@;i]@ or @after[@; &mask]@.
+-}
+selectorOf :: Fun -> Maybe Selector
+selectorOf = \case
+    FPrim "@" -> Just SelectFirst
+    FPrim "last" -> Just SelectLast
+    FLambda ["x"] (EMonad (EVar "@") (EVar "x")) _ -> Just SelectFirst
+    FAfter (FPrim "@") (FConstant idx) -> Just (SelectIndex idx)
+    FBefore (FConstant n) (FPrim "#") -> Just (SelectTake n)
+    FBefore (FConstant n) (FPrim "_") -> Just (SelectDrop n)
+    _ -> Nothing
+
+structuralUnder :: Ctx -> Fun -> Selector -> Value -> Eval Value
+structuralUnder ctx ff sel x = do
+    (selected, place) <- liftR (selectPart sel x)
+    y <- applyFun ctx ff [selected]
+    liftR (replacePart place y x)
+
+{- | Split a value into the part a selector names and the placement rule.
+Only vectors, lists and tables are selected; an atom or dictionary is a
+type error, and a placement that cannot be unambiguous (out of range,
+repeated, or cycling take) is an error rather than a guess.
+-}
+selectPart :: Selector -> Value -> R (Value, Placement)
+selectPart sel x = case sel of
+    SelectFirst -> scalarAt 0
+    SelectLast -> scalarAt (len - 1)
+    SelectIndex idx -> case (x, idx) of
+        (VTable (Table cs), VText name)
+            | any ((== name) . fst) cs -> do
+                col <- indexValue x (VText name)
+                pure (col, PlaceColumn name)
+            | otherwise -> bad NameErr "@" ("no column " <> name)
+        (_, VInt n) -> do
+            requireItems
+            let i = toInteger n
+            when (i < 0 || i >= toInteger len) $
+                bad LengthErr "under" ("index " <> T.pack (show n) <> " is outside " <> T.pack (show len) <> " items")
+            scalarAt (fromInteger i)
+        (_, VVec (CInt ns)) -> do
+            requireItems
+            let ps = map (fromInteger . toInteger) (U.toList ns)
+            unless (all (\p -> p >= 0 && p < len) ps) $
+                bad LengthErr "under" "a selection index is outside the value"
+            when (S.size (S.fromList ps) /= length ps) $
+                bad LengthErr "under" "a selection index repeats; Under needs a unique selection"
+            pure (gatherValue x (U.fromList ps), PlaceBatch ps)
+        (_, VVec _) -> bad TypeErr "under" "a selection index must be a whole number, a whole-number vector or a table column name"
+        (_, VList _) -> bad TypeErr "under" "a selection index must be a whole number, a whole-number vector or a table column name"
+        _ -> bad TypeErr "under" "a selection index must be a whole number, a whole-number vector or a table column name"
+    SelectTake n -> case n of
+        VInt k -> do
+            requireItems
+            let mI = abs (toInteger k)
+            when (mI > toInteger len) $
+                bad LengthErr "under" ("take " <> T.pack (show k) <> " goes past " <> T.pack (show len) <> " items; structural Under does not repeat items")
+            let m = fromInteger mI :: Int
+                ps = if k >= 0 then [0 .. m - 1] else [len - m .. len - 1]
+            pure (gatherValue x (U.fromList ps), PlaceBatch ps)
+        _ -> bad TypeErr "#" "the left side is how many to take"
+    SelectDrop n -> case n of
+        VInt k -> do
+            requireItems
+            let m = fromInteger (min (toInteger len) (abs (toInteger k))) :: Int
+                ps = if k >= 0 then [m .. len - 1] else [0 .. len - m - 1]
+            pure (gatherValue x (U.fromList ps), PlaceBatch ps)
+        _ -> bad TypeErr "_" "the left side is how many to drop"
+  where
+    len = countValue x
+    requireItems = case x of
+        VVec _ -> Right ()
+        VList _ -> Right ()
+        VTable _ -> Right ()
+        v -> bad TypeErr "under" ("structural Under selects items of a vector, list or table, not a " <> typeName v)
+    scalarAt p = do
+        requireItems
+        when (len == 0) (bad LengthErr "under" "cannot select an item from an empty value")
+        when (p < 0 || p >= len) (bad LengthErr "under" "the selected item is outside the value")
+        selected <- indexValue x (VInt (fromIntegral p))
+        pure (selected, PlaceScalar p)
+
+replacePart :: Placement -> Value -> Value -> R Value
+replacePart place y x = case place of
+    PlaceScalar p -> case x of
+        VVec c -> VVec <$> replaceCell "under" c p y
+        VList xs -> Right (VList (xs V.// [(p, y)]))
+        VTable (Table cs) -> case y of
+            VDict k v -> do
+                let keys = VVec (CText (V.fromList (map fst cs)))
+                    vals = items (VDict k v)
+                unless (matchValue k keys) $
+                    bad TypeErr "under" "a table row replacement must be a dictionary with the table's columns"
+                unless (length vals == length cs) $
+                    bad TypeErr "under" "a table row replacement must have one value per column"
+                cols <- forM (zip cs vals) $ \((name, col), val) -> do
+                    col' <- replaceCell "under" col p val
+                    pure (name, col')
+                Right (VTable (Table cols))
+            _ -> bad TypeErr "under" ("a table row replacement must be a dictionary row, not a " <> typeName y)
+        v -> bad TypeErr "under" ("cannot place a scalar in a " <> typeName v)
+    PlaceBatch ps -> case x of
+        VVec c -> case y of
+            VVec c' -> do
+                unless (colLen c' == length ps) $
+                    bad LengthErr "under" ("a vector replacement has " <> T.pack (show (colLen c')) <> " items against " <> T.pack (show (length ps)))
+                unless (tyFit (colType c) (colType c')) $
+                    bad TypeErr "under" ("a " <> typeName y <> " does not fit the selected vector")
+                c'' <- updateColumn c (zip ps (colItems c'))
+                Right (VVec c'')
+            _ -> bad TypeErr "under" ("a vector selection must be replaced by a vector, not a " <> typeName y)
+        VList xs ->
+            if isListLike y
+                then do
+                    let vals = items y
+                    unless (length vals == length ps) $
+                        bad LengthErr "under" ("a list replacement has " <> T.pack (show (length vals)) <> " items against " <> T.pack (show (length ps)))
+                    Right (VList (xs V.// zip ps vals))
+                else bad TypeErr "under" ("a list selection must be replaced by a list or vector, not a " <> typeName y)
+        VTable (Table cs) -> case y of
+            VTable (Table cs')
+                | map fst cs' /= map fst cs ->
+                    bad TypeErr "under" "a table row replacement must keep the table's columns in order"
+                | tableRows (Table cs') /= length ps ->
+                    bad LengthErr "under" ("a table replacement has " <> T.pack (show (tableRows (Table cs'))) <> " rows against " <> T.pack (show (length ps)))
+                | otherwise -> do
+                    cols <- forM (zip cs cs') $ \((name, col), (_, col')) -> do
+                        unless (tyFit (colType col) (colType col')) $
+                            bad TypeErr "under" ("a " <> typeName y <> " does not fit the selected table")
+                        col'' <- updateColumn col (zip ps (colItems col'))
+                        pure (name, col'')
+                    Right (VTable (Table cols))
+            _ -> bad TypeErr "under" ("a table row selection must be replaced by a table, not a " <> typeName y)
+        v -> bad TypeErr "under" ("cannot place selected items in a " <> typeName v)
+    PlaceColumn name -> case (x, y) of
+        (VTable (Table cs), VVec c') ->
+            case lookup name cs of
+                Nothing -> bad NameErr "@" ("no column " <> name)
+                Just col
+                    | colLen c' /= colLen col ->
+                        bad LengthErr "under" ("a column replacement has " <> T.pack (show (colLen c')) <> " items against " <> T.pack (show (colLen col)))
+                    | otherwise -> do
+                        col'' <- fitColumn col c'
+                        Right (VTable (Table (map (\(n, c) -> if n == name then (n, col'') else (n, c)) cs)))
+        (VTable _, _) -> bad TypeErr "under" ("a table column must be replaced by a vector, not a " <> typeName y)
+        (v, _) -> bad TypeErr "under" ("cannot place a column in a " <> typeName v)
+
+isListLike :: Value -> Bool
+isListLike = \case
+    VVec _ -> True
+    VList _ -> True
+    _ -> False
+
+tyFit :: ColType -> ColType -> Bool
+tyFit a b = a == b || (numericType a && numericType b)
+  where
+    numericType = \case TInt -> True; TFloat -> True; _ -> False
+
+atomColType :: Value -> Maybe ColType
+atomColType = \case
+    VInt _ -> Just TInt
+    VFloat _ -> Just TFloat
+    VBool _ -> Just TBool
+    VText _ -> Just TText
+    VDate _ -> Just TDate
+    VTime _ -> Just TTime
+    _ -> Nothing
+
+replaceCell :: Text -> Column -> Int -> Value -> R Column
+replaceCell verb col p val = do
+    case atomColType val of
+        Just ty | tyFit (colType col) ty -> pure ()
+        _ -> bad TypeErr verb ("a replacement of type " <> typeName val <> " does not fit the column")
+    let items' = V.fromList (colItems col) V.// [(p, val)]
+    case mkList (V.toList items') of
+        VVec c' -> Right c'
+        _ -> bad TypeErr verb "the replacement does not fit the column type"
+
+updateColumn :: Column -> [(Int, Value)] -> R Column
+updateColumn col updates
+    | null updates = Right col
+    | otherwise = do
+        forM_ updates $ \(_, val) -> case atomColType val of
+            Just ty | tyFit (colType col) ty -> pure ()
+            _ -> bad TypeErr "under" ("a replacement of type " <> typeName val <> " does not fit the column")
+        let items' = V.fromList (colItems col) V.// updates
+        case mkList (V.toList items') of
+            VVec c' -> Right c'
+            _ -> bad TypeErr "under" "the replacement does not fit the column type"
+
+fitColumn :: Column -> Column -> R Column
+fitColumn old new
+    | not (tyFit (colType old) (colType new)) =
+        bad TypeErr "under" "the replacement column's type does not fit the selected column"
+    | colType new == TFloat = Right new
+    | colType old == TFloat = maybe (bad TypeErr "under" "the replacement column does not fit") Right (colConcat new (colEmpty TFloat))
+    | otherwise = Right new
+
+{- | The explicit inverse table: obvious unary functions and unambiguous
+combinator scalings, every pair checked against known values in
+conformance and EvalSpec. A function with no listed inverse fails nyi
+honestly instead of guessing.
 -}
 applyInverse :: Text -> Ctx -> Fun -> Value -> Eval Value
 applyInverse verb ctx fn x = case fn of
@@ -617,10 +836,36 @@ applyInverse verb ctx fn x = case fn of
     FPrim "sqrt" -> applyFun ctx (FPrim "*") [x, x]
     FPrim "|" -> applyFun ctx (FPrim "|") [x]
     FPrim "trans" -> applyFun ctx (FPrim "trans") [x]
+    FBefore (FConstant c) (FPrim "+")
+        | isJust (finiteNum c) ->
+            applyFun ctx (FPrim "-") [x, c]
+    FAfter (FPrim "+") (FConstant c)
+        | isJust (finiteNum c) ->
+            applyFun ctx (FPrim "-") [x, c]
+    FBefore (FConstant c) (FPrim "*") -> scaleBy c
+    FAfter (FPrim "*") (FConstant c) -> scaleBy c
+    FBefore (FConstant b) (FPrim "xexp") -> fixedBase b "xlog"
+    FBefore (FConstant b) (FPrim "xlog") -> fixedBase b "xexp"
+    FBefore (FConstant (VInt k)) (FPrim "rotate")
+        | k /= nullInt -> applyFun ctx (FPrim "rotate") [VInt (negate k), x]
     FLambda ["x"] body _ -> inverseBody body
     _ -> noInverse
   where
     noInverse = liftR (bad NyiErr verb ("no inverse for " <> renderValue (VFun fn)))
+    finiteNum = \case
+        VInt n | n /= nullInt -> Just (fromIntegral n :: Double)
+        VFloat d | not (isNaN d) && not (isInfinite d) -> Just d
+        _ -> Nothing
+    scaleBy c = case finiteNum c of
+        Just d
+            | d == 0 ->
+                liftR (bad NyiErr verb ("no inverse for " <> renderValue (VFun fn) <> ": multiplying by zero loses the input"))
+            | otherwise -> applyFun ctx (FPrim "%") [x, c]
+        Nothing -> noInverse
+    fixedBase b inverseName = case finiteNum b of
+        Just d
+            | d > 0 && d /= 1 -> applyFun ctx (FPrim inverseName) [b, x]
+        _ -> liftR (bad NyiErr verb ("no inverse for " <> renderValue (VFun fn) <> ": the base must be positive and not one"))
     inverseBody = \case
         EVar "x" -> pure x
         EMonad (EVar "-") (EVar "x") -> applyFun ctx (FPrim "-") [x]
@@ -630,7 +875,7 @@ applyInverse verb ctx fn x = case fn of
 
 buildCells :: Value -> Eval Value
 buildCells f = do
-    when (valueHasDual f) (liftR (severR "cells"))
+    when (valueHasDual f) (liftIO (severIO "cells"))
     pure (VFun (FCells (asFun (valueStripDuals f))))
 
 {- | @cells[f]@ applies f to each major cell: each atom of a vector, each
@@ -658,6 +903,37 @@ majorCells = \case
          in Right [row i | i <- [0 .. tableRows t - 1]]
     v -> bad TypeErr "cells" ("needs a vector, list or table, not a " <> typeName v)
 
+{- | @atdepth[n;f;x]@ applies @f@ below @n@ levels of the current nested
+vectors, lists and dictionaries: depth 0 is the whole value, depth 1 its
+direct items, and so on. Branches that end before depth n (atoms or empty
+collections) stay as they are. Tables are not traversed; use cells for
+table rows. A non-function operand is a constant function, and a dual
+severs the exact chain under atdepth.
+-}
+atDepthApply :: Ctx -> Value -> Value -> Value -> Eval Value
+atDepthApply ctx n f x
+    | valueHasDual n || valueHasDual f || valueHasDual x =
+        liftIO (severIO "atdepth")
+            >> atDepthApply ctx (valueStripDuals n) (valueStripDuals f) (valueStripDuals x)
+    | otherwise =
+        case n of
+            VInt k
+                | k < 0 -> liftR (bad LengthErr "atdepth" "the depth must not be negative")
+                | otherwise -> walkAt ctx (fromIntegral k :: Int) (asFun f) x
+            _ -> liftR (bad TypeErr "atdepth" "the depth must be a whole number")
+  where
+    walkAt _ 0 fn v = applyFun ctx fn [v]
+    walkAt c d fn v = case v of
+        VVec col -> mkList <$> mapAtDepth c d fn (colItems col)
+        VList xs -> mkList <$> mapAtDepth c d fn (V.toList xs)
+        VDict keys vals -> VDict keys . mkList <$> mapAtDepth c d fn (items vals)
+        VTable _ -> liftR (bad TypeErr "atdepth" "traverses vectors, lists and dictionaries; use cells for tables")
+        _ -> pure v
+    mapAtDepth c d fn xs =
+        forM (zip [0 :: Int ..] xs) $ \(i, item) -> do
+            when (i `mod` 1024 == 0) (tick c)
+            walkAt c (d - 1) fn item
+
 {- | @catch[f;x;fallback]@: apply f to x; when it fails restore the session
 as it was and return fallback, or call fallback with the error text when it
 is a function. A syntax error never reaches here, and a store write already
@@ -665,7 +941,7 @@ done is outside the session's rollback — the same limits as a failed script.
 -}
 catchApply :: Ctx -> Fun -> Value -> Value -> Eval Value
 catchApply ctx f x fallback
-    | hasDual x = liftR (severR "catch") >> catchApply ctx f (stripDuals x) fallback
+    | hasDual x = liftIO (severIO "catch") >> catchApply ctx f (stripDuals x) fallback
     | otherwise = do
         saved <- get
         r <- liftIO (runExceptT (runStateT (applyFun ctx f [x]) saved))
@@ -685,7 +961,7 @@ one-row matrix. The item budget keeps a careless outer table bounded.
 -}
 outerApply :: Ctx -> Fun -> Value -> Value -> Eval Value
 outerApply ctx f x y
-    | hasDual x || hasDual y = liftR (severR "outer") >> outerApply ctx f (stripDuals x) (stripDuals y)
+    | hasDual x || hasDual y = liftIO (severIO "outer") >> outerApply ctx f (stripDuals x) (stripDuals y)
     | otherwise = do
         tick ctx
         xs <- liftR (outerItems x)

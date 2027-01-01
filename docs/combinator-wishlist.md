@@ -15,13 +15,16 @@ Status at pickup (31 December 2026): **K1**, **K3** and **K4** are landed
 and checked in `examples/combinators.txt`, Primer, Words panel,
 `spec/conformance.txt` and EvalSpec. **K7** landed as explicit unary
 inverses and computational Under (`docs/undo-under-design.md`,
-`examples/undo-under.txt`). **K5** landed its cells slice
-(`docs/cells-design.md`, `examples/cells.txt`), while general
-rank/depth/fills and high-rank arrays remain deferred. **K2** landed
+`examples/undo-under.txt`); G2 then added structural Under and fixed
+combinator inverses (`docs/structural-under-design.md`,
+`examples/structural-under.txt`). **K5** landed its cells slice
+(`docs/cells-design.md`, `examples/cells.txt`); G1 later added the
+bounded `atdepth` traversal (`docs/rank-design.md`), while general rank
+modifiers, fills and high-rank arrays remain deferred. **K2** landed
 two-body lambdas `{mono || dyad}` as sugar over `valences`
 (`docs/valences-design.md`, `examples/valences.txt`). **K6** trains/tacit
 and **K8** lexical-only scope/namespaces remain the larger deferred design
-steps; structural Under stays deferred inside K7. The 31 December
+steps. The 31 December
 `docs/gap-review.md` re-ranks these with the rest of the language gaps and
 sets the next stack in `docs/roadmap.md`.
 
@@ -237,8 +240,8 @@ transpose, arithmetic, `exp`/`log`, `sqrt`, etc.) and a decision about
 structural versus computational Under. The `grad` exact-chain audit is the
 model: every verb's verdict stated, every inverse checked against known
 values, errors named honestly. Do not claim general inversion. Start with
-the obvious invertible unary verbs and one checked companion; defer
-structural Under until its selection rules are written down.
+the obvious invertible unary verbs and one checked companion; structural
+Under and its selection rules landed in G2 (`docs/structural-under-design.md`).
 
 ## K8 — Lexical-only scope and namespaces/modules (large; design first)
 

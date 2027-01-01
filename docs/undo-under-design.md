@@ -34,7 +34,10 @@ Anything else is `nyi`: `abs` loses sign, `floor` loses fractional data,
 and general lambda bodies are not inspected. Undo solves for a unary right
 argument only; there is no left-argument inversion, no general combinator
 inversion, and no structural Under (selection/placement rules) in this
-slice. These are named limits, not implied promises.
+slice. These are named limits, not implied promises. The G2 extension
+(`docs/structural-under-design.md`) adds structural Under selectors and
+the unambiguous fixed-rotation, translation, scaling and fixed-base
+combinator inverses on top of this table.
 
 ## Duals and checks
 

@@ -1,0 +1,61 @@
+# Depth-limited traversal with atdepth
+#
+# atdepth[n;f;x] applies f below n levels of the current nested vectors,
+# lists and dictionaries: depth 0 is the whole value, depth 1 its direct
+# items, and so on. The shape/fill decision is recorded in
+# docs/rank-design.md: Goodward keeps nested lists, cycling take and no
+# fill elements, and this is a bounded traversal, not BQN rank syntax.
+
+# 1. Whole value and direct items
+atdepth[0;count;(1 2;3 4)] => 2
+atdepth[0;sum;1 2 3] => 6
+atdepth[1;{x*2};1 2 3] => 2 4 6
+atdepth[1;sum;(1 2 3;4 5 6)] => 6 15
+atdepth[1;count;(1 2 3;4;5 6)] => 3 1 2
+
+# 2. Going deeper
+atdepth[2;{x*10};(1 2;3 4)] => (10 20;30 40)
+atdepth[2;sum;((1 2;3 4);(5 6;7 8))] => (3 7;11 15)
+atdepth[3;{x*10};(((1 2);(3 4));((5 6);(7 8)))] => ((10 20;30 40);(50 60;70 80))
+
+# 3. Ragged branches, early ends and empty values
+#
+# Branches that end before the requested depth stay as they are; atoms
+# and empty collections have no deeper level.
+atdepth[2;{x*10};(1 2;3)] => (10 20;3)
+atdepth[3;{x*10};(1 2;3 4)] => (1 2;3 4)
+atdepth[1;{x*10};5] => 5
+atdepth[1;sum;()] => ()
+atdepth[1;sum;0#1] => ()
+atdepth[2;sum;((1 2;3 4);5)] => (3 7;5)
+
+# 4. Dictionaries keep their keys and traverse their values
+d: ("a";"b")!(1 2;3 4)
+atdepth[1;{x*10};d] => ("a";"b")!(10 20;30 40)
+atdepth[2;{x*5};d] => ("a";"b")!(5 10;15 20)
+
+# 5. Constants act as functions
+atdepth[1;5;1 2 3] => 5 5 5
+
+# 6. Limits: tables, bad depths and argument counts
+#
+# Tables are not traversed below depth 0; use cells for table rows. A
+# negative depth is length, a fractional depth is type, and wrong
+# argument counts are rank.
+t: flip ("a";"b")!(1 2;3 4)
+atdepth[0;count;t] => 2
+atdepth[1;{x};t] => !type
+atdepth[-1;{x};1 2] => !length
+atdepth[1.5;{x};1 2] => !type
+atdepth[1;{x};1 2;3 4] => !rank
+atdepth[1;{x+1};(1;"a")] => !type
+
+# 7. Duals sever and grad measures by nudging
+#
+# A dual reaching atdepth severs the exact chain under atdepth and grad
+# falls back to its finite-difference estimate.
+0.000001>max abs (grad[{[x] sum atdepth[1;{x*2};x]};1.0 2.0])-2 => 1b
+#
+# Still ahead: true rank-N arrays, leading-axis rank selection, fills,
+# negative depth from the leaves, trains, and lexical-only scope with
+# namespaces.

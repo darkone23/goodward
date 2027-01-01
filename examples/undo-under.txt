@@ -43,7 +43,7 @@ under[+;{x*x};3;4] => 5.0
 under[+;neg;1;2] => 3
 under[sqrt;{x*x};4 9.0] => sqrt 4 9.0
 
-# 4. Limits: no general inversion, structural Under deferred
+# 4. Limits: no general inversion (structural Under is in structural-under.txt)
 #
 # Anything without a listed inverse fails nyi instead of guessing. Undo
 # solves for a unary right argument only; no general lambda body, dyadic
@@ -67,6 +67,6 @@ under[+;{x*x};"a"] => !type
 0.000001>abs (grad[{[x] undo[neg;x]};3.0])+1 => 1b
 0.000001>abs (grad[{[x] under[{x+2};neg;x]};3.0])-1 => 1b
 #
-# Still ahead: structural Under (selection and placement rules), general
-# inversion of user lambdas and combinators, cells/rank/depth, trains,
-# and lexical-only scope with namespaces.
+# Still ahead: general inversion of user lambdas and combinators, cells/rank/
+# depth, trains, and lexical-only scope with namespaces. Structural Under
+# and its extended inverse pairs now live in examples/structural-under.txt.

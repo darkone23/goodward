@@ -15,9 +15,9 @@ target domains are:
   *Dive Into Deep Learning*
 - all on a fast **array + store** base that stays reliable on large data
 
-The tree is green: `just verify` is **543 tests**, 0 failures (3 pending
-Fashion-MNIST tests without the optional data), 423 conformance checks, 22
-example checks, 17 Euler checks; `just browser-test` adds **13 headless
+The tree is green: `just verify` is **553 tests**, 0 failures (the 3
+optional Fashion-MNIST tests pass with the data present), 483 conformance
+checks, 22 example checks, 17 Euler checks; `just browser-test` adds **13 headless
 Playwright browser tests**. The one-screen state of what exists is
 [`docs/state.md`](docs/state.md); the detailed history and learnables are
 [`docs/handoff.md`](docs/handoff.md); the prioritized forward view is
@@ -38,9 +38,10 @@ just browser-install  # outside devenv only: npm ci + Playwright Chromium
 just browser-test     # Playwright browser tests against a temporary server
 ```
 
-- `just verify` is the core health command: **543 tests**, 0 failures, 3
-  pending (the optional Fashion-MNIST data tests when `fashion` is not
-  imported), **423** conformance checks, **22** example checks, **17** Euler
+- `just verify` is the core health command: **553 tests**, 0 failures
+  (the 3 optional Fashion-MNIST tests pass when `fashion` is imported and
+  stay pending otherwise), **483** conformance checks, **22** example
+  checks, **17** Euler
   checks.
 - `just browser-test` runs the **13** Playwright tests in `test/browser/`
   against a dedicated temporary server/database (port 8092 by default), so
@@ -76,6 +77,50 @@ just browser-test     # Playwright browser tests against a temporary server
 | Browser tests | `playwright.config.js`, `package.json`, `test/browser/*` | `server.js` owns temp server/db; fixtures fail on page/console errors |
 | Design tooling | `.opencode/`, `PRODUCT.md`, `.impeccable/config.json`, `docs/impeccable.md` | Impeccable skill/command; `doctor` clean; OpenCode hook is manual detector |
 | Operations / docs | `README.md`, `docs/state.md`, `docs/design.md`, `docs/teaching.md` | Keep `state.md`, `handoff.md` and roadmap/wishlist current when landing |
+
+## Rank/depth decision and G1 traversal (1 January 2027)
+
+- **Design.** `docs/rank-design.md` records the G1 decision: keep the
+  current typed vectors, nested lists, dictionaries and tables; no shape
+  metadata, no fill elements, no rank-N syntax; take keeps cycling and
+  reshape stays exact-product. The future high-rank/fill migration list is
+  named in the note.
+- **Word.** `atdepth[n;f;x]` applies `f` at a non-negative nesting level of
+  vectors, lists and dictionaries (depth 0 is the whole value, depth 1
+  direct items, dictionary keys kept); ragged/early-ending branches stay
+  unchanged, tables are refused below depth 0 (use `cells`), non-function
+  operands act as constants, gathering follows `mkList`, errors are rank /
+  length / type, and a dual severs under `atdepth`.
+- **Checks.** `examples/rank-depth.txt` is the 24-check companion;
+  conformance (now 483), EvalSpec, Primer section 10, Words panel,
+  `docs/design.md`, heritage prose and design/state/roadmap docs cover the
+  levels, ragged branches, dictionaries, constants, errors and dual
+  severing. `just verify` is green at **553 tests** (0 failures; 3 optional
+  Fashion-MNIST tests included with data), 483 conformance, 22 example,
+  17 Euler; `just browser-test` stays **13 passed**.
+
+## Structural Under G2 (31 December)
+
+- **Design.** `docs/structural-under-design.md` records the G2 slice:
+  `under[f;g;x]` is structural when `g` is a selector (`first`/`@`,
+  `last`, `after[@;i]`, index vectors and masks via `after[@; &mask]`,
+  take/drop via `before[n;#]`/`before[n;_]`, or a table column
+  `after[@;"col"]`) and places `f` applied to the selected part back with
+  copy-on-write range, uniqueness, shape and type checks; take past the
+  end does not cycle. Otherwise it remains computational Under.
+- **Inverse extension.** `undo` adds fixed `before[n;rotate]` (opposite
+  rotation), translation/scaling through `before`/`after` with `+`/`*`
+  (subtract/divide; zero scale fails `nyi`), and fixed-base
+  `before[b;xexp]`/`before[b;xlog]` swap for a positive base other than
+  one. Ambiguous/lossy functions still fail `nyi`.
+- **Checks and fix.** `examples/structural-under.txt` is the 45-check
+  companion; conformance (now 460), EvalSpec, Primer section 9, Words
+  panel, README and design docs pin the rules. Repeated severances now count
+  every time: the Eval severing calls use IO (`severIO`) and the pure `@`
+  guard uses a runtime token, so closed actions cannot be floated/shared.
+  `just verify` is green at **548 tests** (3 pending without
+  Fashion-MNIST), 460 conformance, 22 example, 17 Euler; `just browser-test`
+  stays 13 passed.
 
 ## BQN/APL heritage audit (31 December)
 
